@@ -12,6 +12,7 @@
  * resets on any success. At AUTO_DISABLE_AFTER_FAILURES the webhook is
  * disabled (disabledAt) and its pending deliveries are failed.
  */
+import { APP_NAME } from "@/lib/app-name";
 import http from "node:http";
 import https from "node:https";
 import { z } from "zod";
@@ -297,7 +298,7 @@ export async function testWebhook(groupId: string, webhookId: string, opts: Send
     type: "ping",
     createdAt: now.toISOString(),
     group: { name: w.group.name, timezone: w.group.timezone },
-    data: { message: "Test delivery from Yakka", webhook: { id: w.id, name: w.name } },
+    data: { message: `Test delivery from ${APP_NAME}`, webhook: { id: w.id, name: w.name } },
   };
   const allowPrivate = opts.allowPrivate ?? env().WEBHOOK_ALLOW_PRIVATE_NETWORKS;
   const res = await sendSigned(

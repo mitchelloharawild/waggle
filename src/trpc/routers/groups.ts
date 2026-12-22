@@ -1,23 +1,8 @@
-/**
- * Groups, members, chores, completions and activity. OWNED BY: group UI
- * (Agent A). Thin wrappers over src/lib/services/*; keep logic in services.
- */
+/** Groups, members and activity. */
 import { z } from "zod";
 import { listActivity } from "@/lib/activity";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
-import {
-  createChore,
-  createChoreInput,
-  getChoreView,
-  listChores,
-  previewChoreSchedule,
-  schedulePreviewInput,
-  setChoreArchived,
-  updateChore,
-  updateChoreInput,
-} from "@/lib/services/chores";
-import { completeChore, completionTallies, listCompletions, undoCompletion } from "@/lib/services/completions";
 import {
   assertSettingsPin,
   createGroup,
@@ -32,7 +17,6 @@ import {
 import {
   addMember,
   addMemberInput,
-  memberTallies,
   setMemberArchived,
   updateMember,
   updateMemberInput,
@@ -53,72 +37,11 @@ const membersRouter = createTRPCRouter({
   setArchived: groupProcedure
     .input(z.object({ memberId: id, archived: z.boolean() }))
     .mutation(({ ctx, input }) => setMemberArchived(ctx.group.id, input.memberId, input.archived, ctx.actor)),
-  /** Completions per member this week / this month (group timezone). */
-  tallies: groupProcedure.query(({ ctx }) => memberTallies(ctx.group.id)),
-});
-
-const choresRouter = createTRPCRouter({
-  /** Chores with computed schedule + assignee, sorted by urgency. */
-  list: groupProcedure
-    .input(z.object({ includeArchived: z.boolean().optional() }))
-    .query(({ ctx, input }) => listChores(ctx.group.id, { includeArchived: input.includeArchived })),
-  get: groupProcedure
-    .input(z.object({ choreId: id }))
-    .query(({ ctx, input }) => getChoreView(input.choreId, { groupId: ctx.group.id })),
-  create: groupProcedure
-    .input(z.object({ chore: createChoreInput }))
-    .mutation(({ ctx, input }) => createChore(ctx.group.id, input.chore, ctx.actor)),
-  update: groupProcedure
-    .input(z.object({ choreId: id, patch: updateChoreInput }))
-    .mutation(({ ctx, input }) => updateChore(ctx.group.id, input.choreId, input.patch, ctx.actor)),
-  /** Next due date now and with the given schedule fields applied (editor preview; writes nothing). */
-  previewSchedule: groupProcedure
-    .input(z.object({ choreId: id, patch: schedulePreviewInput }))
-    .query(({ ctx, input }) => previewChoreSchedule(ctx.group.id, input.choreId, input.patch)),
-  setArchived: groupProcedure
-    .input(z.object({ choreId: id, archived: z.boolean() }))
-    .mutation(({ ctx, input }) => setChoreArchived(ctx.group.id, input.choreId, input.archived, ctx.actor)),
-  /** Mark done from the group UI. memberId defaults to actor.memberId. */
-  complete: groupProcedure
-    .input(
-      z.object({
-        choreId: id,
-        memberId: id.nullish(),
-        note: z.string().max(500).nullish(),
-        completedAt: z.date().optional(),
-      }),
-    )
-    .mutation(({ ctx, input }) =>
-      completeChore({
-        choreId: input.choreId,
-        groupId: ctx.group.id,
-        memberId: input.memberId === undefined ? ctx.actor.memberId : input.memberId,
-        deviceId: ctx.actor.deviceId,
-        source: "MANUAL",
-        note: input.note,
-        completedAt: input.completedAt,
-      }),
-    ),
-  /** Undo from the group UI: no time limit (group link = full access). */
-  undo: groupProcedure
-    .input(z.object({ completionId: id }))
-    .mutation(({ ctx, input }) =>
-      undoCompletion({ completionId: input.completionId, groupId: ctx.group.id, actor: ctx.actor, enforceWindow: false }),
-    ),
-});
-
-const completionsRouter = createTRPCRouter({
-  list: groupProcedure
-    .input(z.object({ choreId: id.optional(), memberId: id.optional(), includeUndone: z.boolean().optional(), ...pageInput }))
-    .query(({ ctx, input }) => listCompletions({ ...input, groupId: ctx.group.id })),
-  tallies: groupProcedure
-    .input(z.object({ since: z.date().optional() }))
-    .query(({ ctx, input }) => completionTallies(ctx.group.id, input.since)),
 });
 
 const activityRouter = createTRPCRouter({
   list: groupProcedure
-    .input(z.object({ choreId: id.optional(), ...pageInput }))
+    .input(z.object({ colonyId: id.optional(), ...pageInput }))
     .query(({ ctx, input }) => listActivity(prisma, { ...input, groupId: ctx.group.id })),
 });
 
@@ -184,7 +107,5 @@ export const groupsRouter = createTRPCRouter({
       return { ok: true as const };
     }),
   members: membersRouter,
-  chores: choresRouter,
-  completions: completionsRouter,
   activity: activityRouter,
 });

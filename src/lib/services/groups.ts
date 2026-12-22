@@ -1,12 +1,13 @@
 import { z } from "zod";
-import type { Group, Member } from "@/generated/prisma/client";
+import type { Group, Member, Prisma } from "@/generated/prisma/client";
 import { logActivity, type Actor } from "@/lib/activity";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { DomainError, notFound } from "@/lib/errors";
 import { hashPin, newGroupId, verifyPin } from "@/lib/ids";
 import { pinLimiter } from "@/lib/pin-limiter";
-import { isValidTimezone } from "@/lib/schedule";
+import { DEFAULT_HIVE_TYPES, DEFAULT_QUESTIONS, DEFAULT_SECTIONS } from "@/lib/hive/defaults";
+import { isValidTimezone } from "@/lib/time";
 
 /** zod: IANA timezone name. */
 export const timezoneSchema = z.string().min(1).max(64).refine(isValidTimezone, "Invalid timezone");
@@ -36,8 +37,6 @@ export const updateGroupInput = z.object({
   name: z.string().trim().min(1).max(80).optional(),
   timezone: timezoneSchema.optional(),
   joinFromTag: z.boolean().optional(),
-  undoSeconds: z.number().int().min(0).max(600).optional(),
-  debounceMinutes: z.number().int().min(0).max(1440).optional(),
 });
 
 /** A group as sent to clients: never includes the PIN hash. */
@@ -71,6 +70,33 @@ export async function getGroupWithMembers(groupId: string): Promise<Group & { me
   return group;
 }
 
+/** Give a new group its hive types, sections and questions. */
+export async function createDefaults(tx: Prisma.TransactionClient, groupId: string): Promise<void> {
+  const types = await Promise.all(
+    DEFAULT_HIVE_TYPES.map((t, sortOrder) => tx.hiveType.create({ data: { groupId, sortOrder, stingless: false, ...t } })),
+  );
+  const sections = await Promise.all(DEFAULT_SECTIONS.map((s, sortOrder) => tx.section.create({ data: { groupId, sortOrder, ...s } })));
+  const sectionId = new Map(sections.map((s) => [s.key, s.id]));
+  for (const [sortOrder, q] of DEFAULT_QUESTIONS.entries()) {
+    const applies = q.appliesTo === "all" ? [] : types.filter((t) => t.stingless === (q.appliesTo === "stingless"));
+    await tx.question.create({
+      data: {
+        groupId,
+        sectionId: sectionId.get(q.section)!,
+        key: q.key,
+        label: q.label,
+        kind: q.kind,
+        options: q.options as unknown as Prisma.InputJsonValue | undefined,
+        prefill: q.prefill,
+        defaultValue: q.defaultValue,
+        flag: q.flag,
+        sortOrder,
+        hiveTypes: { create: applies.map((t) => ({ typeId: t.id })) },
+      },
+    });
+  }
+}
+
 /** Create a group with its initial members. */
 export async function createGroup(input: z.input<typeof createGroupInput>, actor?: Actor) {
   const data = createGroupInput.parse(input);
@@ -84,7 +110,8 @@ export async function createGroup(input: z.input<typeof createGroupInput>, actor
         joinFromTag: data.joinFromTag ?? env().ALLOW_JOIN_FROM_TAG_DEFAULT,
       },
     });
-    // Sequential so createdAt (rotation order) follows the given order.
+    await createDefaults(tx, id);
+    // Sequential so createdAt follows the given order.
     const members: Member[] = [];
     for (const [i, m] of data.members.entries()) {
       members.push(

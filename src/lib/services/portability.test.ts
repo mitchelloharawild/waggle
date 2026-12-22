@@ -1,224 +1,69 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { prisma } from "@/test/db";
 
-// importGroup() against a fake transaction client that records writes and
-// hands out sequential ids, so we can check the remapping.
-const mocks = vi.hoisted(() => ({ writes: [] as Array<{ model: string; data: unknown }>, taken: [] as string[] }));
+const { createDemoGroup } = await import("../../../prisma/demo");
+const { exportGroup, importGroup, parseGroupExport } = await import("./portability");
+const { buildSnapshot } = await import("./snapshot");
 
-vi.mock("@/lib/db", () => {
-  let n = 0;
-  const model = (name: string) => ({
-    create: async ({ data }: { data: Record<string, unknown> }) => {
-      mocks.writes.push({ model: name, data });
-      return { ...data, id: data.id ?? `${name}-${++n}` };
-    },
-    createMany: async ({ data }: { data: unknown[] }) => {
-      for (const d of data) mocks.writes.push({ model: name, data: d });
-      return { count: data.length };
-    },
-    findMany: async () => mocks.taken.map((token) => ({ token })),
-  });
-  const tx = {
-    group: model("group"),
-    member: model("member"),
-    chore: model("chore"),
-    tag: model("tag"),
-    completion: model("completion"),
-    activity: model("activity"),
-  };
-  return { prisma: { $transaction: (fn: (t: unknown) => unknown) => fn(tx) } };
-});
-
-const { GROUP_EXPORT_FORMAT, importGroup, parseGroupExport, toGroupExport } = await import("./portability");
-
-const t0 = new Date("2026-01-01T00:00:00Z");
-const at = (h: number) => new Date(t0.getTime() + h * 3_600_000);
-
-function rows() {
-  const group = {
-    id: "secretGroupId0000000001",
-    name: "The Flat",
-    timezone: "Australia/Melbourne",
-    joinFromTag: false,
-    undoSeconds: 15,
-    debounceMinutes: 3,
-    settingsPin: "scrypt$secret",
-    createdAt: t0,
-    updatedAt: t0,
-    deletedAt: null,
-  };
-  const member = (id: string, name: string, h: number) => ({
-    id,
-    groupId: group.id,
-    name,
-    colour: "#e11d48",
-    createdAt: at(h),
-    updatedAt: at(h),
-    archivedAt: null,
-  });
+/** A snapshot with every id replaced by the order it first appears in, and rows in a fixed order. */
+function comparable(snapshot: Awaited<ReturnType<typeof buildSnapshot>>) {
+  const { hive, sites } = snapshot;
+  const colony = new Map(hive.colonies.map((c) => [c.id, c.name]));
+  const asset = new Map(hive.assets.map((a) => [a.id, a.code]));
+  const queen = new Map(hive.queens.map((q) => [q.id, q.name]));
+  const site = new Map(sites.map((s) => [s.id, s.name]));
+  const name = (map: Map<string, string>, id: string | null) => (id ? (map.get(id) ?? "?") : null);
+  const sorted = (rows: unknown[]) => rows.map((r) => JSON.stringify(r)).sort();
   return {
-    group,
-    members: [member("m-a", "Alex", 0), member("m-b", "Sam", 1)],
-    chores: [
-      {
-        id: "c-bins",
-        groupId: group.id,
-        title: "Bins",
-        description: null,
-        icon: "🗑️",
-        checklist: "Empty the kitchen bin\nWheel bins to the kerb",
-        rrule: "FREQ=WEEKLY;BYDAY=MO",
-        startsAt: at(2),
-        anchor: "ADAPTIVE" as const,
-        assigneeMode: "ROUND_ROBIN" as const,
-        assigneeId: "m-b",
-        rotation: "m-b,m-a",
-        graceMinutes: 60,
-        sortOrder: 0,
-        createdAt: at(2),
-        updatedAt: at(2),
-        archivedAt: null,
-      },
-    ],
-    tags: [
-      {
-        id: "t-1",
-        token: "abcdefghjkmn",
-        groupId: group.id,
-        choreId: "c-bins",
-        qr: true,
-        nfc: true,
-        label: "Kitchen",
-        createdAt: at(3),
-        lastUsedAt: at(5),
-        revokedAt: null,
-      },
-    ],
-    completions: [
-      {
-        id: "k-1",
-        choreId: "c-bins",
-        memberId: "m-a",
-        source: "TAG" as const,
-        tagId: "t-1",
-        deviceId: "device-secret",
-        note: null,
-        completedAt: at(5),
-        createdAt: at(5),
-        undoneAt: null,
-      },
-      {
-        id: "k-2",
-        choreId: "c-bins",
-        memberId: null,
-        source: "WEBHOOK" as const,
-        tagId: null,
-        deviceId: null,
-        note: "auto",
-        completedAt: at(9),
-        createdAt: at(9),
-        undoneAt: at(10),
-      },
-    ],
+    colonies: sorted(hive.colonies.map((c) => [c.name, name(site, c.siteId), name(colony, c.parentId), c.endedAt])),
+    assets: sorted(hive.assets.map((a) => [a.code, a.kind, a.frames, a.depth, a.status])),
+    placements: sorted(hive.placements.map((p) => [name(asset, p.assetId), name(colony, p.colonyId), p.role, p.position, p.fromAt, p.toAt])),
+    queens: sorted(hive.queens.map((q) => [q.name, name(queen, q.motherId), name(colony, q.rearedInColonyId), q.year, q.mark, q.endedAt])),
+    reigns: sorted(hive.reigns.map((r) => [name(queen, r.queenId), name(colony, r.colonyId), r.fromAt, r.toAt])),
   };
 }
 
-/** What the client sends: the export after a JSON round trip (dates become strings). */
-const asFile = () => JSON.parse(JSON.stringify(toGroupExport(rows(), at(20))));
+const inspections = async (groupId: string) =>
+  (
+    await prisma.inspection.findMany({
+      where: { colony: { groupId } },
+      include: { colony: true, answers: { orderBy: [{ label: "asc" }] } },
+      orderBy: [{ inspectedAt: "asc" }, { colony: { name: "asc" } }],
+    })
+  ).map((i) => [i.colony.name, i.inspectedAt, i.nextNote, i.answers.map((a) => [a.label, a.value, a.origin])]);
 
-beforeEach(() => {
-  mocks.writes.length = 0;
-  mocks.taken = [];
-});
+describe("group export and import", () => {
+  let demo: Awaited<ReturnType<typeof createDemoGroup>>;
+  beforeAll(async () => {
+    demo = await createDemoGroup();
+  }, 60_000);
 
-describe("toGroupExport", () => {
-  it("leaves out the group id, PIN hash and device ids", () => {
-    const text = JSON.stringify(toGroupExport(rows()));
-    expect(text).not.toContain("secretGroupId");
-    expect(text).not.toContain("scrypt");
-    expect(text).not.toContain("device-secret");
+  it("brings back the same colonies, queens and mothers, assets, placements and inspections", async () => {
+    const doc = JSON.parse(JSON.stringify(await exportGroup(demo.groupId)));
+    const imported = await importGroup(doc);
+    expect(imported.id).not.toBe(demo.groupId);
+    const [before, after] = [comparable(await buildSnapshot(demo.groupId)), comparable(await buildSnapshot(imported.id))];
+    expect(before.placements.length).toBeGreaterThan(10);
+    expect(before.placements.join()).not.toContain('"?"');
+    expect(after).toEqual(before);
+    expect(await inspections(imported.id)).toEqual(await inspections(demo.groupId));
+    // The first group still holds its tag tokens, so the copy needs new ones.
+    expect(imported.reissuedTags).toBe(demo.tags.length);
   });
 
-  it("parses back after a JSON round trip", () => {
-    const doc = parseGroupExport(asFile());
-    expect(doc.format).toBe(GROUP_EXPORT_FORMAT);
-    expect(doc.group).toMatchObject({ name: "The Flat", timezone: "Australia/Melbourne", joinFromTag: false, undoSeconds: 15 });
-    expect(doc.members.map((m) => m.createdAt)).toEqual([at(0), at(1)]);
-    expect(doc.chores[0]).toMatchObject({
-      anchor: "ADAPTIVE",
-      assigneeMode: "ROUND_ROBIN",
-      startsAt: at(2),
-      checklist: ["Empty the kitchen bin", "Wheel bins to the kerb"],
-      rotation: ["m-b", "m-a"],
-    });
-    expect(doc.completions[1]).toMatchObject({ undoneAt: at(10), note: "auto" });
-  });
-});
-
-describe("parseGroupExport", () => {
-  it("rejects files from a newer version", () => {
-    expect(() => parseGroupExport({ ...asFile(), version: 2 })).toThrow(
-      expect.objectContaining({ reason: "IMPORT_VERSION_UNSUPPORTED" }),
-    );
+  it("holds no secret", async () => {
+    const { groupId } = demo;
+    await prisma.group.update({ where: { id: groupId }, data: { settingsPin: "hash-of-pin" } });
+    const text = JSON.stringify(await exportGroup(groupId));
+    expect(text).not.toContain(groupId);
+    expect(text).not.toContain("hash-of-pin");
   });
 
-  it("rejects non-export JSON", () => {
-    expect(() => parseGroupExport({ version: 1, groups: [] })).toThrow(expect.objectContaining({ reason: "IMPORT_INVALID" }));
-    expect(() => parseGroupExport(null)).toThrow(expect.objectContaining({ reason: "IMPORT_INVALID" }));
-  });
-
-  it("rejects dangling references, with the path in the message", () => {
-    const file = asFile();
-    file.completions[0].memberId = "nobody";
-    expect(() => parseGroupExport(file)).toThrow(/completions\.0\.memberId: Unknown member/);
-    const rot = asFile();
-    rot.chores[0].rotation = ["m-a", "nobody"];
-    expect(() => parseGroupExport(rot)).toThrow(/chores\.0\.rotation\.1: Unknown member/);
-  });
-
-  it("rejects duplicate ids and invalid rrules", () => {
-    const dup = asFile();
-    dup.members[1].id = "m-a";
-    expect(() => parseGroupExport(dup)).toThrow(/members\.1\.id: Duplicate id/);
-    const bad = asFile();
-    bad.chores[0].rrule = "FREQ=SOMETIMES";
-    expect(() => parseGroupExport(bad)).toThrow(expect.objectContaining({ reason: "IMPORT_INVALID" }));
-  });
-});
-
-describe("importGroup", () => {
-  const written = (model: string) => mocks.writes.filter((w) => w.model === model).map((w) => w.data as Record<string, unknown>);
-
-  it("creates a new group and remaps every reference", async () => {
-    const result = await importGroup(asFile(), { deviceId: "d1" });
-    const [group] = written("group");
-    expect(group.id).not.toBe(rows().group.id);
-    expect(result.id).toBe(group.id);
-    expect(group).not.toHaveProperty("settingsPin");
-
-    const members = result.members.map((m) => m.id);
-    const [chore] = written("chore");
-    expect(chore.assigneeId).toBe(members[1]);
-    expect(chore.groupId).toBe(group.id);
-    expect(chore.checklist).toBe("Empty the kitchen bin\nWheel bins to the kerb");
-    expect(chore.rotation).toBe(`${members[1]},${members[0]}`);
-
-    const [tag] = written("tag");
-    expect(tag).toMatchObject({ token: "abcdefghjkmn", choreId: "chore-3", groupId: group.id });
-    expect(result.reissuedTags).toBe(0);
-
-    const completions = written("completion");
-    expect(completions).toHaveLength(2);
-    expect(completions[0]).toMatchObject({ choreId: "chore-3", memberId: members[0], tagId: "tag-4", completedAt: at(5) });
-    expect(completions[1]).toMatchObject({ memberId: null, tagId: null, undoneAt: at(10) });
-    expect(completions[0]).not.toHaveProperty("deviceId");
-
-    expect(written("activity")[0]).toMatchObject({ type: "group.imported", deviceId: "d1", groupId: group.id });
-  });
-
-  it("reissues tag tokens already taken on this instance", async () => {
-    mocks.taken = ["abcdefghjkmn"];
-    const result = await importGroup(asFile());
-    expect(written("tag")[0].token).not.toBe("abcdefghjkmn");
-    expect(result.reissuedTags).toBe(1);
+  it("refuses a file that points at rows it does not have, or from a newer version", async () => {
+    const { groupId } = demo;
+    const doc = JSON.parse(JSON.stringify(await exportGroup(groupId)));
+    expect(() => parseGroupExport({ ...doc, version: 99 })).toThrow(expect.objectContaining({ reason: "IMPORT_VERSION_UNSUPPORTED" }));
+    doc.placements[0].assetId = "somewhere-else";
+    expect(() => parseGroupExport(doc)).toThrow(expect.objectContaining({ reason: "IMPORT_INVALID" }));
   });
 });

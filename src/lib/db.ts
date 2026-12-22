@@ -32,7 +32,7 @@ export function databaseProvider(
  */
 function createClient(url: string | undefined): PrismaClient {
   if (databaseProvider(url) === "sqlite") {
-    const adapter = new PrismaBetterSqlite3({ url: url ?? "file:./data/yakka.db", timeout: 10_000 });
+    const adapter = new PrismaBetterSqlite3({ url: url ?? "file:./data/beekeep.db", timeout: 10_000 });
     return new SqlitePrismaClient({ adapter }) as unknown as PrismaClient;
   }
   return new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });

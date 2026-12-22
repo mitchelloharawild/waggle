@@ -1,44 +1,13 @@
 /**
- * Pure, isomorphic tag helpers (no DB, no Node APIs): safe to import from
- * client components and from services. OWNED BY: Agent B.
+ * Pure tag helpers, shared by the browser and the server.
  *
- * ## Group fingerprint: how a tag page finds "your" identity
- *
- * A tag token may only complete its own chore, and the group id is the
- * full-access secret, so `/t/{token}` must never reveal the group id. But the
- * page still needs to know which identity in this browser's localStorage
- * applies to the tag. So the server returns a **group fingerprint**:
- *
- *     fingerprint = hex(SHA-256("yakka:group-fingerprint:v1:" + groupId))[0..16]
- *
- * and the client computes the same fingerprint for every group id it already
- * holds (local-groups.ts) and picks the one that matches.
- *
- * - It doesn't leak the id: group ids are ~131 random bits, so SHA-256 can't
- *   be inverted or brute-forced. A browser only learns that "this tag belongs
- *   to group X" for groups it already has full access to.
- * - Truncated to 64 bits: plenty to tell apart the handful of groups a
- *   browser knows, and still unusable for guessing ids.
- * - Unkeyed (not an HMAC with a server secret) on purpose: the client must be
- *   able to compute it. A plain-JS SHA-256 is used instead of WebCrypto
- *   because `crypto.subtle` is missing on plain-http LAN addresses, which is
- *   how many homelab installs are reached.
- * - The fingerprint is the same for every tag of a group, so someone holding
- *   two tags can tell they're from the same household. Acceptable: tags are
- *   physically in that household anyway.
- *
- * When the client does hold the group id, it sends it along with the token;
- * the server checks it matches (`verifyGroupClaim`) before returning the
- * member list for groups with `joinFromTag = false`.
- *
- * When the client does NOT hold the group id (joinFromTag = true, first scan
- * on this device), the chosen identity is stored tag-side, keyed by the
- * fingerprint (src/components/tag/tag-identity.ts). It is NOT added to the
- * recent-groups list: that list needs the group id, which the tag never
- * reveals. Security of the group id wins over convenience.
+ * A group id gives full access, so a tag page never reveals it unless the group
+ * allows joining from a tag. A fingerprint (the first 64 bits of a SHA-256)
+ * tells a phone that the tag belongs to a group it already knows. SHA-256 is
+ * written out because crypto.subtle is missing on plain http addresses.
  */
 
-const FINGERPRINT_PREFIX = "yakka:group-fingerprint:v1:";
+const FINGERPRINT_PREFIX = "beekeep:group-fingerprint:v1:";
 /** Hex characters kept from the digest (64 bits). */
 export const FINGERPRINT_LENGTH = 16;
 
@@ -125,100 +94,4 @@ export function matchGroupByFingerprint(fingerprint: string, candidates: Iterabl
 /** Path of a tag's public page. Prefix with BASE_URL for the full URL. */
 export function tagPath(token: string): string {
   return `/t/${token}`;
-}
-
-// --- Tag-scope authorisation (pure; the service feeds it DB rows) ------------
-
-/** Why a tag-scoped action was refused; matches DomainError reasons. */
-export type TagDenyReason =
-  | "TAG_NOT_FOUND"
-  | "TAG_REVOKED"
-  | "GROUP_MISMATCH"
-  | "JOIN_FROM_TAG_DISABLED"
-  | "UNDO_NOT_ALLOWED"
-  | "UNDO_WINDOW_EXPIRED";
-
-/** Outcome of a policy check. */
-export type TagDecision = { ok: true } | { ok: false; reason: TagDenyReason };
-
-const allow: TagDecision = { ok: true };
-const deny = (reason: TagDenyReason): TagDecision => ({ ok: false, reason });
-
-/** Minimal tag shape the policy needs. */
-export interface PolicyTag {
-  id: string;
-  groupId: string;
-  choreId: string;
-  revokedAt: Date | null;
-  /** The group's soft-delete marker; a deleted group's tags are "not found". */
-  groupDeletedAt?: Date | null;
-}
-
-/** A tag can be used (resolved / completed) if it exists, isn't revoked and its group isn't deleted. */
-export function checkTagUsable(tag: PolicyTag | null): TagDecision {
-  if (!tag || tag.groupDeletedAt) return deny("TAG_NOT_FOUND");
-  if (tag.revokedAt) return deny("TAG_REVOKED");
-  return allow;
-}
-
-/**
- * Does a group id claimed by the client match the tag's group? `undefined`
- * or null claims are "no claim" (fine for completing; members stay hidden
- * unless joinFromTag). A wrong claim is refused outright.
- */
-export function checkGroupClaim(tagGroupId: string, claimed: string | null | undefined): TagDecision {
-  if (claimed == null) return allow;
-  return constantTimeEqual(tagGroupId, claimed) ? allow : deny("GROUP_MISMATCH");
-}
-
-/**
- * Whether the tag page may see the group's member list and add a member
- * ("I'm new"): when the group allows joining from a tag, or when the client
- * proved it already holds the group id.
- */
-export function canUseMembers(opts: { joinFromTag: boolean; groupVerified: boolean }): boolean {
-  return opts.joinFromTag || opts.groupVerified;
-}
-
-/** A completion as far as the undo policy is concerned. */
-export interface PolicyCompletion {
-  tagId: string | null;
-  deviceId: string | null;
-  createdAt: Date;
-  undoneAt: Date | null;
-}
-
-/**
- * Undo through a tag: only completions recorded via this very tag, from the
- * same device (when the completion has one), within `undoSeconds` of when
- * the server recorded it. Already-undone completions pass (undo is idempotent).
- */
-export function checkTagUndo(opts: {
-  tag: PolicyTag;
-  completion: PolicyCompletion | null;
-  deviceId: string | null | undefined;
-  undoSeconds: number;
-  now: Date;
-}): TagDecision {
-  const { tag, completion } = opts;
-  if (!completion || completion.tagId !== tag.id) return deny("UNDO_NOT_ALLOWED");
-  if (completion.deviceId && completion.deviceId !== opts.deviceId) return deny("UNDO_NOT_ALLOWED");
-  if (completion.undoneAt) return allow;
-  if (opts.now.getTime() - completion.createdAt.getTime() > opts.undoSeconds * 1000) {
-    return deny("UNDO_WINDOW_EXPIRED");
-  }
-  return allow;
-}
-
-/** Milliseconds of undo left for a completion (0 when expired). */
-export function undoRemainingMs(createdAt: Date, undoSeconds: number, now: Date): number {
-  return Math.max(0, createdAt.getTime() + undoSeconds * 1000 - now.getTime());
-}
-
-/** Length-independent-ish string compare without early exit (isomorphic; no node:crypto). */
-function constantTimeEqual(a: string, b: string): boolean {
-  let diff = a.length ^ b.length;
-  const n = Math.max(a.length, b.length);
-  for (let i = 0; i < n; i++) diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
-  return diff === 0;
 }

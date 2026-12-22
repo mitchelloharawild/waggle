@@ -1,138 +1,247 @@
 /**
- * Group export / import: a versioned JSON document that moves one group
- * between Yakka instances (e.g. from a hosted server to a self-hosted one).
+ * Group export and import: one JSON document that moves a group between servers.
  *
- * Exported: group settings, members, chores, tags and every completion.
- * Completions are not optional: next due dates, round-robin turns and
- * ADAPTIVE intervals are all derived from them on read, never stored.
+ * Left out: the settings PIN, API tokens, webhooks, push subscriptions, the
+ * activity log and device ids, which belong to one server or device.
  *
- * Not exported: the settings PIN hash (a 4-8 digit PIN is trivial to brute
- * force offline), API tokens, inbound hooks and webhooks (credentials bound to
- * this instance's URLs), push subscriptions (bound to its VAPID keys), the
- * activity log, notices, deliveries and device ids.
- *
- * Import always creates a NEW group with a fresh id (the id is the access
- * secret, so a file must not choose it) and fresh row ids. Tag tokens are
- * kept when free on this instance, so labels keep working if the domain moves
- * with the data; tokens already taken are reissued and those labels need
- * reprinting.
+ * An import makes a new group with new ids throughout. Tag tokens are kept when
+ * they are free here, so printed labels keep working if the address moves too.
  */
+import { nanoid } from "nanoid";
 import { z, ZodError } from "zod";
-import type { Chore, Completion, Group, Member, Tag } from "@/generated/prisma/client";
+import { Prisma } from "@/generated/prisma/client";
 import { logActivity, type Actor } from "@/lib/activity";
 import { prisma } from "@/lib/db";
 import { DomainError } from "@/lib/errors";
+import { ASSET_KINDS, ASSET_STATUSES, DEPTHS, HIVE_DRAWINGS } from "@/lib/hive/types";
+import { STAGES } from "@/lib/hive/schedule";
 import { isPlausibleTagToken, newGroupId, newTagToken } from "@/lib/ids";
-import { parseRotation, serializeRotation } from "@/lib/assignee";
-import { parseChecklist, serializeChecklist } from "@/lib/checklist";
-import { createChoreInput } from "@/lib/services/chores";
-import { colourSchema, memberNameSchema, requireGroup, timezoneSchema, updateGroupInput } from "@/lib/services/groups";
+import { colourSchema, memberNameSchema, requireGroup, timezoneSchema } from "@/lib/services/groups";
+import { toWire } from "@/lib/services/hive";
+import { goodDaySchema } from "@/lib/services/sites";
 
 /** `format` field of an export document. */
-export const GROUP_EXPORT_FORMAT = "yakka.group";
-/** Current export version. Bump it (and add an upgrade step) when the shape changes incompatibly. */
+export const GROUP_EXPORT_FORMAT = "beekeep.group";
+/** Raise it, with an upgrade step, when the shape changes. */
 export const GROUP_EXPORT_VERSION = 1;
 
-/** Largest import accepted, per collection. */
-export const IMPORT_LIMITS = { members: 200, chores: 500, tags: 1000, completions: 100_000 } as const;
+const id = z.string().min(1).max(200);
+const ref = id.nullable();
+const date = z.iso.datetime({ offset: true });
+const maybeDate = date.nullable();
+const text = z.string().max(5000);
+const maybeText = text.nullable();
+const int = z.number().int();
+const json = z.json();
 
-const ref = z.string().min(1).max(64);
-const date = z.coerce.date();
-const optionalDate = z.coerce.date().nullish();
-
-const memberSchema = z.object({
-  id: ref,
-  name: memberNameSchema,
-  colour: colourSchema,
-  createdAt: date,
-  archivedAt: optionalDate,
-});
-
-const choreSchema = createChoreInput.extend({
-  id: ref,
-  assigneeId: ref.nullish(),
-  createdAt: date,
-  archivedAt: optionalDate,
-});
-
-const tagSchema = z.object({
-  id: ref,
-  token: z.string().min(1).max(64),
-  choreId: ref,
-  qr: z.boolean().default(true),
-  nfc: z.boolean().default(false),
-  label: z.string().trim().max(60).nullish(),
-  createdAt: date,
-  lastUsedAt: optionalDate,
-  revokedAt: optionalDate,
-});
-
-const completionSchema = z.object({
-  choreId: ref,
-  memberId: ref.nullish(),
-  source: z.enum(["TAG", "MANUAL", "API", "WEBHOOK"]),
-  tagId: ref.nullish(),
-  note: z.string().max(500).nullish(),
-  completedAt: date,
-  createdAt: date,
-  undoneAt: optionalDate,
-});
-
-/** zod: a version-1 export document, with cross-references checked. */
-export const groupExportSchema = z
-  .object({
-    format: z.literal(GROUP_EXPORT_FORMAT),
-    version: z.literal(GROUP_EXPORT_VERSION),
-    exportedAt: optionalDate,
-    group: updateGroupInput.extend({
-      name: updateGroupInput.shape.name.unwrap(),
-      timezone: timezoneSchema.default("UTC"),
-      createdAt: optionalDate,
+/** Every exported table in the order it is written: its columns, and which ones point at other rows. */
+const TABLES = {
+  members: { row: z.object({ id, name: memberNameSchema, colour: colourSchema, createdAt: date, archivedAt: maybeDate }), refs: [] },
+  sites: {
+    row: z.object({
+      id,
+      name: text,
+      lat: z.number().min(-90).max(90).nullable(),
+      lon: z.number().min(-180).max(180).nullable(),
+      timezone: timezoneSchema,
+      goodDay: goodDaySchema,
+      followUpDays: int,
+      varroaEveryDays: int,
+      remindersOn: z.boolean(),
+      sortOrder: int,
+      createdAt: date,
+      archivedAt: maybeDate,
     }),
-    members: z.array(memberSchema).max(IMPORT_LIMITS.members).default([]),
-    chores: z.array(choreSchema).max(IMPORT_LIMITS.chores).default([]),
-    tags: z.array(tagSchema).max(IMPORT_LIMITS.tags).default([]),
-    completions: z.array(completionSchema).max(IMPORT_LIMITS.completions).default([]),
-  })
-  .superRefine((doc, ctx) => {
-    const ids = (rows: { id: string }[], path: string) => {
-      const seen = new Set<string>();
-      rows.forEach((r, i) => {
-        if (seen.has(r.id)) ctx.addIssue({ code: "custom", path: [path, i, "id"], message: "Duplicate id" });
-        seen.add(r.id);
-      });
-      return seen;
-    };
-    const members = ids(doc.members, "members");
-    const chores = ids(doc.chores, "chores");
-    const tags = ids(doc.tags, "tags");
-    const check = (ok: boolean, path: (string | number)[], what: string) => {
-      if (!ok) ctx.addIssue({ code: "custom", path, message: `Unknown ${what}` });
-    };
-    doc.chores.forEach((c, i) => {
-      check(!c.assigneeId || members.has(c.assigneeId), ["chores", i, "assigneeId"], "member");
-      (c.rotation ?? []).forEach((m, j) => check(members.has(m), ["chores", i, "rotation", j], "member"));
-    });
-    const tokens = new Set<string>();
-    doc.tags.forEach((t, i) => {
-      check(chores.has(t.choreId), ["tags", i, "choreId"], "chore");
-      if (tokens.has(t.token)) ctx.addIssue({ code: "custom", path: ["tags", i, "token"], message: "Duplicate token" });
-      tokens.add(t.token);
-    });
-    doc.completions.forEach((c, i) => {
-      check(chores.has(c.choreId), ["completions", i, "choreId"], "chore");
-      check(!c.memberId || members.has(c.memberId), ["completions", i, "memberId"], "member");
-      check(!c.tagId || tags.has(c.tagId), ["completions", i, "tagId"], "tag");
-    });
-  });
+    refs: [],
+  },
+  siteStages: {
+    row: z.object({ id, siteId: id, stage: z.enum(STAGES), startMonth: int.min(1).max(12), everyDays: int.min(1).nullable() }),
+    refs: ["siteId"],
+  },
+  hiveTypes: {
+    row: z.object({ id, key: text, name: text, drawing: z.enum(HIVE_DRAWINGS), stingless: z.boolean(), sortOrder: int, archivedAt: maybeDate }),
+    refs: [],
+  },
+  sections: { row: z.object({ id, key: text, title: text, alwaysOpen: z.boolean(), sortOrder: int }), refs: [] },
+  questions: {
+    row: z.object({
+      id,
+      sectionId: id,
+      key: text,
+      label: text,
+      kind: z.enum(["choice", "number", "varroa"]),
+      options: json,
+      prefill: z.enum(["carry", "ask", "default"]),
+      defaultValue: json,
+      flag: json,
+      everyDays: int.nullable(),
+      sortOrder: int,
+      createdAt: date,
+      archivedAt: maybeDate,
+    }),
+    refs: ["sectionId"],
+  },
+  questionHiveTypes: { row: z.object({ questionId: id, typeId: id }), refs: ["questionId", "typeId"] },
+  colonies: {
+    row: z.object({
+      id,
+      siteId: ref,
+      name: text,
+      typeId: id,
+      inspectEveryDays: int.nullable(),
+      parentId: ref,
+      startedAt: date,
+      endedAt: maybeDate,
+      endReason: z.enum(["died", "swarmed", "sold", "combined"]).nullable(),
+      combinedIntoId: ref,
+      createdAt: date,
+    }),
+    refs: ["siteId", "typeId", "parentId", "combinedIntoId"],
+  },
+  assets: {
+    row: z.object({
+      id,
+      code: text,
+      kind: z.enum(ASSET_KINDS),
+      typeId: id,
+      frames: int.nullable(),
+      depth: z.enum(DEPTHS).nullable(),
+      status: z.enum(ASSET_STATUSES),
+      statusSince: date,
+      notes: maybeText,
+      createdAt: date,
+    }),
+    refs: ["typeId"],
+  },
+  tags: {
+    row: z.object({
+      id,
+      token: z.string().min(1).max(64),
+      assetId: ref,
+      qr: z.boolean(),
+      nfc: z.boolean(),
+      label: maybeText,
+      createdAt: date,
+      lastUsedAt: maybeDate,
+      revokedAt: maybeDate,
+    }),
+    refs: ["assetId"],
+  },
+  queens: {
+    row: z.object({
+      id,
+      name: text,
+      motherId: ref,
+      rearedInColonyId: ref,
+      origin: z.enum(["reared", "bought", "swarm", "unknown"]),
+      year: int.nullable(),
+      mark: maybeText,
+      breeder: maybeText,
+      line: maybeText,
+      mating: z.enum(["open", "station", "instrumental"]).nullable(),
+      matingNote: maybeText,
+      createdAt: date,
+      endedAt: maybeDate,
+    }),
+    refs: ["motherId", "rearedInColonyId"],
+  },
+  reigns: { row: z.object({ id, queenId: id, colonyId: id, fromAt: date, toAt: maybeDate }), refs: ["queenId", "colonyId"] },
+  placements: {
+    row: z.object({
+      id,
+      assetId: id,
+      colonyId: id,
+      position: int,
+      role: z.enum(["brood", "honey"]).nullable(),
+      fromAt: date,
+      toAt: maybeDate,
+    }),
+    refs: ["assetId", "colonyId"],
+  },
+  excluders: {
+    row: z.object({ id, colonyId: id, belowPlacementId: id, fromAt: date, toAt: maybeDate }),
+    refs: ["colonyId", "belowPlacementId"],
+  },
+  inspections: {
+    row: z.object({
+      id,
+      colonyId: id,
+      memberId: ref,
+      tagId: ref,
+      startedAt: date,
+      inspectedAt: date,
+      createdAt: date,
+      nextNote: maybeText,
+      deletedAt: maybeDate,
+    }),
+    refs: ["colonyId", "memberId", "tagId"],
+  },
+  answers: {
+    row: z.object({
+      id,
+      inspectionId: id,
+      questionId: id,
+      value: json,
+      origin: z.enum(["observed", "carried", "default", "unchecked"]),
+      observedAt: maybeDate,
+      label: text,
+      options: json,
+    }),
+    refs: ["inspectionId", "questionId"],
+  },
+  events: {
+    row: z.object({
+      id,
+      colonyId: ref,
+      assetId: ref,
+      inspectionId: ref,
+      memberId: ref,
+      type: text,
+      at: date,
+      data: json,
+      createdAt: date,
+      undoneAt: maybeDate,
+    }),
+    refs: ["colonyId", "assetId", "inspectionId", "memberId"],
+  },
+  treatments: {
+    row: z.object({
+      id,
+      eventId: id,
+      colonyId: id,
+      product: text,
+      batch: maybeText,
+      amount: maybeText,
+      startedAt: date,
+      removeBy: maybeDate,
+      removedAt: maybeDate,
+    }),
+    refs: ["eventId", "colonyId"],
+  },
+  sensors: {
+    row: z.object({ id, colonyId: id, metric: text, unit: text, label: text, lastValue: z.number().nullable(), lastAt: maybeDate }),
+    refs: ["colonyId"],
+  },
+  readings: { row: z.object({ id, sensorId: id, at: date, value: z.number() }), refs: ["sensorId"] },
+} as const;
 
-/** A parsed, validated export document. */
+type TableName = keyof typeof TABLES;
+type Row = Record<string, unknown>;
+const NAMES = Object.keys(TABLES) as TableName[];
+const MAX_ROWS = 200_000;
+
+export const groupExportSchema = z.object({
+  format: z.literal(GROUP_EXPORT_FORMAT),
+  version: z.literal(GROUP_EXPORT_VERSION),
+  exportedAt: date,
+  group: z.object({ name: z.string().trim().min(1).max(80), timezone: timezoneSchema, joinFromTag: z.boolean() }),
+  ...(Object.fromEntries(NAMES.map((n) => [n, z.array(TABLES[n].row).max(MAX_ROWS)])) as {
+    [K in TableName]: z.ZodArray<(typeof TABLES)[K]["row"]>;
+  }),
+});
 export type GroupExport = z.output<typeof groupExportSchema>;
 
-/**
- * Validate an export document. Throws BAD_REQUEST "IMPORT_VERSION_UNSUPPORTED"
- * for a file from a newer Yakka, or "IMPORT_INVALID" (message says where).
- */
+/** Check a document. Throws IMPORT_VERSION_UNSUPPORTED for a newer one, or IMPORT_INVALID saying where. */
 export function parseGroupExport(input: unknown): GroupExport {
   if (input && typeof input === "object" && "format" in input && input.format === GROUP_EXPORT_FORMAT) {
     const version = (input as { version?: unknown }).version;
@@ -140,211 +249,152 @@ export function parseGroupExport(input: unknown): GroupExport {
       throw new DomainError("BAD_REQUEST", "IMPORT_VERSION_UNSUPPORTED", `Export version ${version} is newer than this server supports`);
     }
   }
+  let doc: GroupExport;
   try {
-    return groupExportSchema.parse(input);
+    doc = groupExportSchema.parse(input);
   } catch (e) {
     if (!(e instanceof ZodError)) throw e;
     const issue = e.issues[0];
-    const where = issue?.path.length ? `${issue.path.join(".")}: ` : "";
-    throw new DomainError("BAD_REQUEST", "IMPORT_INVALID", `${where}${issue?.message ?? "invalid"}`);
+    throw new DomainError("BAD_REQUEST", "IMPORT_INVALID", `${issue?.path.join(".")}: ${issue?.message ?? "invalid"}`);
   }
+  const known = new Set<string>();
+  for (const name of NAMES) {
+    for (const row of doc[name] as Row[]) {
+      if (typeof row.id !== "string") continue;
+      if (known.has(row.id)) throw new DomainError("BAD_REQUEST", "IMPORT_INVALID", `${name}: duplicate id`);
+      known.add(row.id);
+    }
+  }
+  for (const name of NAMES) {
+    for (const row of doc[name] as Row[]) {
+      for (const key of TABLES[name].refs) {
+        if (row[key] !== null && !known.has(row[key] as string)) throw new DomainError("BAD_REQUEST", "IMPORT_INVALID", `${name}.${key}: unknown row`);
+      }
+    }
+  }
+  return doc;
 }
 
-/** Rows of one group, as loaded by exportGroup(). */
-export interface GroupRows {
-  group: Group;
-  members: Member[];
-  chores: Chore[];
-  tags: Tag[];
-  completions: Completion[];
-}
-
-/** Build the export document from a group's rows. Pure; leaves out secrets and instance-bound data. */
-export function toGroupExport(rows: GroupRows, now = new Date()) {
-  const { group } = rows;
+/** Export a group. Callers check the settings PIN. */
+export async function exportGroup(groupId: string) {
+  const group = await requireGroup(groupId);
+  const byId = { orderBy: { id: "asc" } } as const;
+  const inColony = { where: { colony: { groupId } }, ...byId };
+  const inGroup = { where: { groupId }, ...byId };
+  const rows: Record<TableName, object[]> = {
+    members: await prisma.member.findMany(inGroup),
+    sites: await prisma.site.findMany(inGroup),
+    siteStages: await prisma.siteStage.findMany({ where: { site: { groupId } }, ...byId }),
+    hiveTypes: await prisma.hiveType.findMany(inGroup),
+    sections: await prisma.section.findMany(inGroup),
+    questions: await prisma.question.findMany(inGroup),
+    questionHiveTypes: await prisma.questionHiveType.findMany({ where: { question: { groupId } } }),
+    colonies: await prisma.colony.findMany(inGroup),
+    assets: await prisma.asset.findMany(inGroup),
+    tags: await prisma.tag.findMany(inGroup),
+    queens: await prisma.queen.findMany(inGroup),
+    reigns: await prisma.queenReign.findMany(inColony),
+    placements: await prisma.placement.findMany(inColony),
+    excluders: await prisma.excluderPlacement.findMany(inColony),
+    inspections: await prisma.inspection.findMany(inColony),
+    answers: await prisma.answer.findMany({ where: { inspection: { colony: { groupId } } }, ...byId }),
+    events: await prisma.hiveEvent.findMany(inGroup),
+    treatments: await prisma.treatment.findMany(inColony),
+    sensors: await prisma.sensor.findMany(inColony),
+    readings: await prisma.reading.findMany({ where: { sensor: { colony: { groupId } } }, ...byId }),
+  };
+  const tables = Object.fromEntries(
+    NAMES.map((name) => {
+      const columns = Object.keys(TABLES[name].row.shape);
+      return [name, rows[name].map((r) => Object.fromEntries(columns.map((c) => [c, toWire((r as Row)[c])])))];
+    }),
+  );
   return {
     format: GROUP_EXPORT_FORMAT,
     version: GROUP_EXPORT_VERSION,
-    exportedAt: now,
-    group: {
-      name: group.name,
-      timezone: group.timezone,
-      joinFromTag: group.joinFromTag,
-      undoSeconds: group.undoSeconds,
-      debounceMinutes: group.debounceMinutes,
-      createdAt: group.createdAt,
-    },
-    members: rows.members.map((m) => ({
-      id: m.id,
-      name: m.name,
-      colour: m.colour,
-      createdAt: m.createdAt,
-      archivedAt: m.archivedAt,
-    })),
-    chores: rows.chores.map((c) => ({
-      id: c.id,
-      title: c.title,
-      description: c.description,
-      icon: c.icon,
-      checklist: parseChecklist(c.checklist),
-      rrule: c.rrule,
-      startsAt: c.startsAt,
-      anchor: c.anchor,
-      assigneeMode: c.assigneeMode,
-      assigneeId: c.assigneeId,
-      rotation: parseRotation(c.rotation),
-      graceMinutes: c.graceMinutes,
-      sortOrder: c.sortOrder,
-      createdAt: c.createdAt,
-      archivedAt: c.archivedAt,
-    })),
-    tags: rows.tags.map((t) => ({
-      id: t.id,
-      token: t.token,
-      choreId: t.choreId,
-      qr: t.qr,
-      nfc: t.nfc,
-      label: t.label,
-      createdAt: t.createdAt,
-      lastUsedAt: t.lastUsedAt,
-      revokedAt: t.revokedAt,
-    })),
-    completions: rows.completions.map((c) => ({
-      choreId: c.choreId,
-      memberId: c.memberId,
-      source: c.source,
-      tagId: c.tagId,
-      note: c.note,
-      completedAt: c.completedAt,
-      createdAt: c.createdAt,
-      undoneAt: c.undoneAt,
-    })),
-  };
+    exportedAt: new Date().toISOString(),
+    group: { name: group.name, timezone: group.timezone, joinFromTag: group.joinFromTag },
+    ...tables,
+  } as unknown as GroupExport;
 }
 
-/** The export document of a group (see toGroupExport). */
-export type GroupExportDocument = ReturnType<typeof toGroupExport>;
+/** Rows per insert, under SQLite's limit on bound values. */
+const CHUNK = 500;
 
-/** Export a (non-deleted) group. Callers check the settings PIN. */
-export async function exportGroup(groupId: string): Promise<GroupExportDocument> {
-  const group = await requireGroup(groupId);
-  const [members, chores, tags, completions] = await Promise.all([
-    prisma.member.findMany({ where: { groupId }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] }),
-    prisma.chore.findMany({ where: { groupId }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { id: "asc" }] }),
-    prisma.tag.findMany({ where: { groupId }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] }),
-    prisma.completion.findMany({ where: { chore: { groupId } }, orderBy: [{ completedAt: "asc" }, { id: "asc" }] }),
-  ]);
-  return toGroupExport({ group, members, chores, tags, completions });
-}
-
-/** Completions per createMany call (keeps SQLite under its bound-variable limit). */
-const COMPLETION_CHUNK = 1000;
-
-/**
- * Create a new group from an export document. Returns the new group id and
- * name, its members (for the identity picker) and how many tag tokens had to
- * be reissued because they were taken on this instance.
- */
+/** Create a new group from a document. Says how many tags got a new token because theirs was taken here. */
 export async function importGroup(input: unknown, actor?: Actor) {
   const doc = parseGroupExport(input);
-  const id = newGroupId();
+  const groupId = newGroupId();
+  const ids = new Map<string, string>();
+  for (const name of NAMES) for (const row of doc[name] as Row[]) if (typeof row.id === "string") ids.set(row.id, nanoid());
+
+  const remap = (value: unknown): unknown => {
+    if (typeof value === "string") return ids.get(value) ?? value;
+    if (Array.isArray(value)) return value.map(remap);
+    if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, remap(v)]));
+    return value;
+  };
+  /** A table's rows with new ids, and JSON nulls written as database nulls. */
+  const rowsOf = (name: TableName, jsonColumns: string[] = []): Row[] =>
+    (doc[name] as Row[]).map((row) => {
+      const out: Row = { ...row };
+      for (const key of ["id", ...TABLES[name].refs]) if (typeof out[key] === "string") out[key] = ids.get(out[key] as string);
+      for (const key of jsonColumns) if (out[key] === null) out[key] = Prisma.DbNull;
+      return out;
+    });
+  const inGroup = (rows: Row[]) => rows.map((r) => ({ ...r, groupId }));
+
   return prisma.$transaction(
     async (tx) => {
-      const group = await tx.group.create({
-        data: {
-          id,
-          name: doc.group.name,
-          timezone: doc.group.timezone,
-          joinFromTag: doc.group.joinFromTag,
-          undoSeconds: doc.group.undoSeconds,
-          debounceMinutes: doc.group.debounceMinutes,
-          createdAt: doc.group.createdAt ?? undefined,
-        },
-      });
+      const group = await tx.group.create({ data: { id: groupId, ...doc.group } });
+      const insert = async (model: { createMany: (args: { data: never[] }) => Promise<unknown> }, rows: Row[]) => {
+        for (let i = 0; i < rows.length; i += CHUNK) await model.createMany({ data: rows.slice(i, i + CHUNK) as never[] });
+      };
 
-      // Row by row so each new id is known for remapping references.
-      const memberIds = new Map<string, string>();
-      const members: Member[] = [];
-      for (const m of doc.members) {
-        const row = await tx.member.create({
-          data: { groupId: id, name: m.name, colour: m.colour ?? null, createdAt: m.createdAt, archivedAt: m.archivedAt ?? null },
-        });
-        memberIds.set(m.id, row.id);
-        members.push(row);
+      await insert(tx.member, inGroup(rowsOf("members")));
+      await insert(tx.site, inGroup(rowsOf("sites")));
+      await insert(tx.siteStage, rowsOf("siteStages"));
+      await insert(tx.hiveType, inGroup(rowsOf("hiveTypes")));
+      await insert(tx.section, inGroup(rowsOf("sections")));
+      await insert(tx.question, inGroup(rowsOf("questions", ["options", "defaultValue", "flag"])));
+      await insert(tx.questionHiveType, rowsOf("questionHiveTypes"));
+
+      // Rows of these tables point at each other, so the links are added once all exist.
+      const colonies = rowsOf("colonies");
+      await insert(tx.colony, inGroup(colonies.map((c) => ({ ...c, parentId: null, combinedIntoId: null }))));
+      for (const c of colonies) {
+        if (c.parentId || c.combinedIntoId) {
+          await tx.colony.update({ where: { id: c.id as string }, data: { parentId: c.parentId as string | null, combinedIntoId: c.combinedIntoId as string | null } });
+        }
       }
-      const member = (old: string | null | undefined) => (old ? (memberIds.get(old) ?? null) : null);
+      await insert(tx.asset, inGroup(rowsOf("assets")));
 
-      const choreIds = new Map<string, string>();
-      for (const c of doc.chores) {
-        const { id: oldId, assigneeId, checklist, rotation, ...fields } = c;
-        const row = await tx.chore.create({
-          data: {
-            ...fields,
-            checklist: serializeChecklist(checklist ?? []),
-            archivedAt: c.archivedAt ?? null,
-            groupId: id,
-            assigneeId: member(assigneeId),
-            rotation: serializeRotation((rotation ?? []).map((m) => member(m)).filter((m) => m !== null)),
-          },
-        });
-        choreIds.set(oldId, row.id);
-      }
-
-      const wanted = doc.tags.map((t) => t.token).filter(isPlausibleTagToken);
-      const taken = new Set(
-        wanted.length
-          ? (await tx.tag.findMany({ where: { token: { in: wanted } }, select: { token: true } })).map((t) => t.token)
-          : [],
-      );
-      const tagIds = new Map<string, string>();
+      const taken = new Set((await tx.tag.findMany({ where: { token: { in: doc.tags.map((t) => t.token) } }, select: { token: true } })).map((t) => t.token));
       let reissuedTags = 0;
-      for (const t of doc.tags) {
-        const keep = isPlausibleTagToken(t.token) && !taken.has(t.token);
-        if (!keep) reissuedTags++;
-        const row = await tx.tag.create({
-          data: {
-            token: keep ? t.token : newTagToken(),
-            groupId: id,
-            choreId: choreIds.get(t.choreId)!,
-            qr: t.qr,
-            nfc: t.nfc,
-            label: t.label ?? null,
-            createdAt: t.createdAt,
-            lastUsedAt: t.lastUsedAt ?? null,
-            revokedAt: t.revokedAt ?? null,
-          },
-        });
-        tagIds.set(t.id, row.id);
-      }
-
-      for (let i = 0; i < doc.completions.length; i += COMPLETION_CHUNK) {
-        await tx.completion.createMany({
-          data: doc.completions.slice(i, i + COMPLETION_CHUNK).map((c) => ({
-            choreId: choreIds.get(c.choreId)!,
-            memberId: member(c.memberId),
-            source: c.source,
-            tagId: c.tagId ? (tagIds.get(c.tagId) ?? null) : null,
-            note: c.note ?? null,
-            completedAt: c.completedAt,
-            createdAt: c.createdAt,
-            undoneAt: c.undoneAt ?? null,
-          })),
-        });
-      }
-
-      await logActivity(tx, {
-        groupId: id,
-        type: "group.imported",
-        actor,
-        data: {
-          name: group.name,
-          exportedAt: doc.exportedAt?.toISOString() ?? null,
-          chores: doc.chores.length,
-          completions: doc.completions.length,
-        },
+      const tags = rowsOf("tags").map((t) => {
+        if (isPlausibleTagToken(t.token as string) && !taken.has(t.token as string)) return t;
+        reissuedTags++;
+        return { ...t, token: newTagToken() };
       });
-      return { id: group.id, name: group.name, members, reissuedTags };
+      await insert(tx.tag, inGroup(tags));
+
+      const queens = rowsOf("queens");
+      await insert(tx.queen, inGroup(queens.map((q) => ({ ...q, motherId: null }))));
+      for (const q of queens) if (q.motherId) await tx.queen.update({ where: { id: q.id as string }, data: { motherId: q.motherId as string } });
+      await insert(tx.queenReign, rowsOf("reigns").map((r) => ({ ...r, openQueenKey: r.toAt ? null : r.queenId, openColonyKey: r.toAt ? null : r.colonyId })));
+      await insert(tx.placement, rowsOf("placements").map((p) => ({ ...p, openKey: p.toAt ? null : p.assetId })));
+      await insert(tx.excluderPlacement, rowsOf("excluders"));
+      await insert(tx.inspection, rowsOf("inspections").map((i) => ({ ...i, clientId: i.id })));
+      await insert(tx.answer, rowsOf("answers", ["value", "options"]));
+      await insert(tx.hiveEvent, inGroup(rowsOf("events").map((e) => ({ ...e, clientId: e.id, data: remap(e.data) }))));
+      await insert(tx.treatment, rowsOf("treatments"));
+      await insert(tx.sensor, rowsOf("sensors"));
+      await insert(tx.reading, rowsOf("readings"));
+
+      await logActivity(tx, { groupId, type: "group.imported", actor, data: { name: group.name, exportedAt: doc.exportedAt } });
+      const members = await tx.member.findMany({ where: { groupId }, orderBy: { createdAt: "asc" } });
+      return { id: groupId, name: group.name, members, reissuedTags };
     },
-    { timeout: 60_000, maxWait: 10_000 },
+    { timeout: 120_000, maxWait: 10_000 },
   );
 }

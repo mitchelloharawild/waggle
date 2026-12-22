@@ -3,9 +3,9 @@ import { parseWebhookEvents, serializeWebhookEvents } from "./events";
 
 describe("webhook event lists", () => {
   it("round-trips and drops unknown or duplicate types", () => {
-    expect(parseWebhookEvents("chore.completed, chore.due,bogus,chore.due")).toEqual(["chore.completed", "chore.due"]);
+    expect(parseWebhookEvents("inspection.created, hive.changed,bogus,hive.changed")).toEqual(["inspection.created", "hive.changed"]);
     expect(parseWebhookEvents("")).toEqual([]);
     expect(parseWebhookEvents(null)).toEqual([]);
-    expect(serializeWebhookEvents(["chore.overdue", "chore.overdue", "chore.completed"])).toBe("chore.overdue,chore.completed");
+    expect(serializeWebhookEvents(["visit.recommended", "visit.recommended", "inspection.created"])).toBe("visit.recommended,inspection.created");
   });
 });

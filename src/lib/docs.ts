@@ -1,12 +1,12 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { withAppName } from "@/lib/app-name";
 
 /**
  * The markdown files in docs/ that are published at /docs/{slug}. The files
  * stay the source of truth (they also render on GitHub); links between them
- * (`API.md#x`) are rewritten to site URLs by `docHref`. NAMING.md is a
- * working note, so it isn't published.
+ * (`API.md#x`) are rewritten to site URLs by `docHref`.
  */
 export const DOCS = [
   {
@@ -18,14 +18,14 @@ export const DOCS = [
   {
     slug: "api",
     file: "API.md",
-    title: "API, hooks and webhooks",
-    description: "The REST API, inbound hooks that complete a chore, and signed outbound webhooks with signature verification.",
+    title: "API and webhooks",
+    description: "The REST API and signed webhooks.",
   },
   {
     slug: "architecture",
     file: "ARCHITECTURE.md",
     title: "Architecture",
-    description: "Data model, the tap-to-complete flow, identity in the browser, scheduling and deployment.",
+    description: "Data model, offline use, scheduling and the contracts between areas.",
   },
   {
     slug: "development",
@@ -37,8 +37,6 @@ export const DOCS = [
 
 export type Doc = (typeof DOCS)[number];
 
-export const REPO_URL = "https://github.com/mitchelloharawild/yakka";
-
 export function findDoc(slug: string): Doc | undefined {
   return DOCS.find((d) => d.slug === slug);
 }
@@ -46,13 +44,12 @@ export function findDoc(slug: string): Doc | undefined {
 /** The doc's markdown, read at build time (every doc page is prerendered). */
 export async function loadDoc(doc: Doc): Promise<string> {
   "use cache";
-  return readFile(path.join(process.cwd(), "docs", doc.file), "utf8");
+  return withAppName(await readFile(path.join(process.cwd(), "docs", doc.file), "utf8"));
 }
 
 /**
  * Where a link inside a doc should point on the site: other published docs
- * map to /docs/{slug}, other repo paths to GitHub, and anything absolute or
- * in-page is left alone.
+ * map to /docs/{slug}, and anything else is left alone.
  */
 export function docHref(href: string): string {
   if (/^([a-z][a-z0-9+.-]*:|#|\/\/)/i.test(href)) return href;
@@ -60,6 +57,5 @@ export function docHref(href: string): string {
   const anchor = hash ? `#${hash}` : "";
   const doc = DOCS.find((d) => d.file === path.posix.basename(target));
   if (doc) return `/docs/${doc.slug}${anchor}`;
-  const repoPath = path.posix.normalize(path.posix.join("docs", target));
-  return `${REPO_URL}/blob/main/${repoPath.replace(/^(\.\.\/)+/, "")}${anchor}`;
+  return `${target}${anchor}`;
 }

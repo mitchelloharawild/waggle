@@ -6,10 +6,10 @@ const TOKEN = "k7m2p9qrstwx";
 
 describe("parseJoinLink", () => {
   it("accepts full group URLs from any host, keeping path, query and hash", () => {
-    expect(parseJoinLink(`https://yakka.example/groups/${GID}`)).toEqual({
+    expect(parseJoinLink(`https://beekeep.example/groups/${GID}`)).toEqual({
       path: `/groups/${GID}`,
       kind: "group",
-      host: "yakka.example",
+      host: "beekeep.example",
       transfer: false,
     });
     expect(parseJoinLink(`http://localhost:3000/groups/${GID}/settings?tab=x#top`)).toMatchObject({
@@ -19,19 +19,19 @@ describe("parseJoinLink", () => {
   });
 
   it("recognises device-transfer links", () => {
-    expect(parseJoinLink(`https://yakka.example/groups/${GID}?as=mem_42`)).toEqual({
+    expect(parseJoinLink(`https://beekeep.example/groups/${GID}?as=mem_42`)).toEqual({
       path: `/groups/${GID}?as=mem_42`,
       kind: "group",
-      host: "yakka.example",
+      host: "beekeep.example",
       transfer: true,
     });
   });
 
   it("accepts tag URLs", () => {
-    expect(parseJoinLink(`https://yakka.example/t/${TOKEN}`)).toEqual({
+    expect(parseJoinLink(`https://beekeep.example/t/${TOKEN}`)).toEqual({
       path: `/t/${TOKEN}`,
       kind: "tag",
-      host: "yakka.example",
+      host: "beekeep.example",
       transfer: false,
     });
   });
@@ -43,28 +43,28 @@ describe("parseJoinLink", () => {
   });
 
   it("pulls the first link out of surrounding text", () => {
-    expect(parseJoinLink(`Join our chores: https://yakka.example/groups/${GID}. See you!`)).toMatchObject({
+    expect(parseJoinLink(`Join our hives: https://beekeep.example/groups/${GID}. See you!`)).toMatchObject({
       path: `/groups/${GID}`,
     });
-    expect(parseJoinLink(`(link: yakka.example/groups/${GID})`)).toMatchObject({
+    expect(parseJoinLink(`(link: beekeep.example/groups/${GID})`)).toMatchObject({
       path: `/groups/${GID}`,
-      host: "yakka.example",
+      host: "beekeep.example",
     });
-    expect(parseJoinLink(`tap /t/${TOKEN} to tick it off`)).toMatchObject({ path: `/t/${TOKEN}` });
+    expect(parseJoinLink(`tap /t/${TOKEN} to open it`)).toMatchObject({ path: `/t/${TOKEN}` });
   });
 
   it("rejects anything else", () => {
     expect(parseJoinLink("")).toBeNull();
     expect(parseJoinLink("   ")).toBeNull();
     expect(parseJoinLink("hello there")).toBeNull();
-    expect(parseJoinLink("https://yakka.example/")).toBeNull();
-    expect(parseJoinLink("https://yakka.example/groups/short")).toBeNull();
-    expect(parseJoinLink("https://yakka.example/docs/self-hosting")).toBeNull();
-    expect(parseJoinLink(`https://yakka.example/t/${TOKEN}/extra`)).toBeNull();
+    expect(parseJoinLink("https://beekeep.example/")).toBeNull();
+    expect(parseJoinLink("https://beekeep.example/groups/short")).toBeNull();
+    expect(parseJoinLink("https://beekeep.example/docs/self-hosting")).toBeNull();
+    expect(parseJoinLink(`https://beekeep.example/t/${TOKEN}/extra`)).toBeNull();
     expect(parseJoinLink(`javascript:alert(1)//groups/${GID}`)).toBeNull();
   });
 
   it("never produces a protocol-relative path", () => {
-    expect(parseJoinLink(`https://yakka.example//groups/${GID}`)?.path).toBe(`/groups/${GID}`);
+    expect(parseJoinLink(`https://beekeep.example//groups/${GID}`)?.path).toBe(`/groups/${GID}`);
   });
 });

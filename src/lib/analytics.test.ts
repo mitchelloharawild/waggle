@@ -13,12 +13,12 @@ describe("stripIdsFromPath", () => {
   });
 
   it("replaces cuids anywhere and REST group ids", () => {
-    expect(stripIdsFromPath("/groups/0gZ1o0Viuau7yPexK9ffYh/chores/cmgo8x0b80001xyzabcdefghi")).toBe(
-      "/groups/[groupId]/chores/[id]",
+    expect(stripIdsFromPath("/groups/0gZ1o0Viuau7yPexK9ffYh/colonies/cmgo8x0b80001xyzabcdefghi")).toBe(
+      "/groups/[groupId]/colonies/[id]",
     );
     expect(
-      stripIdsFromPath("/api/v1/groups/0gZ1o0Viuau7yPexK9ffYh/chores/cmgo8x0b80001xyzabcdefghi/complete"),
-    ).toBe("/api/v1/groups/[groupId]/chores/[id]/complete");
+      stripIdsFromPath("/api/v1/groups/0gZ1o0Viuau7yPexK9ffYh/colonies/cmgo8x0b80001xyzabcdefghi/history"),
+    ).toBe("/api/v1/groups/[groupId]/colonies/[id]/history");
   });
 
   it("drops query strings and hashes", () => {
@@ -42,9 +42,9 @@ describe("analyticsConfig", () => {
     expect(analyticsConfig({ ANALYTICS_PROVIDER: "matomo", ANALYTICS_SITE_ID: "1" })).toBeNull();
   });
   it("defaults the script URL per provider and allows a self-hosted one", () => {
-    expect(analyticsConfig({ ANALYTICS_PROVIDER: "Plausible", ANALYTICS_SITE_ID: "yakka.example" })).toEqual({
+    expect(analyticsConfig({ ANALYTICS_PROVIDER: "Plausible", ANALYTICS_SITE_ID: "beekeep.example" })).toEqual({
       provider: "plausible",
-      siteId: "yakka.example",
+      siteId: "beekeep.example",
       scriptUrl: "https://plausible.io/js/script.manual.js",
     });
     expect(

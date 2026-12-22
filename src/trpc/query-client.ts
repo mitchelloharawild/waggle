@@ -8,7 +8,7 @@ export function makeQueryClient() {
       queries: {
         // With SSR we usually want to avoid refetching immediately on the client.
         staleTime: 30 * 1000,
-        // No realtime layer: refetching on focus keeps household devices in sync.
+        // No realtime layer: refetching on focus keeps the group's devices in sync.
         refetchOnWindowFocus: true,
       },
       dehydrate: {

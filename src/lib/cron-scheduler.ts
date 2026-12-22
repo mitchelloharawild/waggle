@@ -6,21 +6,21 @@
  * minutes when ENABLE_INTERNAL_CRON is true. Never on Vercel (functions
  * don't live long enough; use Vercel Cron). Overlapping runs are skipped.
  * With several replicas, every replica runs the tick; the jobs are
- * idempotent (ChoreNotice unique key, delivery row claims), so that only
+ * idempotent (reminder unique key, delivery row claims), so that only
  * costs some duplicate work. Also enables WAL mode for SQLite.
  */
 import "server-only";
 
 const SCHEDULE = "*/5 * * * *";
-const globalForCron = globalThis as unknown as { yakkaCronStarted?: boolean };
+const globalForCron = globalThis as unknown as { beekeepCronStarted?: boolean };
 
 function flag(value: string | undefined): boolean {
   return ["true", "1", "yes", "on"].includes((value ?? "").trim().toLowerCase());
 }
 
 export async function startInternalCron(): Promise<void> {
-  if (globalForCron.yakkaCronStarted) return; // HMR / double register
-  globalForCron.yakkaCronStarted = true;
+  if (globalForCron.beekeepCronStarted) return; // HMR / double register
+  globalForCron.beekeepCronStarted = true;
 
   await enableSqliteWal();
 
@@ -38,7 +38,7 @@ export async function startInternalCron(): Promise<void> {
         console.error("[cron] tick failed", e);
       }
     },
-    { name: "yakka-tick", noOverlap: true },
+    { name: "beekeep-tick", noOverlap: true },
   );
   console.log(`[cron] internal scheduler started (${SCHEDULE})`);
 }

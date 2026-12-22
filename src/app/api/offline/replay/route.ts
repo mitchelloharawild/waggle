@@ -1,11 +1,7 @@
-/**
- * POST /api/offline/replay: replays completions queued in IndexedDB while
- * offline. Contract in ./protocol.ts; idempotency notes in ./replay.ts.
- */
-// Registers immediate outbound webhook delivery for replayed completions.
+/** POST /api/offline/replay: everything phones save, online or queued. Contract in src/lib/hive/submission.ts. */
 import "@/lib/integrations/listeners";
-import { MAX_REPLAY_BATCH, type ReplayResponse } from "./protocol";
-import { replayItem } from "./replay";
+import { MAX_REPLAY_BATCH, type ReplayResponse, type SubmissionResult } from "@/lib/hive/submission";
+import { replaySubmission } from "@/lib/services/replay";
 
 const noStore = { "Cache-Control": "no-store" };
 
@@ -20,9 +16,13 @@ export async function POST(request: Request) {
   if (!Array.isArray(items) || items.length === 0 || items.length > MAX_REPLAY_BATCH) {
     return Response.json({ error: "INVALID_BODY" }, { status: 400, headers: noStore });
   }
-  // Sequential on purpose: order matters for round-robin assignees, and it
-  // keeps the serializable transactions in completeChore from conflicting.
-  const results = [];
-  for (const item of items) results.push(await replayItem(item));
-  return Response.json({ results } satisfies ReplayResponse, { headers: noStore });
+  // In order: later items may refer to rows the earlier ones create.
+  const results: SubmissionResult[] = [];
+  for (const item of items) {
+    const result = await replaySubmission(item);
+    results.push(result);
+    // Nothing after a server failure is tried, so the order holds next time.
+    if (result.status === "retry") break;
+  }
+  return Response.json({ at: new Date().toISOString(), results } satisfies ReplayResponse, { headers: noStore });
 }

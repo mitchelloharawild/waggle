@@ -12,7 +12,7 @@
  * While locked, attempts are refused without checking the PIN (so they
  * don't reveal anything) and don't extend the lock. A correct PIN resets the
  * client's counter; the group counter only decays (FORGET_AFTER_MS without a
- * failure), so a correct guess by the household doesn't hand an attacker a
+ * failure), so a correct guess by the group doesn't hand an attacker a
  * fresh allowance. The trade-off: someone hammering a group's PIN can lock
  * its members out of settings for a while (minutes, at most an hour).
  *
@@ -109,6 +109,6 @@ export class PinAttemptLimiter {
 const groupKey = (groupId: string) => `g:${groupId}`;
 const clientKey = (groupId: string, client: string) => `c:${groupId}:${client}`;
 
-const globalForPin = globalThis as unknown as { yakkaPinLimiter?: PinAttemptLimiter };
+const globalForPin = globalThis as unknown as { beekeepPinLimiter?: PinAttemptLimiter };
 /** The process-wide limiter. */
-export const pinLimiter = (globalForPin.yakkaPinLimiter ??= new PinAttemptLimiter());
+export const pinLimiter = (globalForPin.beekeepPinLimiter ??= new PinAttemptLimiter());

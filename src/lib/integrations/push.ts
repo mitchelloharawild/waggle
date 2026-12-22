@@ -6,7 +6,7 @@
  *   { title: string; body: string; url: string; tag?: string }
  *
  * `url` is a same-origin path to open on click (e.g. `/groups/{id}`); `tag`
- * lets a later notification replace an earlier one for the same chore.
+ * lets a later notification replace an earlier one for the same site.
  */
 import webpush from "web-push";
 import { prisma } from "@/lib/db";

@@ -34,7 +34,7 @@ beforeAll(async () => {
   server = createServer((req, res) => {
     hits++;
     req.resume();
-    res.statusCode = req.headers["x-yakka-event"] === "teapot" ? 418 : 204;
+    res.statusCode = req.headers["x-beekeep-event"] === "teapot" ? 418 : 204;
     res.end();
   });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));

@@ -1,17 +1,8 @@
 /**
- * Next 16 proxy (formerly middleware). OWNED BY: Agent D (rate limiting);
- * Agent C may add to it.
- *
- * Rate limits by client IP, to stop secret guessing (tag tokens, hook
- * secrets, API tokens) and floods. In-memory and per instance: see
- * src/lib/rate-limit.ts and docs/DEPLOYMENT.md. Disable with
- * RATE_LIMIT_ENABLED=false. The client IP comes from the one header named
- * by RATE_LIMIT_IP_HEADER (default X-Forwarded-For, with
- * RATE_LIMIT_PROXY_HOPS trusted proxies; Vercel: X-Vercel-Forwarded-For).
- *
- * Batched tRPC requests (`/api/trpc/a,b,c?batch=1`) count once per tag
- * procedure in the batch, so batching can't multiply the tag limit; the tRPC
- * route caps batches at TRPC_MAX_BATCH (src/trpc/limits.ts).
+ * Rate limits by client address, against guessing secrets (group ids, tag
+ * tokens, API tokens) and floods. Kept in memory, per instance; see
+ * src/lib/rate-limit.ts and docs/DEPLOYMENT.md. RATE_LIMIT_ENABLED=false turns
+ * them off. Each tag procedure in a tRPC batch counts once.
  */
 import { NextResponse, type NextRequest } from "next/server";
 import {
@@ -31,19 +22,22 @@ const RULES: Array<{ match: (pathname: string) => number; rule: RateLimitRule }>
     match: (p) => (p.startsWith("/t/") ? 1 : trpcProcedures(p).filter((x) => x.startsWith("tags.")).length),
     rule: { name: "tag", limit: 30, windowMs: minute },
   },
-  { match: (p) => (p.startsWith("/api/hooks/") ? 1 : 0), rule: { name: "hooks", limit: 30, windowMs: minute } },
-  { match: (p) => (p.startsWith("/api/offline/") ? 1 : 0), rule: { name: "offline", limit: 30, windowMs: minute } },
+  { match: (p) => (p.startsWith("/api/offline/") ? 1 : 0), rule: { name: "offline", limit: 90, windowMs: minute } },
   // Group import (creates a whole group from a file): expensive, so tight.
   {
     match: (p) => (trpcProcedures(p).includes("groups.import") ? 1 : 0),
     rule: { name: "import", limit: 10, windowMs: 10 * minute },
   },
+  {
+    match: (p) => (trpcProcedures(p).includes("groups.create") ? 1 : 0),
+    rule: { name: "create", limit: 10, windowMs: 10 * minute },
+  },
   { match: (p) => (p.startsWith("/api/v1/") ? 1 : 0), rule: { name: "api", limit: 120, windowMs: minute } },
 ];
 
 // One limiter per process; survives across requests (and HMR in dev).
-const globalForLimiter = globalThis as unknown as { yakkaRateLimiter?: SlidingWindowRateLimiter };
-const limiter = (globalForLimiter.yakkaRateLimiter ??= new SlidingWindowRateLimiter());
+const globalForLimiter = globalThis as unknown as { beekeepRateLimiter?: SlidingWindowRateLimiter };
+const limiter = (globalForLimiter.beekeepRateLimiter ??= new SlidingWindowRateLimiter());
 
 function enabled(): boolean {
   const v = process.env.RATE_LIMIT_ENABLED?.trim().toLowerCase();
@@ -91,5 +85,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/t/:path*", "/api/hooks/:path*", "/api/offline/:path*", "/api/v1/:path*", "/api/trpc/:path*"],
+  matcher: ["/t/:path*", "/api/offline/:path*", "/api/v1/:path*", "/api/trpc/:path*"],
 };

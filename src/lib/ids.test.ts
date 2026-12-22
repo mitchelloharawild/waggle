@@ -28,7 +28,7 @@ describe("ids", () => {
 
   it("hashes API tokens", () => {
     const { token, hash, prefix } = newApiToken();
-    expect(token.startsWith("yk_")).toBe(true);
+    expect(token.startsWith("bk_")).toBe(true);
     expect(hash).toBe(hashToken(token));
     expect(hash).toMatch(/^[0-9a-f]{64}$/);
     expect(token.startsWith(prefix)).toBe(true);

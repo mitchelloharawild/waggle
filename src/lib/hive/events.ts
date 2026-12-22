@@ -1,0 +1,621 @@
+/**
+ * Hive events: every change to colonies, gear and queens.
+ *
+ * applyEvent() is pure. Given what is known and one event, it returns the row
+ * changes to make. The server runs them in a transaction and the phone runs
+ * them on its offline snapshot, so both reach the same result. New rows made
+ * by the reducer get ids derived from the event's clientId, so a change queued
+ * later can refer to them before the server has seen the first one.
+ */
+import { z } from "zod";
+import { DomainError } from "@/lib/errors";
+import { assertMother, openReign } from "./lineage";
+import { ASSET_KINDS, DEPTHS, type AssetRow, type HiveState, type PlacementRow, type ReleasedStatus } from "./types";
+
+/** An id made on the server or a phone. */
+export const idSchema = z.string().regex(/^[0-9A-Za-z_-]{1,96}$/);
+const instant = z.iso.datetime({ offset: true });
+const released = z.enum(["storage", "cleaning", "retired"]);
+const note = z.string().trim().max(500).nullish();
+const short = z.string().trim().max(80).nullish();
+
+export const newAssetSchema = z.object({
+  id: idSchema,
+  code: z.string().trim().min(1).max(12),
+  kind: z.enum(ASSET_KINDS),
+  typeId: idSchema,
+  frames: z.number().int().min(1).max(60).nullish(),
+  depth: z.enum(DEPTHS).nullish(),
+  notes: note,
+});
+
+/** A part going into a hive. */
+export const partSchema = z.object({
+  assetId: idSchema,
+  /** Set when the asset is created by this event. */
+  asset: newAssetSchema.optional(),
+  /** Index in the finished stack, 0 at the bottom. Omitted: base at the bottom, lid on top, boxes under the lid. */
+  position: z.number().int().min(0).max(40).optional(),
+  role: z.enum(["brood", "honey"]).nullish(),
+  /** The colony the phone believed it was in. A different one raises a notice. */
+  fromColonyId: idSchema.nullish(),
+});
+
+export const newColonySchema = z.object({
+  id: idSchema,
+  name: z.string().trim().min(1).max(60),
+  siteId: idSchema.nullish(),
+  typeId: idSchema,
+  inspectEveryDays: z.number().int().min(1).max(365).nullish(),
+});
+
+const queenFields = {
+  name: z.string().trim().min(1).max(60),
+  motherId: idSchema.nullish(),
+  rearedInColonyId: idSchema.nullish(),
+  origin: z.enum(["reared", "bought", "swarm", "unknown"]),
+  year: z.number().int().min(1990).max(2100).nullish(),
+  mark: short,
+  breeder: short,
+  line: short,
+  mating: z.enum(["open", "station", "instrumental"]).nullish(),
+  matingNote: note,
+};
+export const newQueenSchema = z.object({ id: idSchema, ...queenFields });
+export const queenPatchSchema = z.object(queenFields).partial();
+
+const parts = z.array(partSchema).max(40).default([]);
+const record = z.object({ what: short, amount: short, note });
+
+/** `data` of each event type. The event's colonyId is the colony it happened to. */
+export const EVENT_DATA = {
+  "colony.started": z.object({ colony: newColonySchema, parts, queen: newQueenSchema.nullish() }),
+  "colony.updated": z.object({
+    name: newColonySchema.shape.name.optional(),
+    typeId: idSchema.optional(),
+    inspectEveryDays: newColonySchema.shape.inspectEveryDays,
+  }),
+  "colony.split": z.object({ colony: newColonySchema, parts, queen: z.enum(["stays", "moves"]) }),
+  /** The event's colony ends and joins intoColonyId. Parts not listed are released. */
+  "colony.combined": z.object({ intoColonyId: idSchema, parts, to: released, queen: z.enum(["this", "into"]) }),
+  /** The old queen left with a swarm; the colony carries on. */
+  "colony.swarmed": z.object({ caught: z.object({ colony: newColonySchema, parts }).nullish(), note }),
+  "colony.ended": z.object({ reason: z.enum(["died", "swarmed", "sold"]), to: released, note }),
+  "site.moved": z.object({ siteId: idSchema.nullable() }),
+  "box.added": z.object({ part: partSchema }),
+  /** excluder: where one below this part goes; omitted removes it. */
+  "box.removed": z.object({ assetId: idSchema, to: released, excluderBelow: idSchema.nullish() }),
+  "gear.moved": z.object({ remove: z.array(idSchema).min(1).max(40), to: released, parts, excluderBelow: idSchema.nullish() }),
+  /** The excluder sits directly below this asset; null removes it. */
+  "excluder.set": z.object({ belowAssetId: idSchema.nullable() }),
+  "queen.changed": z.object({ queen: newQueenSchema }),
+  /** A queen without a colony, e.g. reared and given away. */
+  "queen.recorded": z.object({ queen: newQueenSchema }),
+  "queen.updated": z.object({ queenId: idSchema, patch: queenPatchSchema }),
+  "queen.ended": z.object({ queenId: idSchema }),
+  treated: z.object({
+    product: z.string().trim().min(1).max(80),
+    batch: short,
+    amount: short,
+    removeBy: instant.nullish(),
+    note,
+  }),
+  "treatment.removed": z.object({ treatmentId: idSchema }),
+  harvested: record,
+  fed: record,
+  "trap.set": record,
+  "asset.registered": z.object({ asset: newAssetSchema, token: z.string().max(64).nullish() }),
+  "asset.updated": z.object({ assetId: idSchema, patch: newAssetSchema.omit({ id: true, kind: true }).partial() }),
+  "asset.status": z.object({ assetId: idSchema, status: released, note }),
+  "asset.cleaned": z.object({ assetId: idSchema, method: short }),
+  "tag.assigned": z.object({ token: z.string().min(1).max(64), assetId: idSchema }),
+} as const;
+
+export type HiveEventType = keyof typeof EVENT_DATA;
+export const HIVE_EVENT_TYPES = Object.keys(EVENT_DATA) as HiveEventType[];
+export type EventData<T extends HiveEventType> = z.infer<(typeof EVENT_DATA)[T]>;
+
+const envelope = {
+  /** Made on the phone, once. Also the id of the stored event. */
+  clientId: z.string().regex(/^[0-9A-Za-z_-]{8,64}$/),
+  at: instant,
+  colonyId: idSchema.nullish(),
+  /** The inspection it was recorded in. */
+  inspectionId: idSchema.nullish(),
+};
+
+const variants = HIVE_EVENT_TYPES.map((type) => z.object({ ...envelope, type: z.literal(type), data: EVENT_DATA[type] }));
+
+/** Wire format of one hive event. */
+export const hiveEventSchema = z.discriminatedUnion("type", variants as unknown as [(typeof variants)[number], ...typeof variants]);
+
+/** One hive event, typed by `type`. */
+export type HiveEventInput = {
+  [T in HiveEventType]: {
+    clientId: string;
+    at: string;
+    colonyId?: string | null;
+    inspectionId?: string | null;
+    type: T;
+    data: EventData<T>;
+  };
+}[HiveEventType];
+
+/** A change to one row. */
+export type Op = {
+  [K in keyof HiveState]:
+    | { table: K; op: "create"; row: HiveState[K][number] }
+    | { table: K; op: "update"; id: string; patch: Partial<HiveState[K][number]> };
+}[keyof HiveState];
+
+export interface PlacementConflict {
+  assetId: string;
+  keptColonyId: string;
+  otherColonyId: string;
+}
+
+export interface Applied {
+  state: HiveState;
+  ops: Op[];
+  /** Two devices put one asset in different colonies. */
+  conflicts: PlacementConflict[];
+}
+
+/** Ids of the group's sites and hive types, to check references against. */
+export interface KnownIds {
+  siteIds: ReadonlySet<string>;
+  typeIds: ReadonlySet<string>;
+}
+
+export const EMPTY_HIVE: HiveState = {
+  colonies: [],
+  assets: [],
+  placements: [],
+  excluders: [],
+  queens: [],
+  reigns: [],
+  treatments: [],
+  tags: [],
+};
+
+/** Make one row change to a state. */
+export function applyOp(state: HiveState, op: Op): HiveState {
+  const rows = state[op.table] as { id: string }[];
+  const next = op.op === "create" ? [...rows, op.row] : rows.map((r) => (r.id === op.id ? { ...r, ...op.patch } : r));
+  return { ...state, [op.table]: next };
+}
+
+/** A colony's open placements from the bottom up. */
+export function stackOf(state: Pick<HiveState, "placements">, colonyId: string): PlacementRow[] {
+  return state.placements.filter((p) => p.colonyId === colonyId && !p.toAt).sort((a, b) => a.position - b.position);
+}
+
+const RECORD_ONLY: ReadonlySet<HiveEventType> = new Set(["treated", "treatment.removed", "harvested", "fed", "trap.set", "queen.updated"]);
+
+/** Work out what an event changes. Throws DomainError when it cannot apply. */
+export function applyEvent(initial: HiveState, event: HiveEventInput, known: KnownIds): Applied {
+  let state = initial;
+  const ops: Op[] = [];
+  const conflicts: PlacementConflict[] = [];
+  const at = event.at;
+  const later = (a: string, b: string) => Date.parse(a) > Date.parse(b);
+
+  const run = (op: Op) => {
+    ops.push(op);
+    state = applyOp(state, op);
+  };
+  const find = <K extends keyof HiveState>(table: K, id: string | null | undefined, reason: string): HiveState[K][number] => {
+    const row = (state[table] as { id: string }[]).find((r) => r.id === id);
+    if (!row) throw new DomainError("NOT_FOUND", reason);
+    return row as HiveState[K][number];
+  };
+  const checkSite = (id: string | null | undefined) => {
+    if (id && !known.siteIds.has(id)) throw new DomainError("NOT_FOUND", "SITE_NOT_FOUND");
+  };
+  const checkType = (id: string) => {
+    if (!known.typeIds.has(id)) throw new DomainError("NOT_FOUND", "HIVE_TYPE_NOT_FOUND");
+  };
+
+  /** The colony this event happened to, checked to be alive. */
+  const colony = () => {
+    const row = find("colonies", event.colonyId, "COLONY_NOT_FOUND");
+    if (row.endedAt && !(RECORD_ONLY.has(event.type) && !later(at, row.endedAt))) {
+      throw new DomainError("CONFLICT", "COLONY_ENDED");
+    }
+    return row;
+  };
+
+  const createAsset = (a: z.infer<typeof newAssetSchema>) => {
+    checkType(a.typeId);
+    if (state.assets.some((x) => x.id === a.id)) throw new DomainError("CONFLICT", "ID_TAKEN");
+    const row: AssetRow = {
+      id: a.id,
+      code: a.code,
+      kind: a.kind,
+      typeId: a.typeId,
+      frames: a.frames ?? null,
+      depth: a.depth ?? null,
+      status: "storage",
+      statusSince: at,
+      notes: a.notes ?? null,
+    };
+    run({ table: "assets", op: "create", row });
+  };
+
+  const createColony = (c: z.infer<typeof newColonySchema>, parentId: string | null) => {
+    checkSite(c.siteId);
+    checkType(c.typeId);
+    if (state.colonies.some((x) => x.id === c.id)) throw new DomainError("CONFLICT", "ID_TAKEN");
+    run({
+      table: "colonies",
+      op: "create",
+      row: {
+        id: c.id,
+        siteId: c.siteId ?? null,
+        name: c.name,
+        typeId: c.typeId,
+        inspectEveryDays: c.inspectEveryDays ?? null,
+        parentId,
+        startedAt: at,
+        endedAt: null,
+        endReason: null,
+        combinedIntoId: null,
+      },
+    });
+  };
+
+  const renumber = (colonyId: string, order: PlacementRow[] = stackOf(state, colonyId)) => {
+    order.forEach((p, i) => {
+      if (p.position !== i) run({ table: "placements", op: "update", id: p.id, patch: { position: i } });
+    });
+  };
+
+  /** Close a placement, with any excluder that sat under it. */
+  const close = (p: PlacementRow, excluderBelow?: string | null) => {
+    run({ table: "placements", op: "update", id: p.id, patch: { toAt: later(p.fromAt, at) ? p.fromAt : at } });
+    const excluder = state.excluders.find((e) => e.belowPlacementId === p.id && !e.toAt);
+    if (!excluder) return;
+    run({ table: "excluders", op: "update", id: excluder.id, patch: { toAt: at } });
+    if (excluderBelow) pendingExcluder = excluderBelow;
+  };
+  let pendingExcluder: string | null = null;
+
+  const setExcluder = (colonyId: string, belowAssetId: string | null) => {
+    for (const e of state.excluders.filter((x) => x.colonyId === colonyId && !x.toAt)) {
+      run({ table: "excluders", op: "update", id: e.id, patch: { toAt: at } });
+    }
+    if (!belowAssetId) return;
+    const placement = stackOf(state, colonyId).find((p) => p.assetId === belowAssetId);
+    if (!placement) throw new DomainError("NOT_FOUND", "ASSET_NOT_IN_COLONY");
+    run({
+      table: "excluders",
+      op: "create",
+      row: { id: `${event.clientId}-x`, colonyId, belowPlacementId: placement.id, fromAt: at, toAt: null },
+    });
+  };
+
+  const setStatus = (assetId: string, status: AssetRow["status"]) => {
+    const asset = find("assets", assetId, "ASSET_NOT_FOUND");
+    if (asset.status !== status) run({ table: "assets", op: "update", id: assetId, patch: { status, statusSince: at } });
+  };
+
+  const place = (part: z.infer<typeof partSchema>, colonyId: string) => {
+    if (part.asset) {
+      if (part.asset.id !== part.assetId) throw new DomainError("BAD_REQUEST", "ASSET_MISMATCH");
+      createAsset(part.asset);
+    }
+    const asset = find("assets", part.assetId, "ASSET_NOT_FOUND");
+    const existing = state.placements.find((p) => p.assetId === asset.id && !p.toAt);
+    if (existing?.colonyId === colonyId) throw new DomainError("CONFLICT", "ASSET_ALREADY_HERE");
+    if (existing && existing.colonyId !== part.fromColonyId) {
+      const kept = later(existing.fromAt, at) ? existing.colonyId : colonyId;
+      conflicts.push({ assetId: asset.id, keptColonyId: kept, otherColonyId: kept === colonyId ? existing.colonyId : colonyId });
+    }
+    const id = `${event.clientId}-${asset.id}`;
+    const base = { id, assetId: asset.id, colonyId, role: part.role ?? null, fromAt: at };
+    // The later change wins: this one was over by the time the other device moved the asset.
+    if (existing && later(existing.fromAt, at)) {
+      run({ table: "placements", op: "create", row: { ...base, position: 0, toAt: existing.fromAt } });
+      return;
+    }
+    if (existing) {
+      close(existing);
+      renumber(existing.colonyId);
+    }
+    const stack = stackOf(state, colonyId);
+    const kindOf = (p: PlacementRow) => state.assets.find((a) => a.id === p.assetId)?.kind;
+    const topLid = stack.length > 0 && kindOf(stack[stack.length - 1]) === "lid" ? stack.length - 1 : stack.length;
+    const auto = asset.kind === "base" ? 0 : asset.kind === "lid" ? stack.length : topLid;
+    const index = Math.min(part.position ?? auto, stack.length);
+    const isBox = asset.kind === "box" || asset.kind === "flowSuper";
+    const role = part.role ?? (isBox ? (stack.some((p) => p.role === "brood") || asset.kind === "flowSuper" ? "honey" : "brood") : null);
+    const row: PlacementRow = { ...base, role, position: index, toAt: null };
+    run({ table: "placements", op: "create", row });
+    renumber(colonyId, [...stack.slice(0, index), row, ...stack.slice(index)]);
+    setStatus(asset.id, "use");
+  };
+
+  /** Take an asset out of a colony. */
+  const release = (assetId: string, colonyId: string, to: ReleasedStatus, excluderBelow?: string | null) => {
+    const placement = stackOf(state, colonyId).find((p) => p.assetId === assetId);
+    if (!placement) throw new DomainError("CONFLICT", "ASSET_NOT_IN_COLONY");
+    close(placement, excluderBelow);
+    setStatus(assetId, to);
+  };
+
+  const releaseAll = (colonyId: string, to: ReleasedStatus) => {
+    for (const p of stackOf(state, colonyId)) release(p.assetId, colonyId, to);
+  };
+
+  const createQueen = (q: z.infer<typeof newQueenSchema>) => {
+    if (state.queens.some((x) => x.id === q.id)) throw new DomainError("CONFLICT", "ID_TAKEN");
+    assertMother(state.queens, { id: q.id, year: q.year ?? null }, q.motherId ?? null);
+    if (q.rearedInColonyId) find("colonies", q.rearedInColonyId, "COLONY_NOT_FOUND");
+    run({
+      table: "queens",
+      op: "create",
+      row: {
+        id: q.id,
+        name: q.name,
+        motherId: q.motherId ?? null,
+        rearedInColonyId: q.rearedInColonyId ?? null,
+        origin: q.origin,
+        year: q.year ?? null,
+        mark: q.mark ?? null,
+        breeder: q.breeder ?? null,
+        line: q.line ?? null,
+        mating: q.mating ?? null,
+        matingNote: q.matingNote ?? null,
+        createdAt: at,
+        endedAt: null,
+      },
+    });
+  };
+
+  /** Close the colony's reign. `endQueen` also ends her record. Returns her id. */
+  const endReign = (colonyId: string, endQueen: boolean): string | null => {
+    const reign = openReign(state, colonyId);
+    if (!reign) return null;
+    run({ table: "reigns", op: "update", id: reign.id, patch: { toAt: at } });
+    if (endQueen) run({ table: "queens", op: "update", id: reign.queenId, patch: { endedAt: at } });
+    return reign.queenId;
+  };
+
+  const startReign = (queenId: string, colonyId: string, toAt: string | null = null) =>
+    run({ table: "reigns", op: "create", row: { id: `${event.clientId}-r-${colonyId}`, queenId, colonyId, fromAt: at, toAt } });
+
+  const endColony = (id: string, reason: "died" | "swarmed" | "sold" | "combined", combinedIntoId: string | null = null) =>
+    run({ table: "colonies", op: "update", id, patch: { endedAt: at, endReason: reason, combinedIntoId } });
+
+  switch (event.type) {
+    case "colony.started": {
+      const { data } = event;
+      if (event.colonyId && event.colonyId !== data.colony.id) throw new DomainError("BAD_REQUEST", "COLONY_MISMATCH");
+      createColony(data.colony, null);
+      for (const p of data.parts) place(p, data.colony.id);
+      if (data.queen) {
+        createQueen(data.queen);
+        startReign(data.queen.id, data.colony.id);
+      }
+      break;
+    }
+    case "colony.updated": {
+      const { name, typeId, inspectEveryDays } = event.data;
+      if (typeId) checkType(typeId);
+      const patch = {
+        ...(name !== undefined ? { name } : {}),
+        ...(typeId !== undefined ? { typeId } : {}),
+        ...(inspectEveryDays !== undefined ? { inspectEveryDays } : {}),
+      };
+      run({ table: "colonies", op: "update", id: colony().id, patch });
+      break;
+    }
+    case "colony.split": {
+      const parent = colony();
+      const { data } = event;
+      createColony(data.colony, parent.id);
+      for (const p of data.parts) place({ ...p, fromColonyId: p.fromColonyId ?? parent.id }, data.colony.id);
+      if (data.queen === "moves") {
+        const queenId = endReign(parent.id, false);
+        if (queenId) startReign(queenId, data.colony.id);
+      }
+      break;
+    }
+    case "colony.combined": {
+      const from = colony();
+      const { data } = event;
+      const into = find("colonies", data.intoColonyId, "COLONY_NOT_FOUND");
+      if (into.id === from.id) throw new DomainError("BAD_REQUEST", "COLONY_MISMATCH");
+      if (into.endedAt) throw new DomainError("CONFLICT", "COLONY_ENDED");
+      for (const p of data.parts) place({ ...p, fromColonyId: p.fromColonyId ?? from.id }, into.id);
+      releaseAll(from.id, data.to);
+      if (data.queen === "this" && openReign(state, from.id)) {
+        endReign(into.id, true);
+        startReign(endReign(from.id, false)!, into.id);
+      } else {
+        endReign(from.id, true);
+      }
+      endColony(from.id, "combined", into.id);
+      break;
+    }
+    case "colony.swarmed": {
+      const from = colony();
+      const caught = event.data.caught;
+      const queenId = endReign(from.id, !caught);
+      if (caught) {
+        createColony(caught.colony, from.id);
+        for (const p of caught.parts) place(p, caught.colony.id);
+        if (queenId) startReign(queenId, caught.colony.id);
+      }
+      break;
+    }
+    case "colony.ended": {
+      const row = colony();
+      releaseAll(row.id, event.data.to);
+      endReign(row.id, true);
+      endColony(row.id, event.data.reason);
+      break;
+    }
+    case "site.moved":
+      checkSite(event.data.siteId);
+      run({ table: "colonies", op: "update", id: colony().id, patch: { siteId: event.data.siteId } });
+      break;
+    case "box.added":
+      place(event.data.part, colony().id);
+      break;
+    case "box.removed": {
+      const row = colony();
+      release(event.data.assetId, row.id, event.data.to, event.data.excluderBelow);
+      renumber(row.id);
+      if (pendingExcluder) setExcluder(row.id, pendingExcluder);
+      break;
+    }
+    case "gear.moved": {
+      const row = colony();
+      const { data } = event;
+      for (const assetId of data.remove) release(assetId, row.id, data.to, data.excluderBelow);
+      renumber(row.id);
+      for (const p of data.parts) place(p, row.id);
+      if (pendingExcluder) setExcluder(row.id, pendingExcluder);
+      break;
+    }
+    case "excluder.set":
+      setExcluder(colony().id, event.data.belowAssetId);
+      break;
+    case "queen.changed": {
+      const row = colony();
+      const { queen } = event.data;
+      createQueen(queen);
+      const current = openReign(state, row.id);
+      // Recorded late, after a newer queen: her time ended when that one arrived.
+      if (current && later(current.fromAt, at)) {
+        startReign(queen.id, row.id, current.fromAt);
+        run({ table: "queens", op: "update", id: queen.id, patch: { endedAt: current.fromAt } });
+      } else {
+        endReign(row.id, true);
+        startReign(queen.id, row.id);
+      }
+      break;
+    }
+    case "queen.recorded":
+      createQueen(event.data.queen);
+      break;
+    case "queen.updated": {
+      const { queenId, patch } = event.data;
+      const queen = find("queens", queenId, "QUEEN_NOT_FOUND");
+      const next = { ...queen, ...patch };
+      assertMother(state.queens, { id: queen.id, year: next.year ?? null }, next.motherId ?? null);
+      if (patch.year && state.queens.some((d) => d.motherId === queen.id && d.year && d.year < patch.year!)) {
+        throw new DomainError("BAD_REQUEST", "MOTHER_YOUNGER");
+      }
+      if (patch.rearedInColonyId) find("colonies", patch.rearedInColonyId, "COLONY_NOT_FOUND");
+      run({ table: "queens", op: "update", id: queen.id, patch });
+      break;
+    }
+    case "queen.ended": {
+      const queen = find("queens", event.data.queenId, "QUEEN_NOT_FOUND");
+      const reign = state.reigns.find((r) => r.queenId === queen.id && !r.toAt);
+      if (reign) run({ table: "reigns", op: "update", id: reign.id, patch: { toAt: at } });
+      run({ table: "queens", op: "update", id: queen.id, patch: { endedAt: at } });
+      break;
+    }
+    case "treated": {
+      const { product, batch, amount, removeBy } = event.data;
+      run({
+        table: "treatments",
+        op: "create",
+        row: {
+          id: `${event.clientId}-t`,
+          eventId: event.clientId,
+          colonyId: colony().id,
+          product,
+          batch: batch ?? null,
+          amount: amount ?? null,
+          startedAt: at,
+          removeBy: removeBy ?? null,
+          removedAt: null,
+        },
+      });
+      break;
+    }
+    case "treatment.removed": {
+      const treatment = find("treatments", event.data.treatmentId, "TREATMENT_NOT_FOUND");
+      if (treatment.colonyId !== colony().id) throw new DomainError("NOT_FOUND", "TREATMENT_NOT_FOUND");
+      run({ table: "treatments", op: "update", id: treatment.id, patch: { removedAt: at } });
+      break;
+    }
+    case "harvested":
+    case "fed":
+    case "trap.set":
+      colony();
+      break;
+    case "asset.registered":
+      createAsset(event.data.asset);
+      if (event.data.token) assignTag(event.data.token, event.data.asset.id);
+      break;
+    case "asset.updated": {
+      const asset = find("assets", event.data.assetId, "ASSET_NOT_FOUND");
+      if (event.data.patch.typeId) checkType(event.data.patch.typeId);
+      run({ table: "assets", op: "update", id: asset.id, patch: event.data.patch });
+      break;
+    }
+    case "asset.status": {
+      const { assetId, status } = event.data;
+      find("assets", assetId, "ASSET_NOT_FOUND");
+      if (state.placements.some((p) => p.assetId === assetId && !p.toAt)) throw new DomainError("CONFLICT", "ASSET_IN_USE");
+      setStatus(assetId, status);
+      break;
+    }
+    case "asset.cleaned": {
+      const asset = find("assets", event.data.assetId, "ASSET_NOT_FOUND");
+      if (asset.status === "cleaning") setStatus(asset.id, "storage");
+      break;
+    }
+    case "tag.assigned":
+      find("assets", event.data.assetId, "ASSET_NOT_FOUND");
+      assignTag(event.data.token, event.data.assetId);
+      break;
+  }
+
+  function assignTag(token: string, assetId: string) {
+    const tag = state.tags.find((t) => t.token === token);
+    if (!tag) throw new DomainError("NOT_FOUND", "TAG_NOT_FOUND");
+    if (tag.revokedAt) throw new DomainError("FORBIDDEN", "TAG_REVOKED");
+    if (tag.assetId && tag.assetId !== assetId) throw new DomainError("CONFLICT", "TAG_TAKEN");
+    run({ table: "tags", op: "update", id: tag.id, patch: { assetId } });
+  }
+
+  return { state, ops, conflicts };
+}
+
+/** The colonies an event touches besides its own, for history. */
+export function otherColony(event: HiveEventInput): string | null {
+  switch (event.type) {
+    case "colony.split":
+      return event.data.colony.id;
+    case "colony.combined":
+      return event.data.intoColonyId;
+    case "colony.swarmed":
+      return event.data.caught?.colony.id ?? null;
+    default:
+      return null;
+  }
+}
+
+/** The asset an event is about, when it has one main asset. */
+export function mainAsset(event: HiveEventInput): string | null {
+  switch (event.type) {
+    case "box.added":
+      return event.data.part.assetId;
+    case "box.removed":
+    case "asset.updated":
+    case "asset.status":
+    case "asset.cleaned":
+    case "tag.assigned":
+      return event.data.assetId;
+    case "asset.registered":
+      return event.data.asset.id;
+    default:
+      return null;
+  }
+}

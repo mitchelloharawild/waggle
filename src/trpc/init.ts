@@ -38,7 +38,7 @@ const t = initTRPC.context<TRPCContext>().create({
       ...shape,
       data: {
         ...shape.data,
-        /** Stable machine-readable reason from DomainError, e.g. "UNDO_WINDOW_EXPIRED". */
+        /** Stable machine-readable reason from DomainError, e.g. "COLONY_ENDED". */
         reason: cause instanceof DomainError ? cause.reason : null,
         /** Set with reason "PIN_LOCKED": seconds until another PIN attempt is accepted. */
         retryAfterSeconds: cause instanceof DomainError ? (cause.retryAfterSeconds ?? null) : null,
@@ -105,7 +105,7 @@ export const groupProcedure = baseProcedure
  * Group procedure that also checks the group's settings PIN (input `pin`)
  * when one is set: FORBIDDEN PIN_REQUIRED / PIN_INVALID, or
  * TOO_MANY_REQUESTS PIN_LOCKED after repeated wrong PINs. For actions that
- * hand out or withdraw credentials (API tokens, hooks, webhooks, tags).
+ * hand out or withdraw credentials (API tokens, webhooks, tags).
  */
 export const groupPinProcedure = groupProcedure
   .input(z.object({ pin: z.string().max(16).nullish() }))

@@ -14,19 +14,19 @@ export const ACTIVITY_TYPES = [
   "member.updated",
   "member.archived",
   "member.restored",
-  "chore.created",
-  "chore.updated",
-  "chore.archived",
-  "chore.restored",
-  "completion.created",
-  "completion.undone",
+  "site.created",
+  "site.updated",
+  "questions.updated",
+  "inspection.created",
+  "inspection.updated",
+  "hive.changed",
+  "placement.conflict",
   "tag.created",
   "tag.updated",
   "tag.revoked",
+  "tag.replaced",
   "apiToken.created",
   "apiToken.revoked",
-  "inboundHook.created",
-  "inboundHook.revoked",
   "webhook.created",
   "webhook.updated",
   "webhook.deleted",
@@ -49,7 +49,7 @@ export interface LogActivityInput {
   groupId: string;
   type: ActivityType;
   actor?: Actor;
-  choreId?: string | null;
+  colonyId?: string | null;
   /** Small JSON blob for rendering the entry, e.g. `{ title }` or `{ from, to }`. */
   data?: Prisma.InputJsonValue;
 }
@@ -62,7 +62,7 @@ export async function logActivity(db: Db, input: LogActivityInput) {
       type: input.type,
       memberId: input.actor?.memberId ?? null,
       deviceId: input.actor?.deviceId ?? null,
-      choreId: input.choreId ?? null,
+      colonyId: input.colonyId ?? null,
       data: input.data,
     },
   });
@@ -71,11 +71,11 @@ export async function logActivity(db: Db, input: LogActivityInput) {
 /** Page of activity, newest first. `cursor` is the id of the last entry of the previous page. */
 export async function listActivity(
   db: Db,
-  input: { groupId: string; limit?: number; cursor?: string | null; choreId?: string },
+  input: { groupId: string; limit?: number; cursor?: string | null; colonyId?: string },
 ) {
   const limit = Math.min(Math.max(input.limit ?? 50, 1), 200);
   const rows = await db.activity.findMany({
-    where: { groupId: input.groupId, ...(input.choreId ? { choreId: input.choreId } : {}) },
+    where: { groupId: input.groupId, ...(input.colonyId ? { colonyId: input.colonyId } : {}) },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: limit + 1,
     ...(input.cursor ? { cursor: { id: input.cursor }, skip: 1 } : {}),

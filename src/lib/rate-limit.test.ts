@@ -109,8 +109,8 @@ describe("clientIpConfig", () => {
 describe("trpcProcedures", () => {
   it("splits batched paths, decoding escaped commas", () => {
     expect(trpcProcedures("/api/trpc/tags.resolve")).toEqual(["tags.resolve"]);
-    expect(trpcProcedures("/api/trpc/groups.get,tags.complete,tags.undo")).toEqual(["groups.get", "tags.complete", "tags.undo"]);
-    expect(trpcProcedures("/api/trpc/groups.get%2Ctags.complete")).toEqual(["groups.get", "tags.complete"]);
+    expect(trpcProcedures("/api/trpc/groups.get,tags.resolve,tags.list")).toEqual(["groups.get", "tags.resolve", "tags.list"]);
+    expect(trpcProcedures("/api/trpc/groups.get%2Ctags.resolve")).toEqual(["groups.get", "tags.resolve"]);
     expect(trpcProcedures("/t/abc")).toEqual([]);
   });
 });

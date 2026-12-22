@@ -22,7 +22,7 @@ import {
 } from "@/lib/integrations/url-safety";
 
 const secret = "whsec_test";
-const body = JSON.stringify({ id: "evt_1", type: "chore.completed" });
+const body = JSON.stringify({ id: "evt_1", type: "inspection.created" });
 const now = new Date("2026-03-01T10:00:00Z");
 const ts = Math.floor(now.getTime() / 1000);
 
@@ -33,8 +33,8 @@ describe("signing", () => {
   });
 
   it("produces headers that verify", () => {
-    const h = deliveryHeaders({ secret, rawBody: body, event: "chore.completed", deliveryId: "d1", now });
-    expect(h[EVENT_HEADER]).toBe("chore.completed");
+    const h = deliveryHeaders({ secret, rawBody: body, event: "inspection.created", deliveryId: "d1", now });
+    expect(h[EVENT_HEADER]).toBe("inspection.created");
     expect(h[DELIVERY_HEADER]).toBe("d1");
     expect(h[TIMESTAMP_HEADER]).toBe(String(ts));
     expect(
@@ -91,8 +91,8 @@ describe("backoff", () => {
 
 describe("parseBearer", () => {
   it("parses Bearer credentials case-insensitively", () => {
-    expect(parseBearer("Bearer yk_abc")).toBe("yk_abc");
-    expect(parseBearer("bearer   yk_abc  ")).toBe("yk_abc");
+    expect(parseBearer("Bearer bk_abc")).toBe("bk_abc");
+    expect(parseBearer("bearer   bk_abc  ")).toBe("bk_abc");
   });
   it("rejects anything else", () => {
     expect(parseBearer(null)).toBeNull();

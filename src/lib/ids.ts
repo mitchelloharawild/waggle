@@ -43,7 +43,7 @@ export function isPlausibleTagToken(token: string): boolean {
 }
 
 /** Prefix of every API token; makes tokens recognisable to secret scanners. */
-export const API_TOKEN_PREFIX = "yk_";
+export const API_TOKEN_PREFIX = "bk_";
 
 /**
  * New group API token. Show `token` to the user once; store only `hash`
@@ -57,11 +57,6 @@ export function newApiToken(): { token: string; hash: string; prefix: string } {
 /** SHA-256 hex digest of a bearer token (tokens are high-entropy, so no salt is needed). */
 export function hashToken(token: string): string {
   return createHash("sha256").update(token, "utf8").digest("hex");
-}
-
-/** New secret for an inbound hook URL `/api/hooks/{secret}`. */
-export function newHookSecret(): string {
-  return secretGen();
 }
 
 /** New HMAC signing secret for an outbound webhook. */

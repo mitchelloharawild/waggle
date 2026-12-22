@@ -7,7 +7,7 @@
  * string: `?as=` carries a member id). Safe on server and client.
  */
 
-const ID = /^c[a-z0-9]{20,32}$/; // cuid (members, chores, completions, ...)
+const ID = /^c[a-z0-9]{20,32}$/; // cuid (members, colonies, assets, ...)
 
 /** [prefix segments, placeholders for the following segments] */
 const ROUTES: Array<[string[], string[]]> = [
@@ -19,7 +19,7 @@ const ROUTES: Array<[string[], string[]]> = [
 
 /**
  * Replace secrets and ids in a path with placeholders and drop any query or
- * hash, e.g. `/groups/Xk3…/chores/cm1…?as=cm2…` → `/groups/[groupId]/chores/[id]`.
+ * hash, e.g. `/groups/Xk3…/colonies/cm1…?as=cm2…` → `/groups/[groupId]/colonies/[id]`.
  */
 export function stripIdsFromPath(path: string): string {
   const pathname = path.split(/[?#]/, 1)[0] ?? "";

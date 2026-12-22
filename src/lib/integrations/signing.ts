@@ -2,7 +2,7 @@
  * Outbound webhook signing (pure, no DB). OWNED BY: Agent C.
  *
  * Every delivery carries
- *   X-Yakka-Timestamp: <unix seconds>
+ *   X-Beekeep-Timestamp: <unix seconds>
  *   X-Signature:       sha256=<hex HMAC-SHA256(secret, `${timestamp}.${rawBody}`)>
  * The timestamp is part of the signed material, so a captured request can't
  * be replayed later with a fresh timestamp. Receivers should reject
@@ -12,9 +12,9 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 /** Header names used on outbound webhook requests. */
 export const SIGNATURE_HEADER = "X-Signature";
-export const TIMESTAMP_HEADER = "X-Yakka-Timestamp";
-export const EVENT_HEADER = "X-Yakka-Event";
-export const DELIVERY_HEADER = "X-Yakka-Delivery";
+export const TIMESTAMP_HEADER = "X-Beekeep-Timestamp";
+export const EVENT_HEADER = "X-Beekeep-Event";
+export const DELIVERY_HEADER = "X-Beekeep-Delivery";
 
 /** Default tolerance for verifySignature(): 5 minutes. */
 export const DEFAULT_TOLERANCE_SECONDS = 300;
@@ -73,7 +73,7 @@ export function deliveryHeaders(input: {
   const ts = Math.floor((input.now ?? new Date()).getTime() / 1000);
   return {
     "Content-Type": "application/json",
-    "User-Agent": "Yakka-Webhooks/1",
+    "User-Agent": "Beekeep-Webhooks/1",
     [EVENT_HEADER]: input.event,
     [DELIVERY_HEADER]: input.deliveryId,
     [TIMESTAMP_HEADER]: String(ts),

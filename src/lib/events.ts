@@ -17,44 +17,31 @@ import { prisma, type Db } from "@/lib/db";
 import { BASE62 } from "@/lib/ids";
 
 /** Event types that outbound webhooks can subscribe to. */
-export const WEBHOOK_EVENTS = ["chore.completed", "chore.undone", "chore.due", "chore.overdue"] as const;
+export const WEBHOOK_EVENTS = ["inspection.created", "hive.changed", "visit.recommended"] as const;
 
 /** An event type. */
 export type EventType = (typeof WEBHOOK_EVENTS)[number];
 
-/** Chore summary included in every event. */
-export interface ChoreRef {
-  id: string;
-  title: string;
-  icon: string | null;
-}
-
-/** Member summary; null means nobody / an automation. */
-export interface MemberRef {
+/** Colony summary included in events. */
+export interface ColonyRef {
   id: string;
   name: string;
 }
 
 /** `data` of each event type. All dates are ISO 8601 strings. */
 export interface EventPayloads {
-  "chore.completed": {
-    chore: ChoreRef;
-    completion: {
+  "inspection.created": {
+    colony: ColonyRef;
+    inspection: {
       id: string;
-      source: "TAG" | "MANUAL" | "API" | "WEBHOOK";
-      completedAt: string;
-      member: MemberRef | null;
-      tagId: string | null;
+      inspectedAt: string;
+      nextNote: string | null;
+      answers: { questionId: string; value: unknown; origin: string }[];
     };
-    nextDueAt: string | null;
   };
-  "chore.undone": {
-    chore: ChoreRef;
-    completion: { id: string; completedAt: string; undoneAt: string; member: MemberRef | null };
-    nextDueAt: string | null;
-  };
-  "chore.due": { chore: ChoreRef; dueAt: string; overdueAt: string; assignee: MemberRef | null };
-  "chore.overdue": { chore: ChoreRef; dueAt: string; overdueAt: string; assignee: MemberRef | null };
+  /** Any change to a colony, its gear or its queen. `event.type` is a hive event type (docs/API.md). */
+  "hive.changed": { event: { id: string; type: string; at: string; colonyId: string | null; data: unknown } };
+  "visit.recommended": { site: { id: string; name: string }; day: string; colonies: ColonyRef[] };
 }
 
 /** The JSON body POSTed to webhooks (stored in WebhookDelivery.payload). */

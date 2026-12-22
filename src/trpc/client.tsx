@@ -4,10 +4,10 @@
  * Client-side tRPC + TanStack Query. Usage in a client component:
  *
  *   const trpc = useTRPC();
- *   const chores = useQuery(trpc.groups.chores.list.queryOptions({ groupId }));
- *   const complete = useMutation(trpc.groups.chores.complete.mutationOptions());
+ *   const sites = useQuery(trpc.sites.list.queryOptions({ groupId }));
+ *   const create = useMutation(trpc.sites.create.mutationOptions());
  *   const qc = useQueryClient();
- *   qc.invalidateQueries({ queryKey: trpc.groups.chores.list.queryKey({ groupId }) });
+ *   qc.invalidateQueries({ queryKey: trpc.sites.list.queryKey({ groupId }) });
  */
 import type { QueryClient } from "@tanstack/react-query";
 import { QueryClientProvider } from "@tanstack/react-query";

@@ -20,8 +20,8 @@ describe("sendExternalNotice", () => {
   });
 
   it("puts the group name in the title for both sinks", async () => {
-    vi.stubEnv("NTFY_URL", "https://ntfy.example/chores");
-    vi.stubEnv("APPRISE_URL", "http://apprise:8000/notify/yakka");
+    vi.stubEnv("NTFY_URL", "https://ntfy.example/bees");
+    vi.stubEnv("APPRISE_URL", "http://apprise:8000/notify/beekeep");
     resetEnvCache();
     const fetch = vi.fn(async () => new Response(null, { status: 200 }));
     vi.stubGlobal("fetch", fetch);

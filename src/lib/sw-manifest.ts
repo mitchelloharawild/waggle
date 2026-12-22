@@ -10,7 +10,7 @@ import path from "node:path";
  * - hashed `/_next/static/**` JS, CSS and fonts (no revision: the file names
  *   change with their content);
  * - icons and images in public/ (revisioned by content hash);
- * - the /offline fallback page and the web manifest, revisioned per build.
+ * - the /shell page and the web manifest, revisioned per build.
  */
 export interface PrecacheEntry {
   url: string;
@@ -53,6 +53,6 @@ export function buildPrecacheManifest(root: string = process.cwd()): PrecacheEnt
   entries.sort((a, b) => a.url.localeCompare(b.url));
   // Changes whenever any built asset changes, i.e. on every meaningful build.
   const buildRevision = md5(entries.map((e) => `${e.url}@${e.revision ?? ""}`).join("\n"));
-  entries.push({ url: "/offline", revision: buildRevision }, { url: "/manifest.webmanifest", revision: buildRevision });
+  entries.push({ url: "/shell", revision: buildRevision }, { url: "/manifest.webmanifest", revision: buildRevision });
   return entries;
 }

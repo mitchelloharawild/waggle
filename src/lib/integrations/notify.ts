@@ -5,12 +5,13 @@
  * and swallowed.
  *
  * INSTANCE-WIDE: every group's due/overdue notices go to the same sink, so
- * this is for a single-household (self-hosted) instance only. Never set it
+ * this is for a single-group (self-hosted) instance only. Never set it
  * on an instance other people use. The group name is included so several
  * groups stay distinguishable. The click URL includes the group id (its
  * access secret), so only point these at a topic/server you control (not a
  * public ntfy.sh topic).
  */
+import { APP_NAME } from "@/lib/app-name";
 import { env } from "@/lib/env";
 import type { PushPayload } from "@/lib/integrations/push";
 
@@ -31,9 +32,9 @@ export async function sendExternalNotice(
         body: payload.body,
         headers: {
           // ntfy reads non-ASCII titles only via RFC 2047; keep it simple and strip them.
-          Title: title.replace(/[^\x20-\x7e]/g, "").trim() || "Yakka",
+          Title: title.replace(/[^\x20-\x7e]/g, "").trim() || APP_NAME,
           Click: clickUrl,
-          Tags: "broom",
+          Tags: "honeybee",
           Priority: payload.priority === "high" ? "high" : "default",
           ...(e.NTFY_TOKEN ? { Authorization: `Bearer ${e.NTFY_TOKEN}` } : {}),
         },

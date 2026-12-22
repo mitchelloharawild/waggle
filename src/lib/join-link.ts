@@ -1,5 +1,5 @@
 /**
- * Parse a pasted Yakka link into an in-app path. Used by the home view's
+ * Parse a pasted group or tag link into an in-app path. Used by the home view's
  * "Join a group" field: an installed iOS PWA can't open links itself, so
  * people paste the link they were sent instead.
  *

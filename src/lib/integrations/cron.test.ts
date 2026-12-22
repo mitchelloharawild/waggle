@@ -3,15 +3,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   findUnique: vi.fn(),
   upsert: vi.fn(),
-  groups: vi.fn(),
+  sites: vi.fn(),
 }));
 
 vi.mock("@/lib/db", () => ({
   prisma: {
     systemState: { findUnique: mocks.findUnique, upsert: mocks.upsert },
-    group: { findMany: mocks.groups, deleteMany: vi.fn(async () => ({ count: 0 })) },
+    site: { findMany: mocks.sites },
+    group: { deleteMany: vi.fn(async () => ({ count: 0 })) },
     webhookDelivery: { findMany: vi.fn(async () => []), deleteMany: vi.fn(async () => ({ count: 0 })) },
-    choreNotice: { deleteMany: vi.fn(async () => ({ count: 0 })) },
+    siteReminder: { deleteMany: vi.fn(async () => ({ count: 0 })) },
   },
 }));
 
@@ -23,7 +24,7 @@ const HOUR = 60 * 60_000;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.groups.mockResolvedValue([]);
+  mocks.sites.mockResolvedValue([]);
   mocks.upsert.mockResolvedValue({});
 });
 
@@ -55,7 +56,7 @@ describe("runCronTick", () => {
 
   it("doesn't move the window forward when detection fails", async () => {
     mocks.findUnique.mockResolvedValue(null);
-    mocks.groups.mockRejectedValue(new Error("db down"));
+    mocks.sites.mockRejectedValue(new Error("db down"));
     await expect(runCronTick({ now })).rejects.toThrow("db down");
     expect(mocks.upsert).not.toHaveBeenCalled();
   });

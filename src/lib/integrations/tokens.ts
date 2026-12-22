@@ -1,7 +1,7 @@
 /**
  * Group API tokens. OWNED BY: Agent C.
  *
- * A token (`yk_…`) grants REST access to exactly one group. Only its SHA-256
+ * A token (`bk_…`) grants REST access to exactly one group. Only its SHA-256
  * hash and a short display prefix are stored; the plaintext is returned once
  * by createApiToken().
  */

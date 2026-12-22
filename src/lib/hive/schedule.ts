@@ -1,0 +1,229 @@
+/** Seasons, due dates and recommended days (SPEC: Scheduling). Worked out on read, never stored. */
+import { addDays, daysBetween, monthOf } from "@/lib/time";
+import type { StageRow } from "./types";
+
+export const STAGES = ["winter", "buildup", "swarm", "flow", "autumn"] as const;
+export type Stage = (typeof STAGES)[number];
+
+/** Default interval of each stage in days; null = leave shut. */
+export const DEFAULT_EVERY_DAYS: Record<Stage, number | null> = { winter: null, buildup: 21, swarm: 10, flow: 21, autumn: 28 };
+/** Stingless colonies ignore the stages. */
+export const STINGLESS_EVERY_DAYS = 60;
+/** A varroa test joins any visit this close before its due date. */
+export const TEST_JOINS_DAYS = 14;
+/** Winter rest is made of months with an average high below this. */
+export const WINTER_BELOW_C = 15;
+const MAX_WINTER_MONTHS = 4;
+/** Offer to visit two colonies together when their days are this close. */
+export const COMBINE_WITHIN_DAYS = 10;
+
+export interface GoodDay {
+  minHigh: number;
+  maxHigh: number;
+  maxWind: number;
+}
+export const DEFAULT_GOOD_DAY: GoodDay = { minHigh: 15, maxHigh: 35, maxWind: 25 };
+
+/** One forecast day, measured between 10:00 and 16:00 local time. */
+export interface WeatherDay {
+  date: string;
+  /** °C */
+  high: number;
+  /** mm */
+  rain: number;
+  /** km/h */
+  wind: number;
+}
+
+export type DayVerdict = "good" | "rain" | "hot" | "cold" | "windy";
+
+const wrap = (month: number) => ((month - 1 + 120) % 12) + 1;
+
+/** Suggest a site's stages from the average daily high of each month (January first). */
+export function suggestStages(highs: number[]): StageRow[] {
+  if (highs.length !== 12) throw new Error("suggestStages needs 12 months");
+  const high = (month: number) => highs[wrap(month) - 1];
+  let coldest = 1;
+  for (let m = 2; m <= 12; m++) if (high(m) < high(coldest)) coldest = m;
+
+  let first = coldest;
+  let last = coldest;
+  const winter = high(coldest) < WINTER_BELOW_C;
+  // Grow the cold run from the coldest month, taking the colder neighbour each time.
+  while (winter && last - first + 1 < MAX_WINTER_MONTHS) {
+    const side = high(first - 1) <= high(last + 1) ? "first" : "last";
+    if (high(side === "first" ? first - 1 : last + 1) >= WINTER_BELOW_C) break;
+    if (side === "first") first--;
+    else last++;
+  }
+
+  const buildup = winter ? last + 1 : coldest;
+  const starts: [Stage, number][] = [
+    ...(winter ? [["winter", first] as [Stage, number]] : []),
+    ["buildup", buildup],
+    ["swarm", buildup + 2],
+    ["flow", buildup + 4],
+    ["autumn", buildup + 7],
+  ];
+  return starts.map(([stage, month]) => ({ stage, startMonth: wrap(month), everyDays: DEFAULT_EVERY_DAYS[stage] }));
+}
+
+/** The stage a month falls in, or null when the site has none. */
+export function stageOfMonth(stages: StageRow[], month: number): StageRow | null {
+  let best: StageRow | null = null;
+  let bestGap = 12;
+  for (const s of stages) {
+    const gap = (month - s.startMonth + 12) % 12;
+    if (gap < bestGap) [best, bestGap] = [s, gap];
+  }
+  return best;
+}
+
+/** The months of each stage, in calendar order from its start. */
+export function stageMonths(stages: StageRow[], stage: Stage): number[] {
+  const row = stages.find((s) => s.stage === stage);
+  if (!row) return [];
+  const months: number[] = [];
+  for (let i = 0; i < 12; i++) {
+    const m = wrap(row.startMonth + i);
+    if (stageOfMonth(stages, m)?.stage !== stage) break;
+    months.push(m);
+  }
+  return months;
+}
+
+/** First day on or after `day` that is not in a leave-shut stage; null when every month is shut. */
+function nextOpenDay(stages: StageRow[], day: string): string | null {
+  let d = day;
+  for (let i = 0; i < 13; i++) {
+    const stage = stageOfMonth(stages, monthOf(d));
+    if (!stage || stage.everyDays !== null) return d;
+    const [y, m] = d.split("-").map(Number);
+    d = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
+  }
+  return null;
+}
+
+export interface DueInput {
+  today: string;
+  stages: StageRow[];
+  stingless: boolean;
+  /** The colony's own interval, replacing the stage's. */
+  inspectEveryDays: number | null;
+  followUpDays: number;
+  varroaEveryDays: number;
+  /** Local day of the last inspection; null = never inspected. */
+  lastInspected: string | null;
+  /** The last inspection observed queen cells, crowding or no eggs and larvae. */
+  needsFollowUp: boolean;
+  /** Local day of the last varroa test; null = never tested. */
+  lastTested: string | null;
+}
+
+export type DueReason = "never" | "followUp" | "interval" | "varroa";
+
+export interface VarroaDue {
+  /** Null when never tested: the test is due at the next visit. */
+  date: string | null;
+  overdueDays: number;
+  /** Whether a visit today should include a test. */
+  testNow: boolean;
+}
+
+export interface Due {
+  /** Null when every stage is set to leave shut. */
+  date: string | null;
+  reason: DueReason;
+  overdueDays: number;
+  /** Null for stingless types. */
+  varroa: VarroaDue | null;
+}
+
+/** When a varroa test is due. */
+export function varroaDue(input: DueInput): VarroaDue | null {
+  if (input.stingless) return null;
+  if (!input.lastTested) return { date: null, overdueDays: 0, testNow: true };
+  const date = addDays(input.lastTested, input.varroaEveryDays);
+  return {
+    date,
+    overdueDays: Math.max(0, daysBetween(date, input.today)),
+    testNow: daysBetween(input.today, date) <= TEST_JOINS_DAYS,
+  };
+}
+
+/** When a colony is due an inspection, and why. */
+export function dueDate(input: DueInput): Due {
+  const varroa = varroaDue(input);
+  const done = (date: string | null, reason: DueReason): Due => ({
+    date,
+    reason,
+    overdueDays: date ? Math.max(0, daysBetween(date, input.today)) : 0,
+    varroa,
+  });
+  if (!input.lastInspected) return done(input.today, "never");
+
+  const stages = input.stingless ? [] : input.stages;
+  const stage = stageOfMonth(stages, monthOf(input.lastInspected));
+  const every = input.inspectEveryDays ?? (input.stingless ? STINGLESS_EVERY_DAYS : stage ? stage.everyDays : DEFAULT_EVERY_DAYS.flow);
+  // An inspection during a leave-shut stage is next due when the stage ends.
+  let date: string | null = nextOpenDay(stages, every === null ? input.lastInspected : addDays(input.lastInspected, every));
+  let reason: DueReason = "interval";
+
+  if (input.needsFollowUp) {
+    const soon = addDays(input.lastInspected, input.followUpDays);
+    if (!date || soon < date) [date, reason] = [soon, "followUp"];
+  }
+  // An overdue test makes the colony due by itself, except while it is left shut.
+  if (varroa?.date && varroa.overdueDays > 0 && (!date || varroa.date < date) && nextOpenDay(stages, input.today) === input.today) {
+    [date, reason] = [varroa.date, "varroa"];
+  }
+  return done(date, reason);
+}
+
+/** Whether a day suits opening a hive, or the first reason it does not. */
+export function judgeDay(day: WeatherDay, good: GoodDay): DayVerdict {
+  if (day.rain > 0) return "rain";
+  if (day.high > good.maxHigh) return "hot";
+  if (day.high < good.minHigh) return "cold";
+  if (day.wind > good.maxWind) return "windy";
+  return "good";
+}
+
+export type Recommendation =
+  | { kind: "day"; date: string }
+  | { kind: "tooFar" }
+  | { kind: "noGoodDay" }
+  | { kind: "noForecast" };
+
+/** Pick a day for a due date from the forecast. */
+export function recommendDay(due: string, today: string, forecast: WeatherDay[] | null, good: GoodDay): Recommendation {
+  const days = (forecast ?? []).filter((d) => d.date >= today).sort((a, b) => a.date.localeCompare(b.date));
+  if (days.length === 0) return { kind: "noForecast" };
+  if (due > days[days.length - 1].date) return { kind: "tooFar" };
+  const suits = days.filter((d) => judgeDay(d, good) === "good" && d.date >= addDays(due, -3));
+  if (suits.length === 0) return { kind: "noGoodDay" };
+  if (due < today) return { kind: "day", date: suits[0].date };
+  const nearest = suits.reduce((a, b) => (Math.abs(daysBetween(due, b.date)) < Math.abs(daysBetween(due, a.date)) ? b : a));
+  return { kind: "day", date: nearest.date };
+}
+
+export interface Visit {
+  colonyId: string;
+  due: string;
+  recommendation: Recommendation;
+}
+
+/** For each visit, another visit's recommended day at the same site it could share. */
+export function combineVisits(visits: Visit[]): Map<string, string> {
+  const shared = new Map<string, string>();
+  const days = [...new Set(visits.flatMap((v) => (v.recommendation.kind === "day" ? [v.recommendation.date] : [])))].sort();
+  for (const v of visits) {
+    const own = v.recommendation.kind === "day" ? v.recommendation.date : null;
+    if (own && visits.some((o) => o !== v && o.recommendation.kind === "day" && o.recommendation.date === own)) continue;
+    const near = days
+      .filter((d) => d !== own && Math.abs(daysBetween(d, v.due)) <= COMBINE_WITHIN_DAYS)
+      .sort((a, b) => Math.abs(daysBetween(a, v.due)) - Math.abs(daysBetween(b, v.due)));
+    if (near[0]) shared.set(v.colonyId, near[0]);
+  }
+  return shared;
+}

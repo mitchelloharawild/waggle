@@ -38,7 +38,14 @@ const serverEnvSchema = z.object({
   /** Whether groups may be (soft-)deleted from the UI. */
   ENABLE_GROUP_DELETION: bool(true),
   /** Default for Group.joinFromTag on new groups. */
-  ALLOW_JOIN_FROM_TAG_DEFAULT: bool(true),
+  ALLOW_JOIN_FROM_TAG_DEFAULT: bool(false),
+  /** Fetch forecasts and yearly averages. Off: due dates only. */
+  WEATHER_ENABLED: bool(true),
+  WEATHER_FORECAST_URL: optionalString.transform((v) => v ?? "https://api.open-meteo.com/v1/forecast"),
+  WEATHER_CLIMATE_URL: optionalString.transform((v) => v ?? "https://archive-api.open-meteo.com/v1/archive"),
+  WEATHER_API_KEY: optionalString,
+  /** Photos (docs/DEPLOYMENT.md). Needs a lasting disk. */
+  PHOTOS_ENABLED: bool(false),
   /** "plausible" or "umami" (with ANALYTICS_SITE_ID); undefined disables analytics. Read by src/lib/analytics.ts. */
   ANALYTICS_PROVIDER: optionalString,
   /**
@@ -53,11 +60,11 @@ const serverEnvSchema = z.object({
    * and WNS. "*" accepts any public https host (not recommended).
    */
   PUSH_ALLOWED_HOSTS: optionalString,
-  /** Optional ntfy topic URL (e.g. https://ntfy.sh/my-topic) that also receives due/overdue notices. */
+  /** Optional ntfy topic URL (e.g. https://ntfy.sh/my-topic) that also receives inspection reminders. */
   NTFY_URL: optionalString,
   /** Optional ntfy access token (sent as `Authorization: Bearer`). */
   NTFY_TOKEN: optionalString,
-  /** Optional Apprise API notify URL (e.g. http://apprise:8000/notify/yakka) for due/overdue notices. */
+  /** Optional Apprise API notify URL (e.g. http://apprise:8000/notify/beekeep) for inspection reminders. */
   APPRISE_URL: optionalString,
 });
 

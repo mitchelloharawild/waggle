@@ -1,0 +1,33 @@
+/** What a scan opens (SPEC: Scanning). */
+import type { AssetRow, ColonyRow, HiveState, TagRow } from "./types";
+
+export type ScanResult =
+  | { kind: "colony"; tag: TagRow; asset: AssetRow; colony: ColonyRow }
+  | { kind: "asset"; tag: TagRow; asset: AssetRow }
+  | { kind: "blank"; tag: TagRow }
+  | { kind: "revoked" }
+  | { kind: "unknown" };
+
+/** Follow a tag to its asset, then to the asset's open placement. */
+export function resolveScan(state: HiveState, token: string): ScanResult {
+  const tag = state.tags.find((t) => t.token === token);
+  if (!tag) return { kind: "unknown" };
+  if (tag.revokedAt) return { kind: "revoked" };
+  const asset = tag.assetId ? state.assets.find((a) => a.id === tag.assetId) : undefined;
+  if (!asset) return { kind: "blank", tag };
+  const placement = state.placements.find((p) => p.assetId === asset.id && !p.toAt);
+  const colony = placement && state.colonies.find((c) => c.id === placement.colonyId);
+  return colony ? { kind: "colony", tag, asset, colony } : { kind: "asset", tag, asset };
+}
+
+/** The next free three-digit identifier. */
+export function nextCode(assets: Pick<AssetRow, "code">[], skip = 0): string {
+  const max = assets.reduce((n, a) => (/^\d+$/.test(a.code) ? Math.max(n, Number(a.code)) : n), 0);
+  return String(max + 1 + skip).padStart(3, "0");
+}
+
+/** Boxes in one stack with different frame counts, which do not sit flush. */
+export function mixedFrames(assets: Pick<AssetRow, "kind" | "frames">[]): number[] {
+  const counts = new Set(assets.filter((a) => (a.kind === "box" || a.kind === "flowSuper") && a.frames).map((a) => a.frames!));
+  return counts.size > 1 ? [...counts].sort((a, b) => a - b) : [];
+}
