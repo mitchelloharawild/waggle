@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_HIVE_TYPES } from "@/lib/hive/defaults";
+import { mixedFrames } from "@/lib/hive/resolve";
 import { HiveDrawing, hivePieces, type DrawnPart } from "./hive-drawing";
 
 const part = (id: string, drawing: DrawnPart["drawing"], kind: DrawnPart["asset"]["kind"], frames: number | null = null, depth: "deep" | "ideal" | null = null, role: "brood" | "honey" | null = null): DrawnPart => ({
@@ -21,6 +22,14 @@ describe("hive drawings", () => {
       const curves = d.slice(d.indexOf("c") + 1).match(/-?\d*\.?\d+/g)!;
       expect(curves.length % 6).toBe(0);
     }
+  });
+
+  it("draws a Flow super flush with the box under it, without a warning", () => {
+    const parts = [part("box", "flow", "box", 8, "deep"), part("super", "flow", "flowSuper", 6)];
+    const [top, , bottom] = widths(draw(parts));
+    expect(top).toBe(bottom);
+    expect(mixedFrames(parts.map((p) => p.asset))).toEqual([]);
+    expect(mixedFrames([{ kind: "box", frames: 10 }, { kind: "flowSuper", frames: 6 }])).toEqual([8, 10]);
   });
 
   it("draws a mixed stack from each asset's own frames and depth", () => {

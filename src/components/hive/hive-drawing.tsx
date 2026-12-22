@@ -2,6 +2,7 @@
  * Hives drawn from their assets. Width follows the frame count, height follows
  * the depth and one line stands for each frame. 140 units wide.
  */
+import { frameWidth } from "@/lib/hive/resolve";
 import type { AssetRow, Depth, HiveDrawing as DrawingName, Role } from "@/lib/hive/types";
 
 export interface DrawnPart {
@@ -32,7 +33,7 @@ function widthOf(part: DrawnPart): number {
   if (part.drawing === "warre") return 70;
   if (part.drawing === "sugarbag") return 68;
   if (part.drawing === "topbar" || part.drawing === "long") return 124;
-  return Math.min(124, 11 * (part.asset.frames || DEFAULT_FRAMES[part.drawing]) + 14);
+  return Math.min(124, 11 * (frameWidth(part.asset) || DEFAULT_FRAMES[part.drawing]) + 14);
 }
 
 function Frames({ x, width, count, top, bottom }: { x: number; width: number; count: number; top: number; bottom: number }) {

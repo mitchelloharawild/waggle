@@ -26,8 +26,14 @@ export function nextCode(assets: Pick<AssetRow, "code">[], skip = 0): string {
   return String(max + 1 + skip).padStart(3, "0");
 }
 
+/** The frame count of the box a part sits flush on. Flow frames are wider: 6 fill an 8 frame box and 7 a 10 frame one. */
+export function frameWidth(asset: Pick<AssetRow, "kind" | "frames">): number | null {
+  if (asset.kind === "flowSuper") return (asset.frames ?? 6) >= 7 ? 10 : 8;
+  return asset.kind === "box" ? asset.frames : null;
+}
+
 /** Boxes in one stack with different frame counts, which do not sit flush. */
 export function mixedFrames(assets: Pick<AssetRow, "kind" | "frames">[]): number[] {
-  const counts = new Set(assets.filter((a) => (a.kind === "box" || a.kind === "flowSuper") && a.frames).map((a) => a.frames!));
+  const counts = new Set(assets.flatMap((a) => frameWidth(a) || []));
   return counts.size > 1 ? [...counts].sort((a, b) => a - b) : [];
 }
