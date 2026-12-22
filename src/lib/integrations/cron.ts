@@ -1,10 +1,11 @@
 /**
  * Jobs run every few minutes, by /api/cron/tick or in-process in the Docker
- * image: site reminders, webhook deliveries and purging deleted groups.
+ * image: forecasts, site reminders, webhook deliveries and purging deleted groups.
  * The last run is kept in SystemState, so a late run catches up.
  */
 import { prisma } from "@/lib/db";
 import { sendSiteReminders, type ReminderRunResult } from "@/lib/services/reminders";
+import { refreshForecasts } from "@/lib/services/weather";
 import { processDueDeliveries, type DeliveryRunResult } from "@/lib/integrations/webhooks";
 
 /** Minimum look-back window: covers a 5-minute schedule with slack for late runs. */
@@ -24,6 +25,7 @@ const REMINDER_RETENTION_MS = 90 * 24 * 60 * 60_000;
 export interface CronTickResult {
   since: string;
   now: string;
+  forecasts: { cells: number };
   reminders: ReminderRunResult;
   deliveries: DeliveryRunResult;
   purged: { groups: number; deliveries: number; reminders: number };
@@ -43,6 +45,10 @@ export async function runCronTick(opts: { now?: Date; since?: Date } = {}): Prom
   const now = opts.now ?? new Date();
   const since = opts.since ?? lookbackSince(now, await readLastTick());
 
+  const forecasts = await refreshForecasts({ now }).catch((err) => {
+    console.error("[cron] could not refresh the forecasts", err);
+    return { cells: 0 };
+  });
   const reminders = await sendSiteReminders({ since, now });
   // Only a run that sent its reminders moves the window forward.
   await writeLastTick(now);
@@ -52,6 +58,7 @@ export async function runCronTick(opts: { now?: Date; since?: Date } = {}): Prom
   return {
     since: since.toISOString(),
     now: now.toISOString(),
+    forecasts,
     reminders,
     deliveries,
     purged,

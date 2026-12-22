@@ -19,6 +19,7 @@ import { isPlausibleTagToken, newGroupId, newTagToken } from "@/lib/ids";
 import { colourSchema, memberNameSchema, requireGroup, timezoneSchema } from "@/lib/services/groups";
 import { toWire } from "@/lib/services/hive";
 import { goodDaySchema } from "@/lib/services/sites";
+import { roundCoordinate } from "@/lib/weather";
 
 /** `format` field of an export document. */
 export const GROUP_EXPORT_FORMAT = "beekeep.group";
@@ -41,8 +42,8 @@ const TABLES = {
     row: z.object({
       id,
       name: text,
-      lat: z.number().min(-90).max(90).nullable(),
-      lon: z.number().min(-180).max(180).nullable(),
+      lat: z.number().min(-90).max(90).transform(roundCoordinate).nullable(),
+      lon: z.number().min(-180).max(180).transform(roundCoordinate).nullable(),
       timezone: timezoneSchema,
       goodDay: goodDaySchema,
       followUpDays: int,

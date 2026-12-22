@@ -130,7 +130,7 @@ export async function recordEvent(raw: HiveEventInput, opts: RecordOptions): Pro
     const existing = await tx.hiveEvent.findUnique({ where: { clientId: input.clientId } });
     if (existing) {
       if (existing.groupId !== group.id) throw new DomainError("CONFLICT", "ID_TAKEN");
-      return { event: existing, duplicate: true };
+      return { event: existing, colony: null, duplicate: true };
     }
     const [hive, known, memberId] = await Promise.all([
       loadHive(tx, group.id),
@@ -167,15 +167,15 @@ export async function recordEvent(raw: HiveEventInput, opts: RecordOptions): Pro
     for (const c of conflicts) {
       await logActivity(tx, { groupId: group.id, type: "placement.conflict", actor, colonyId: c.keptColonyId, data: { ...c } });
     }
-    return { event, duplicate: false };
+    const colony = event.colonyId ? await tx.colony.findUnique({ where: { id: event.colonyId }, select: { id: true, name: true } }) : null;
+    return { event, colony, duplicate: false };
   });
 
-  if (!result.duplicate) {
-    const { event } = result;
-    await emitEvent("hive.changed", {
-      group,
-      data: { event: { id: event.id, type: event.type, at: event.at.toISOString(), colonyId: event.colonyId, data: input.data } },
-    });
+  const { event, colony, duplicate } = result;
+  if (!duplicate) {
+    // A tag's token is a secret, so it stays out.
+    const data = Object.fromEntries(Object.entries(input.data).filter(([key]) => key !== "token"));
+    await emitEvent("hive.changed", { group, data: { colony, event: { id: event.id, type: event.type, at: event.at.toISOString(), data } } });
   }
-  return result;
+  return { event, duplicate };
 }

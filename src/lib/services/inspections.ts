@@ -71,7 +71,7 @@ export async function saveInspection(raw: InspectionInput, opts: RecordOptions):
     const existing = await tx.inspection.findUnique({ where: { clientId: input.clientId }, include: { colony: true } });
     if (existing) {
       if (existing.colony.groupId !== group.id) throw new DomainError("CONFLICT", "ID_TAKEN");
-      return { inspection: existing as Inspection, colony: existing.colony, duplicate: true };
+      return { inspection: existing as Inspection, colony: existing.colony, questions: null, duplicate: true };
     }
     const colony = await tx.colony.findFirst({ where: { id: input.colonyId, groupId: group.id } });
     if (!colony) throw notFound("COLONY_NOT_FOUND");
@@ -104,10 +104,11 @@ export async function saveInspection(raw: InspectionInput, opts: RecordOptions):
       colonyId: colony.id,
       data: { inspectionId: inspection.id, colony: colony.name },
     });
-    return { inspection, colony, duplicate: false };
+    return { inspection, colony, questions, duplicate: false };
   });
 
-  if (!result.duplicate) {
+  const { questions } = result;
+  if (questions) {
     await emitEvent("inspection.created", {
       group,
       data: {
@@ -116,7 +117,10 @@ export async function saveInspection(raw: InspectionInput, opts: RecordOptions):
           id: result.inspection.id,
           inspectedAt: result.inspection.inspectedAt.toISOString(),
           nextNote: result.inspection.nextNote,
-          answers: input.answers.map((a) => ({ questionId: a.questionId, value: a.value, origin: a.origin })),
+          answers: input.answers.map((a) => {
+            const question = questions.get(a.questionId)!;
+            return { questionId: a.questionId, key: question.key, question: question.label, value: a.value, origin: a.origin };
+          }),
         },
       },
     });

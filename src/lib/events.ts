@@ -10,7 +10,7 @@
  *     logged and swallowed: emitting never fails the caller's request.
  *
  * Payloads intentionally do NOT include the group id (it is the group's
- * access secret and webhooks often go to third parties).
+ * access secret and webhooks often go to third parties), or a tag's token.
  */
 import { customAlphabet } from "nanoid";
 import { prisma, type Db } from "@/lib/db";
@@ -36,12 +36,19 @@ export interface EventPayloads {
       id: string;
       inspectedAt: string;
       nextNote: string | null;
-      answers: { questionId: string; value: unknown; origin: string }[];
+      /** `question` is the wording at the time. */
+      answers: { questionId: string; key: string; question: string; value: unknown; origin: string }[];
     };
   };
   /** Any change to a colony, its gear or its queen. `event.type` is a hive event type (docs/API.md). */
-  "hive.changed": { event: { id: string; type: string; at: string; colonyId: string | null; data: unknown } };
-  "visit.recommended": { site: { id: string; name: string }; day: string; colonies: ColonyRef[] };
+  "hive.changed": { colony: ColonyRef | null; event: { id: string; type: string; at: string; data: unknown } };
+  "visit.recommended": {
+    site: { id: string; name: string };
+    /** Local day, "YYYY-MM-DD". */
+    day: string;
+    forecast: { high: number; wind: number };
+    colonies: (ColonyRef & { due: string; reason: string; varroaTest: boolean })[];
+  };
 }
 
 /** The JSON body POSTed to webhooks (stored in WebhookDelivery.payload). */

@@ -65,6 +65,16 @@
     "TAG_TAKEN": "That tag is already on another part.",
     "TAG_REVOKED": "That tag has been replaced.",
     "TAG_NOT_FOUND": "That tag does not belong to this group.",
-    "GROUP_NOT_FOUND": "This group no longer exists."
+    "GROUP_NOT_FOUND": "This group no longer exists.",
+    "SITE_NOT_FOUND": "That site no longer exists.",
+    "SITE_IN_USE": "Move or end its colonies before archiving it.",
+    "LOCATION_LIMIT": "Too many new locations. Try again in an hour.",
+    "QUESTION_INVALID": "Check the answers. Each one needs its own name.",
+    "QUESTION_LIMIT": "That is too many questions. Stop asking one first.",
+    "OPTION_IN_USE": "Saved answers cannot be removed.",
+    "ORDER_OUTDATED": "The questions changed meanwhile. Try again.",
+    "SECTION_NOT_FOUND": "That section no longer exists.",
+    "TYPE_NOT_FOUND": "That hive type no longer exists.",
+    "TYPE_LIMIT": "That is too many hive types."
   }
 }

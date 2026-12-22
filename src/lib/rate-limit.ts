@@ -199,3 +199,8 @@ export function trpcProcedures(pathname: string): string[] {
   }
   return rest.split(",").map((s) => s.trim()).filter(Boolean);
 }
+
+/** Whether RATE_LIMIT_ENABLED leaves the limits on. */
+export function rateLimitEnabled(): boolean {
+  return !["false", "0", "no", "off"].includes(process.env.RATE_LIMIT_ENABLED?.trim().toLowerCase() ?? "");
+}

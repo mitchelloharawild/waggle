@@ -10,6 +10,12 @@ import { withAppName } from "@/lib/app-name";
  */
 export const DOCS = [
   {
+    slug: "privacy",
+    file: "PRIVACY.md",
+    title: "Privacy",
+    description: "What is stored, who can see it, and how to delete it.",
+  },
+  {
     slug: "deployment",
     file: "DEPLOYMENT.md",
     title: "Deployment",
