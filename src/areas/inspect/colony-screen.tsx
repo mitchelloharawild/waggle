@@ -4,7 +4,7 @@
 import { useNow, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { AppLink, useLocation } from "@/components/app/navigation";
-import { action, Card, CollapsedSection, MessageScreen, Screen } from "@/components/hive/screen";
+import { action, Card, MessageScreen, Screen } from "@/components/hive/screen";
 import { useHive } from "@/lib/client/hive-store";
 import type { Issue } from "@/lib/hive/answers";
 import { colonyStatus, type ColonyStatus } from "@/lib/hive/status";
@@ -15,9 +15,6 @@ import { HiveCard } from "./hive-card";
 import { Line } from "./inspection-screen";
 import { SensorsCard } from "./sensors-card";
 import { useAnswerText, useAssetName, useDates } from "./text";
-
-/** Screens of area B that change a hive. */
-const CHANGES = ["add", "move", "split", "combine", "requeen", "treat", "end"] as const;
 
 export function ColonyScreen({ params }: { params: Record<string, string> }) {
   const { data } = useHive();
@@ -34,7 +31,6 @@ function Colony({ colony }: { colony: ColonyRow }) {
   const name = useAssetName();
   const scannedId = useLocation()?.searchParams.get("scanned");
   const scanned = data.hive.assets.find((a) => a.id === scannedId);
-  const [changing, setChanging] = useState(false);
   const [drafted, setDrafted] = useState(false);
   const groupId = data.group.id;
   const base = `/groups/${groupId}/colonies/${colony.id}`;
@@ -72,17 +68,9 @@ function Colony({ colony }: { colony: ColonyRow }) {
             {drafted ? t("continue") : t("start")}
           </AppLink>
           <HiveCard colony={colony} type={status.type} timezone={status.timezone} />
-          <CollapsedSection title={t("change.title")} summary={t("change.summary")} open={changing} onToggle={() => setChanging(!changing)}>
-            <ul className="grid grid-cols-2 gap-2.5">
-              {CHANGES.filter((c) => c !== "requeen" || !status.type?.stingless).map((c) => (
-                <li key={c}>
-                  <AppLink href={`${base}/${c}`} className={cn(action({ kind: "plain" }), "h-full")}>
-                    {t(`change.${c}`)}
-                  </AppLink>
-                </li>
-              ))}
-            </ul>
-          </CollapsedSection>
+          <AppLink href={`${base}/change`} className={action({ kind: "plain" })}>
+            {t("change")}
+          </AppLink>
         </>
       )}
       <SensorsCard

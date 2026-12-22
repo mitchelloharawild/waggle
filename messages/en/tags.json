@@ -50,7 +50,8 @@
     "unknown": "This tag is not in this group's copy on this phone. If it is new, try again with reception.",
     "revoked": "This tag was replaced. Scan the newer one, or type the number.",
     "blank": "This tag is blank. Scan it from the home screen to put it on a part.",
-    "noPart": "That part no longer exists"
+    "noPart": "That part no longer exists",
+    "part": "Scan its tag"
   },
   "offer": {
     "all": "All colonies",
@@ -74,16 +75,7 @@
     "matches": "{count, plural, one {# part} other {# parts}} with this number.",
     "noMatch": "No part has this number.",
     "allTagged": "Every part has a tag. Type a number to give one a second tag.",
-    "new": "A new part",
-    "newHint": "Give it a number and a size",
-    "kind": "Kind",
-    "type": "Hive type",
-    "code": "Number",
-    "taken": "Another part has this number.",
-    "frames": "Frames",
-    "otherFrames": "Another number of frames",
-    "depth": "Depth",
-    "save": "Save part"
+    "new": "It is on a new part"
   },
   "list": {
     "title": "Tags",

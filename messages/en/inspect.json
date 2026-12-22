@@ -36,17 +36,7 @@
     "notCheckedThen": "Not checked that day",
     "details": "Details",
     "history": "History",
-    "change": {
-      "title": "Change the hive",
-      "summary": "Boxes, queen, treatments and more",
-      "add": "Add a part",
-      "move": "Move",
-      "split": "Split",
-      "combine": "Combine",
-      "requeen": "New queen",
-      "treat": "Treat",
-      "end": "End colony"
-    }
+    "change": "Change the hive"
   },
   "check": {
     "title": "Check today",

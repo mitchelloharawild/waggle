@@ -5,6 +5,7 @@ import { Loader2Icon, SmartphoneIcon } from "lucide-react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
+import { useHive } from "@/lib/client/hive-store";
 import { localDay } from "@/lib/time";
 import { useTRPC } from "@/trpc/client";
 import { useGroup } from "./group-context";
@@ -18,6 +19,7 @@ export function ActivityView() {
   const t = useTranslations("group.activity");
   const trpc = useTRPC();
   const group = useGroup();
+  const { hive } = useHive().data;
   const format = useFormatter();
   const now = useNow({ updateInterval: 60_000 });
   const q = useSuspenseInfiniteQuery(
@@ -44,17 +46,20 @@ export function ActivityView() {
     return <p className="py-12 text-center text-muted-foreground">{t("empty")}</p>;
   }
 
+  const colonies = new Map(hive.colonies.map((c) => [c.id, c.name]));
   const members = new Map(group.members.map((m) => [m.id, m]));
   const dayKey = (d: Date) => localDay(d, group.timezone);
 
-  function message(type: string, data: Data, actorId: string | null) {
+  function message(type: string, data: Data, actorId: string | null, colonyId: string | null) {
     const args = {
       title: str(data?.title),
       name: str(data?.name),
       from: str(data?.from),
       to: str(data?.to),
+      colony: str(data?.colony) || (colonies.get(colonyId ?? "") ?? ""),
     };
     if (type === "member.created" && actorId && actorId === data?.memberId) return t("types.member.joined");
+    if (type === "hive.changed" && args.colony) return t("types.hive.changedNamed", { colony: args.colony });
     const key = `types.${type}`;
     const loose = t as unknown as (k: string, v: Record<string, string>) => string;
     // Unknown types (e.g. added by another area later) fall back to the raw type.
@@ -86,7 +91,7 @@ export function ActivityView() {
               <MemberAvatar member={actor} size="md" />
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <p className="text-sm">
-                  <span className="font-semibold">{actor?.name ?? t("someone")}</span> {message(a.type, data, a.memberId)}
+                  <span className="font-semibold">{actor?.name ?? t("someone")}</span> {message(a.type, data, a.memberId, a.colonyId)}
                   {via && <span className="text-muted-foreground"> {via}</span>}
                 </p>
                 <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">

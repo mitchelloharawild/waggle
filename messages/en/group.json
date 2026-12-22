@@ -5,7 +5,6 @@
     "pitch": "Scan any part of a hive to see its colony and record an inspection. It works out of reception, and needs no sign-up.",
     "createGroup": "Create a group",
     "yourGroups": "Your groups",
-    "welcomeBack": "Welcome back",
     "yourGroupsHint": "{count, plural, one {Your group is already set up. Tap it to open.} other {Your groups are already set up. Tap one to open.}}",
     "anotherGroupTitle": "Need another group?",
     "anotherGroupBody": "Only create a new group for different bees. To get into an existing one, open its link or paste it below.",
@@ -41,7 +40,8 @@
       "privateTitle": "Private and offline",
       "privateBody": "No accounts. Your records are on your phone and go to the server when there is reception."
     },
-    "docs": "Docs"
+    "docs": "Docs",
+    "privacy": "Privacy"
   },
   "create": {
     "title": "Create a group",
@@ -50,8 +50,8 @@
     "namePlaceholder": "Smith family bees",
     "timezone": "Timezone",
     "timezoneHint": "Used for dates, and for new sites.",
-    "members": "Who's in?",
-    "membersHint": "Just names. Everyone picks who they are when they open the link.",
+    "members": "Anyone else?",
+    "membersHint": "Just names. They pick who they are when they open the group's link.",
     "memberPlaceholder": "Name",
     "addMember": "Add person",
     "removeMember": "Remove {name}",
@@ -65,7 +65,10 @@
     "importing": "Importing…",
     "imported": "Group imported",
     "importedReissued": "{count, plural, one {# tag got a new code. Reprint its label.} other {# tags got new codes. Reprint their labels.}}",
-    "back": "Home"
+    "back": "Home",
+    "yourName": "Your name",
+    "yourNamePlaceholder": "Sam",
+    "yourNameRequired": "Add your name."
   },
   "identity": {
     "title": "Who are you?",
@@ -103,7 +106,7 @@
         "joined": "joined",
         "updated": "changed a member",
         "archived": "archived {name}",
-        "unarchived": "restored {name}"
+        "restored": "restored {name}"
       },
       "site": {
         "created": "added the site {name}",
@@ -117,7 +120,8 @@
         "updated": "corrected an inspection of {colony}"
       },
       "hive": {
-        "changed": "changed a hive"
+        "changed": "changed a hive",
+        "changedNamed": "changed {colony}"
       },
       "placement": {
         "conflict": "recorded a box that is already in another colony"
@@ -217,7 +221,18 @@
     "deleteHint": "Deletes the group for everyone. It's kept for a short while before being purged.",
     "deleteConfirmTitle": "Delete {name}?",
     "deleteConfirmBody": "Everyone loses access to this group, its colonies and its history. This can't be undone from the app.",
-    "deleted": "Group deleted"
+    "deleted": "Group deleted",
+    "manage": "Hives and questions",
+    "addSite": "Add a site",
+    "hiveTypes": "Hive types",
+    "questions": "Questions",
+    "archivedSite": "{name} (archived)",
+    "moreSection": "More",
+    "integrations": "Integrations",
+    "activity": "Activity",
+    "privacy": "Privacy",
+    "importLink": "Import a group file",
+    "importLinkHint": "Makes a new group from a file."
   },
   "notFound": {
     "title": "Group not found",

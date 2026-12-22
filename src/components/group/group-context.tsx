@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { createContext, useCallback, useContext, useMemo } from "react";
 import { useHive } from "@/lib/client/hive-store";
 import { getActor } from "@/lib/client/local-groups";
+import { isNetworkError } from "@/lib/client/network-error";
 import type { AppRouter } from "@/trpc/routers/_app";
 
 const GroupIdContext = createContext<string | null>(null);
@@ -60,12 +61,16 @@ export function formatWait(seconds: number): string {
 /** Translate a tRPC error into a user-facing message. */
 export function useErrorMessage() {
   const t = useTranslations("group.errors");
+  const th = useTranslations("hive.errors");
+  const tc = useTranslations("common.errors");
   return useCallback(
     (e: unknown) => {
       const reason = errorReason(e);
       if (reason === "PIN_LOCKED") return t("PIN_LOCKED", { wait: formatWait(errorRetryAfter(e) ?? 60) });
-      return reason && t.has(reason as never) ? t(reason as never) : t("generic");
+      if (reason && t.has(reason as never)) return t(reason as never);
+      if (reason && th.has(reason as never)) return th(reason as never);
+      return isNetworkError(e) ? tc("offline") : t("generic");
     },
-    [t],
+    [t, th, tc],
   );
 }

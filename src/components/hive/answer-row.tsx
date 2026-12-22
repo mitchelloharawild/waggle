@@ -57,6 +57,7 @@ export function ChoiceRow({
   value,
   checked,
   onPick,
+  usual,
   compact,
 }: {
   label: string;
@@ -64,6 +65,8 @@ export function ChoiceRow({
   value: string | null;
   checked: boolean;
   onPick: (value: string) => void;
+  /** The selected answer is only the usual one, never seen in this colony. */
+  usual?: boolean;
   compact?: boolean;
 }) {
   const t = useTranslations("hive.answers");
@@ -76,7 +79,7 @@ export function ChoiceRow({
             key={o.value}
             type="button"
             aria-pressed={on}
-            aria-label={on && !checked ? t("lastTime", { answer: o.label }) : o.label}
+            aria-label={on && !checked ? t(usual ? "usual" : "lastTime", { answer: o.label }) : o.label}
             onClick={() => onPick(o.value)}
             className={cn(look(on ? (checked ? "chosen" : "last") : "off"), compact ? "min-h-[46px]" : "min-h-[52px]")}
           >

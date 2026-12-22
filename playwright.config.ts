@@ -2,6 +2,8 @@ import { defineConfig } from "@playwright/test";
 
 /** Browser checks at phone size, against a production build (npm run build first). */
 const port = Number(process.env.E2E_PORT ?? 3100);
+/** Where e2e/manage.spec.ts runs a stand-in for the weather service. Without it there is no weather. */
+const weather = `http://127.0.0.1:${port + 1}`;
 
 export default defineConfig({
   testDir: "e2e",
@@ -21,6 +23,12 @@ export default defineConfig({
     command: `npx next start -p ${port}`,
     url: `http://localhost:${port}/api/health/liveness`,
     reuseExistingServer: true,
-    env: { BASE_URL: `http://localhost:${port}`, RATE_LIMIT_ENABLED: "false", WEATHER_ENABLED: "false" },
+    env: {
+      BASE_URL: `http://localhost:${port}`,
+      RATE_LIMIT_ENABLED: "false",
+      WEATHER_ENABLED: "true",
+      WEATHER_FORECAST_URL: `${weather}/forecast`,
+      WEATHER_CLIMATE_URL: `${weather}/climate`,
+    },
   },
 });

@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Site } from "@/generated/prisma/client";
 import { logActivity, type Actor } from "@/lib/activity";
 import { prisma } from "@/lib/db";
-import { notFound } from "@/lib/errors";
+import { DomainError, notFound } from "@/lib/errors";
 import { DEFAULT_GOOD_DAY, STAGES } from "@/lib/hive/schedule";
 import { requireGroup, timezoneSchema } from "@/lib/services/groups";
 import { roundCoordinate } from "@/lib/weather";
@@ -12,7 +12,7 @@ export const goodDaySchema = z.object({
   minHigh: z.number().min(0).max(40),
   maxHigh: z.number().min(5).max(55),
   maxWind: z.number().min(5).max(100),
-});
+}).refine((g) => g.minHigh < g.maxHigh, "The lowest high must be below the highest");
 
 export const stagesSchema = z
   .array(
@@ -98,10 +98,11 @@ export async function updateSite(groupId: string, siteId: string, patch: z.input
   });
 }
 
-/** Archive or restore a site. */
+/** Archive or restore a site. One with living colonies cannot be archived. */
 export async function setSiteArchived(groupId: string, siteId: string, archived: boolean, actor?: Actor) {
   await requireSite(groupId, siteId);
   return prisma.$transaction(async (tx) => {
+    if (archived && (await tx.colony.count({ where: { siteId, endedAt: null } }))) throw new DomainError("CONFLICT", "SITE_IN_USE");
     const site = await tx.site.update({ where: { id: siteId }, data: { archivedAt: archived ? new Date() : null } });
     await logActivity(tx, { groupId, type: "site.updated", actor, data: { siteId, name: site.name, archived } });
     return site;

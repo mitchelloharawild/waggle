@@ -10,6 +10,7 @@ import { useHive } from "@/lib/client/hive-store";
 import { useTRPC } from "@/trpc/client";
 import { useActor, useErrorMessage, useGroup, type GroupMember } from "./group-context";
 import { IdentityDialog } from "@/components/identity-picker";
+import { useLocation } from "@/components/app/navigation";
 import { PushNudge } from "@/components/pwa/push-nudge";
 
 interface IdentityApi {
@@ -71,6 +72,7 @@ export function GroupShell({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [groupId]);
 
+  const pathname = useLocation()?.pathname ?? "";
   const autoOpen = hydrated && !me && !dismissed && !hasAsParam;
   const open = explicitOpen || autoOpen;
 
@@ -92,7 +94,7 @@ export function GroupShell({ children }: { children: React.ReactNode }) {
 
   const addMember = useMutation(
     trpc.groups.members.add.mutationOptions({
-      onSuccess: () => store.sync(),
+      onSuccess: () => store.refresh(),
       onError: (e) => toast.error(errorMessage(e)),
     }),
   );
@@ -106,7 +108,7 @@ export function GroupShell({ children }: { children: React.ReactNode }) {
 
   async function create(name: string) {
     const m = await addMember.mutateAsync({ groupId, name, actor: actor() });
-    await store.sync();
+    await store.refresh();
     setMemberId(m.id, group.name);
     toast.success(t("identity.youAre", { name: m.name }));
     close(m.id);
@@ -118,7 +120,7 @@ export function GroupShell({ children }: { children: React.ReactNode }) {
       <PushNudge
         groupId={groupId}
         memberId={me?.id ?? null}
-        suppressed={open}
+        suppressed={open || /\/(inspect|start)$/.test(pathname)}
       />
       <IdentityDialog
         open={open}

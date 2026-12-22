@@ -4,12 +4,15 @@
 import { useTranslations } from "next-intl";
 import { useHive } from "@/lib/client/hive-store";
 import type { EventData, HiveEventInput } from "@/lib/hive/events";
+import type { Snapshot } from "@/lib/hive/types";
 import { useAssetName } from "./text";
 
-export function useEventText() {
+/** Names come from `after` when the events are not saved yet. */
+export function useEventText(after?: Snapshot) {
   const t = useTranslations("inspect.events");
   const name = useAssetName();
-  const { hive, sites } = useHive().data;
+  const { data } = useHive();
+  const { hive, sites } = after ?? data;
   const asset = (id: string) => {
     const row = hive.assets.find((a) => a.id === id);
     return row ? name(row) : t("somePart");

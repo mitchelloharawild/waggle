@@ -38,8 +38,8 @@ test("the colony screen shows what to check, and no empty sensor areas", async (
   await expect(sensors).toContainText("41.2 kg");
   await expect(sensors).toContainText("61%");
   await expect(sensors).toContainText("Weight up 3.4 kg since the last inspection");
+  await page.getByRole("link", { name: "Change the hive" }).click();
   for (const link of ["add", "move", "split", "combine", "requeen", "treat", "end"]) {
-    if (link === "add") await section(page, "Change the hive").click();
     await expect(page.locator(`a[href="${colonyPath(seeded, "banksia")}/${link}"]`)).toBeVisible();
   }
 
@@ -186,6 +186,7 @@ test("an edit keeps the original wording, and history reaches back to the start"
   await expect(page.locator("dl > div").filter({ hasText: "Honey" })).toContainText("Full");
   await page.goto(`${colonyPath(seeded, "banksia")}/inspect`);
   await expect(row(page, "Stores")).toBeVisible();
+  await page.unrouteAll({ behavior: "ignoreErrors" });
 });
 
 test("changes chosen in the form are kept in the draft and saved with the inspection", async ({ page }) => {

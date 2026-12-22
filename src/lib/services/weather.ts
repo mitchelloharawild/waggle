@@ -1,0 +1,172 @@
+/** Forecasts and yearly averages from Open-Meteo, stored by rounded location. Only the server calls it. */
+import { z } from "zod";
+import { prisma } from "@/lib/db";
+import { env } from "@/lib/env";
+import { DomainError } from "@/lib/errors";
+import type { WeatherDay } from "@/lib/hive/schedule";
+import { rateLimitEnabled, SlidingWindowRateLimiter } from "@/lib/rate-limit";
+import { addDays } from "@/lib/time";
+import { weatherCell } from "@/lib/weather";
+
+export type WeatherKind = "forecast" | "climate";
+interface WeatherData {
+  forecast: WeatherDay[];
+  /** Average daily high of each month, January first. */
+  climate: number[];
+}
+
+const HOUR = 3_600_000;
+const MAX_AGE_MS: Record<WeatherKind, number> = { forecast: 3 * HOUR, climate: 365 * 24 * HOUR };
+const FORECAST_DAYS = 7;
+const CLIMATE_YEARS = 10;
+/** The archive lags a few days behind. */
+const ARCHIVE_LAG_DAYS = 10;
+const TIMEOUT_MS = 10_000;
+/** A failed cell is left alone this long. */
+const RETRY_MS = 10 * 60_000;
+/** Keeps a tick every 5 minutes under 10,000 calls a day, the free limit. */
+const MAX_CELLS_PER_TICK = 30;
+/** Locations never looked up before, per client. */
+const NEW_LOCATIONS = { name: "location", limit: 20, windowMs: HOUR };
+
+const failedAt = new Map<string, number>();
+const running = new Map<string, Promise<unknown>>();
+const limiter = new SlidingWindowRateLimiter();
+
+const numbers = z.array(z.number().nullable());
+const hourlySchema = z.object({
+  hourly: z.object({ time: z.array(z.string()), temperature_2m: numbers, precipitation: numbers, wind_speed_10m: numbers }),
+});
+const dailySchema = z.object({ daily: z.object({ time: z.array(z.string()), temperature_2m_max: numbers }) });
+
+const round = (n: number) => Math.round(n * 10) / 10;
+
+/** Sum up each day between 10:00 and 16:00. Hourly rain counts the hour before its time. */
+export function parseForecast(body: unknown): WeatherDay[] {
+  const { hourly } = hourlySchema.parse(body);
+  const days = new Map<string, { temps: number[]; winds: number[]; rain: number }>();
+  hourly.time.forEach((time, i) => {
+    const hour = Number(time.slice(11, 13));
+    const high = hourly.temperature_2m[i];
+    const wind = hourly.wind_speed_10m[i];
+    const rain = hourly.precipitation[i];
+    if (hour < 10 || hour > 16 || high == null || wind == null || rain == null) return;
+    const day = days.get(time.slice(0, 10)) ?? { temps: [], winds: [], rain: 0 };
+    day.temps.push(high);
+    day.winds.push(wind);
+    if (hour > 10) day.rain += rain;
+    days.set(time.slice(0, 10), day);
+  });
+  return [...days].map(([date, d]) => ({ date, high: round(Math.max(...d.temps)), rain: round(d.rain), wind: round(Math.max(...d.winds)) }));
+}
+
+/** Average the daily highs of each month. */
+export function parseClimate(body: unknown): number[] {
+  const { daily } = dailySchema.parse(body);
+  const months = Array.from({ length: 12 }, () => ({ sum: 0, count: 0 }));
+  daily.time.forEach((day, i) => {
+    const high = daily.temperature_2m_max[i];
+    if (high == null) return;
+    const month = months[Number(day.slice(5, 7)) - 1];
+    month.sum += high;
+    month.count++;
+  });
+  if (months.some((m) => m.count === 0)) throw new Error("No temperatures for some months");
+  return months.map((m) => round(m.sum / m.count));
+}
+
+/** Ask the service about one cell. */
+async function askService(kind: WeatherKind, cell: string, now: Date): Promise<WeatherData[WeatherKind]> {
+  const e = env();
+  const [latitude, longitude] = cell.split(",");
+  const until = addDays(now.toISOString().slice(0, 10), -ARCHIVE_LAG_DAYS);
+  const url = new URL(kind === "forecast" ? e.WEATHER_FORECAST_URL : e.WEATHER_CLIMATE_URL);
+  const query: Record<string, string> = {
+    latitude,
+    longitude,
+    timezone: "auto",
+    ...(kind === "forecast"
+      ? { hourly: "temperature_2m,precipitation,wind_speed_10m", forecast_days: String(FORECAST_DAYS) }
+      : { daily: "temperature_2m_max", start_date: `${Number(until.slice(0, 4)) - CLIMATE_YEARS}${until.slice(4).replace("02-29", "02-28")}`, end_date: until }),
+    ...(e.WEATHER_API_KEY ? { apikey: e.WEATHER_API_KEY } : {}),
+  };
+  for (const [k, v] of Object.entries(query)) url.searchParams.set(k, v);
+  const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), cache: "no-store" });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const body = await res.json();
+  return kind === "forecast" ? parseForecast(body) : parseClimate(body);
+}
+
+/**
+ * The weather of a cell, fetched when the stored copy is missing or too old.
+ * When the service fails or is turned off, the old copy or null. Never throws.
+ */
+export async function currentWeather<K extends WeatherKind>(kind: K, cell: string, now = new Date()): Promise<WeatherData[K] | null> {
+  const key = `${kind}:${cell}`;
+  let stored: WeatherData[K] | null = null;
+  try {
+    const row = await prisma.weather.findUnique({ where: { cell_kind: { cell, kind } } });
+    stored = (row?.data as unknown as WeatherData[K]) ?? null;
+    if (row && now.getTime() - row.fetchedAt.getTime() < MAX_AGE_MS[kind]) return stored;
+    if (!env().WEATHER_ENABLED || now.getTime() - (failedAt.get(key) ?? -Infinity) < RETRY_MS) return stored;
+
+    let job = running.get(key) as Promise<WeatherData[K]> | undefined;
+    if (!job) {
+      job = askService(kind, cell, now).then(async (data) => {
+        const values = { data: data as object[] | number[], fetchedAt: now };
+        await prisma.weather.upsert({ where: { cell_kind: { cell, kind } }, create: { cell, kind, ...values }, update: values });
+        return data as WeatherData[K];
+      });
+      running.set(key, job);
+      void job.finally(() => running.delete(key)).catch(() => {});
+    }
+    const fresh = await job;
+    failedAt.delete(key);
+    return fresh;
+  } catch (err) {
+    if (failedAt.size > 1000) failedAt.clear();
+    failedAt.set(key, now.getTime());
+    console.warn(`[weather] no ${kind}:`, (err as Error).message);
+    return stored;
+  }
+}
+
+/** Fetch the forecasts that are too old, for one group or for every site with a living colony. */
+export async function refreshForecasts(opts: { groupId?: string; now?: Date } = {}): Promise<{ cells: number }> {
+  if (!env().WEATHER_ENABLED) return { cells: 0 };
+  const now = opts.now ?? new Date();
+  const sites = await prisma.site.findMany({
+    where: {
+      lat: { not: null },
+      lon: { not: null },
+      archivedAt: null,
+      group: { deletedAt: null },
+      ...(opts.groupId ? { groupId: opts.groupId } : { colonies: { some: { endedAt: null } } }),
+    },
+    select: { lat: true, lon: true },
+  });
+  const cells = [...new Set(sites.map((s) => weatherCell(s.lat!, s.lon!)))];
+  if (cells.length === 0) return { cells: 0 };
+  const rows = await prisma.weather.findMany({ where: { kind: "forecast", cell: { in: cells } }, select: { cell: true, fetchedAt: true } });
+  const fetched = new Map(rows.map((r) => [r.cell, r.fetchedAt.getTime()]));
+  const stale = cells
+    .filter((c) => now.getTime() - (fetched.get(c) ?? 0) >= MAX_AGE_MS.forecast)
+    .filter((c) => now.getTime() - (failedAt.get(`forecast:${c}`) ?? -Infinity) >= RETRY_MS)
+    .sort((a, b) => (fetched.get(a) ?? 0) - (fetched.get(b) ?? 0))
+    .slice(0, MAX_CELLS_PER_TICK);
+  const queue = [...stale];
+  await Promise.all(
+    Array.from({ length: 4 }, async () => {
+      for (let cell = queue.shift(); cell; cell = queue.shift()) await currentWeather("forecast", cell, now);
+    }),
+  );
+  return { cells: stale.length };
+}
+
+/** Limit how many places one client can add that were never looked up before. */
+export async function assertLocationAllowed(client: string, lat: number, lon: number): Promise<void> {
+  if (!env().WEATHER_ENABLED || !rateLimitEnabled()) return;
+  if (await prisma.weather.findFirst({ where: { cell: weatherCell(lat, lon) }, select: { id: true } })) return;
+  const result = limiter.hit(NEW_LOCATIONS, client);
+  if (!result.allowed) throw new DomainError("TOO_MANY_REQUESTS", "LOCATION_LIMIT", undefined, result.retryAfterSeconds);
+}

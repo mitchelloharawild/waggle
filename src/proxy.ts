@@ -8,6 +8,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import {
   clientIp,
   clientIpConfig,
+  rateLimitEnabled,
   SlidingWindowRateLimiter,
   trpcProcedures,
   type RateLimitRule,
@@ -39,16 +40,11 @@ const RULES: Array<{ match: (pathname: string) => number; rule: RateLimitRule }>
 const globalForLimiter = globalThis as unknown as { beekeepRateLimiter?: SlidingWindowRateLimiter };
 const limiter = (globalForLimiter.beekeepRateLimiter ??= new SlidingWindowRateLimiter());
 
-function enabled(): boolean {
-  const v = process.env.RATE_LIMIT_ENABLED?.trim().toLowerCase();
-  return !(v === "false" || v === "0" || v === "no" || v === "off");
-}
-
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   let entry: (typeof RULES)[number] | undefined;
   let cost = 0;
-  if (enabled()) {
+  if (rateLimitEnabled()) {
     for (const r of RULES) {
       cost = r.match(pathname);
       if (cost > 0) {

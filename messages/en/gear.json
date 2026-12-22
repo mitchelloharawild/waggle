@@ -1,3 +1,499 @@
 {
-  "title": "Hives"
+  "title": "Hives",
+  "cancel": "Cancel",
+  "menuTitle": "Change {name}",
+  "noColony": "That colony is not on this phone",
+  "ended": "{name} has ended",
+  "saved": {
+    "saved": "Saved",
+    "savedOffline": "Saved on this phone. It will be sent when there is reception."
+  },
+  "date": {
+    "day": "{day} {month}",
+    "fullDay": "{day} {month} {year}",
+    "since": "Since {day} {month} {year}",
+    "month": "{month} {year}",
+    "sameYear": "{from} to {to} {year}",
+    "acrossYears": "{from} {fromYear} to {to} {toYear}"
+  },
+  "when": {
+    "label": "When",
+    "wrong": "The date must be within the last year."
+  },
+  "actions": {
+    "add": {
+      "label": "Add box",
+      "title": "Add to {name}"
+    },
+    "remove": {
+      "label": "Remove box",
+      "title": "Take from {name}"
+    },
+    "move": {
+      "label": "Move to new gear",
+      "title": "Move {name}"
+    },
+    "excluder": {
+      "label": "Queen excluder",
+      "title": "Queen excluder"
+    },
+    "harvest": {
+      "label": "Harvest",
+      "title": "Harvest from {name}"
+    },
+    "feed": {
+      "label": "Feed",
+      "title": "Feed {name}"
+    },
+    "treat": {
+      "label": "Treat",
+      "title": "Treat {name}"
+    },
+    "trap": {
+      "label": "Set trap",
+      "title": "Set a trap in {name}"
+    },
+    "requeen": {
+      "label": "Requeen",
+      "title": "Requeen {name}"
+    },
+    "split": {
+      "label": "Split",
+      "title": "Split {name}"
+    },
+    "combine": {
+      "label": "Combine",
+      "title": "Combine {name}"
+    },
+    "swarmed": {
+      "label": "Swarmed",
+      "title": "{name} swarmed"
+    },
+    "site": {
+      "label": "Move site",
+      "title": "Move {name} to another site"
+    },
+    "end": {
+      "label": "End colony",
+      "title": "End {name}"
+    },
+    "edit": {
+      "label": "Name and type",
+      "title": "Name and type"
+    }
+  },
+  "part": {
+    "name": "{kind} {code}",
+    "frames": "{count} frame",
+    "size": "{depth}, {frames}"
+  },
+  "release": {
+    "storage": "Storage",
+    "cleaning": "Cleaning",
+    "retired": "Retired"
+  },
+  "size": {
+    "frames": "Frames",
+    "otherCount": "Another number of frames",
+    "depth": "Depth"
+  },
+  "newPart": {
+    "kind": "What is it?",
+    "type": "Hive type",
+    "number": "Number"
+  },
+  "picker": {
+    "source": "Where the part comes from",
+    "storage": "Storage",
+    "elsewhere": "Another hive",
+    "new": "New",
+    "inColony": "In {name}",
+    "use": "Use this part",
+    "noneStored": "Nothing suitable in storage.",
+    "noneElsewhere": "Nothing suitable in another hive.",
+    "cannotUse": "That part cannot go here.",
+    "cancel": "Cancel"
+  },
+  "parts": {
+    "isNew": "New",
+    "change": "Change",
+    "changeNamed": "Change {part}",
+    "removeNamed": "Leave out {part}",
+    "number": "Number",
+    "addBase": "Add base",
+    "addBox": "Add box",
+    "addLid": "Add lid",
+    "incomplete": "Give each new part a number, and each box its frames.",
+    "needsBox": "Add at least one box."
+  },
+  "stack": {
+    "mixed": "Boxes with {counts} frames do not sit flush. You can still save this.",
+    "between": "Between {above} and {below}",
+    "below": "Below {part}",
+    "above": "Above {part}",
+    "empty": "No parts recorded yet"
+  },
+  "types": {
+    "nuc": "{frames} frame",
+    "langstroth": "{frames} frame",
+    "flow": "Flow super on a deep",
+    "warre": "Small square boxes",
+    "topbar": "Bars, no frames",
+    "long": "One wide box",
+    "sugarbag": "Native stingless",
+    "custom": "Set your own"
+  },
+  "add": {
+    "which": "Which part?",
+    "change": "Change",
+    "where": "Where does it go?",
+    "place": "Put it here",
+    "here": "Goes here",
+    "role": "What is it for?",
+    "save": "Add it"
+  },
+  "remove": {
+    "which": "Which part comes out?",
+    "goesTo": "Where does it go?",
+    "empty": "This hive has no parts recorded.",
+    "choose": "Choose a part.",
+    "save": "Take it out"
+  },
+  "move": {
+    "now": "Now",
+    "after": "After",
+    "noHive": "No parts",
+    "notChosen": "Choose the new gear below",
+    "chosen": "✓ {parts} chosen",
+    "newGear": "New gear",
+    "comesOut": "What comes out",
+    "goTo": "{parts} go to",
+    "stays": "Inspections, queen and sensors stay with {name}. From now on, scanning any of the new parts opens this colony.",
+    "newType": "{name} will be listed as {type}.",
+    "noBaseOrLid": "This hive will have no base or no lid recorded. That is fine if yours has no number.",
+    "chooseOld": "Choose what comes out.",
+    "chooseNew": "Choose the new gear first.",
+    "empty": "This hive has no parts recorded. Add a box instead.",
+    "save": "Move the bees"
+  },
+  "excluder": {
+    "hint": "Choose where it sits in the hive.",
+    "place": "Place here",
+    "here": "Excluder here",
+    "remove": "Remove the excluder",
+    "none": "No excluder in this hive",
+    "question": "Where does the queen excluder go?",
+    "questionHint": "The part above it is leaving.",
+    "noRoom": "An excluder sits between two parts. Add a box first.",
+    "noChange": "The excluder is already recorded like this.",
+    "save": "Save"
+  },
+  "split": {
+    "name": "New colony's name",
+    "boxes": "Boxes that go to the new colony",
+    "other": "Other parts for the new colony",
+    "otherHint": "A new base and lid are ready. Add a box here if you are moving frames, not a whole box.",
+    "queen": "Which colony keeps the queen?",
+    "queenHint": "The other colony is recorded as raising a new queen.",
+    "newColony": "New colony",
+    "excluder": "Queen excluder in {name}",
+    "result": "After the split",
+    "noHive": "No parts",
+    "nameMissing": "Name the new colony.",
+    "leaveOne": "Leave at least one box behind.",
+    "queenMissing": "Choose which colony keeps the queen.",
+    "save": "Split the colony"
+  },
+  "combine": {
+    "hint": "{name} ends, and its bees join another colony.",
+    "into": "Which colony do they join?",
+    "choose": "Choose a colony",
+    "boxes": "Boxes that go with the bees",
+    "rest": "The other parts go to",
+    "queen": "Which queen remains?",
+    "queenFrom": "{queen}, from {colony}",
+    "queenHint": "The other queen's record ends and is kept.",
+    "result": "After combining",
+    "noHive": "No parts",
+    "noOthers": "There is no other colony to combine with.",
+    "intoMissing": "Choose the colony to join.",
+    "queenMissing": "Choose which queen remains.",
+    "save": "Combine them"
+  },
+  "swarmed": {
+    "hint": "The old queen left with a swarm, and {name} carries on without her. If every bee left, end the colony instead.",
+    "caught": "Did you catch the swarm?",
+    "no": "No",
+    "yes": "Yes, start a colony",
+    "note": "Note",
+    "choose": "Say whether you caught the swarm.",
+    "save": "Save"
+  },
+  "site": {
+    "to": "New site",
+    "hint": "The move is kept with its date.",
+    "same": "Choose a different site.",
+    "save": "Move the colony"
+  },
+  "edit": {
+    "name": "Name",
+    "type": "Hive type",
+    "days": "Inspect every so many days",
+    "daysHint": "Leave empty to follow the season.",
+    "nameMissing": "Give the colony a name.",
+    "daysWrong": "Use a number from 1 to 365.",
+    "save": "Save"
+  },
+  "end": {
+    "hint": "{name} leaves the list of colonies. Its history is kept.",
+    "reason": "What happened?",
+    "died": "Died",
+    "swarmed": "Swarmed",
+    "sold": "Sold",
+    "swarmedHint": "Only if every bee left. If some stayed, record a swarm instead.",
+    "goTo": "{parts} go to",
+    "note": "Note",
+    "choose": "Choose what happened.",
+    "save": "End {name}"
+  },
+  "requeen": {
+    "replaces": "{queen} stops leading this colony. Her record is kept.",
+    "newQueen": "The new queen",
+    "here": "Reared here",
+    "other": "Reared from another colony's eggs or queen cell",
+    "bought": "Bought or given",
+    "swarm": "Came with a swarm",
+    "unknown": "Unknown",
+    "save": "Save the new queen",
+    "goneOnly": "{queen} is gone, no new queen yet"
+  },
+  "queen": {
+    "arrival": "How she arrived",
+    "source": "Whose eggs or queen cell?",
+    "noSource": "No other colony has a queen recorded",
+    "mother": "Mother",
+    "motherSuggested": "Suggested from how she arrived. Change it if that is wrong.",
+    "unknown": "Unknown",
+    "breeder": "Breeder",
+    "name": "Name",
+    "year": "Year",
+    "mark": "Mark",
+    "noMark": "None",
+    "marks": {
+      "white": "White",
+      "yellow": "Yellow",
+      "red": "Red",
+      "green": "Green",
+      "blue": "Blue"
+    },
+    "more": "More about her",
+    "moreHint": "Line, mating and where she was reared",
+    "lineIs": "Line: {line}",
+    "line": "Line or strain",
+    "lineSuggested": "From her mother. Change it if that is wrong.",
+    "otherMark": "Another mark, such as a number",
+    "rearedIn": "Reared in",
+    "mating": "Mating",
+    "notRecorded": "Not recorded",
+    "matings": {
+      "open": "Open",
+      "station": "Mating station",
+      "instrumental": "Instrumental"
+    },
+    "matingNote": "About the drones",
+    "nameMissing": "Give the queen a name.",
+    "yearWrong": "The year must be from 1990 to 2100."
+  },
+  "treat": {
+    "inHive": "In the hive now",
+    "inUntil": "Since {from}. Take out by {to}",
+    "inSince": "Since {from}",
+    "takenOut": "Taken out",
+    "takenOutNamed": "{product} taken out",
+    "new": "New treatment",
+    "product": "Product",
+    "batch": "Batch",
+    "amount": "Amount",
+    "removeOn": "Take out on",
+    "removeHint": "Shown under Check today when it is due.",
+    "note": "Note",
+    "label": "Follow the product's label for the dose and timing.",
+    "productMissing": "Name the product.",
+    "tooSoon": "It cannot come out before it goes in.",
+    "save": "Save the treatment"
+  },
+  "record": {
+    "amount": "Amount",
+    "note": "Note",
+    "save": "Save",
+    "fed": {
+      "what": "What did you feed?",
+      "example": "Sugar syrup",
+      "amountExample": "2 L"
+    },
+    "harvested": {
+      "what": "What did you take?",
+      "example": "Honey",
+      "amountExample": "12 kg"
+    },
+    "trap": {
+      "what": "What kind of trap?",
+      "example": "Beetle trap",
+      "amountExample": "2"
+    }
+  },
+  "form": {
+    "recorded": "Changes in this inspection",
+    "undo": "Undo",
+    "undoNamed": "Undo: {change}",
+    "over": "This colony ends with this inspection, so nothing more can change."
+  },
+  "colony": {
+    "title": "New colony",
+    "cancel": "Cancel",
+    "name": "Name",
+    "namePlaceholder": "Correa",
+    "site": "Site",
+    "noSite": "No site",
+    "noSites": "There are no sites yet. A colony can be added without one.",
+    "addSite": "Add a site",
+    "chooseHive": "Choose a hive",
+    "otherHive": "Choose another hive",
+    "parts": "Its parts",
+    "partsHint": "Each part gets a number to write on it. Tags can come later.",
+    "nameMissing": "Give the colony a name.",
+    "typeMissing": "Choose a hive.",
+    "dayWrong": "The date must be within the last year.",
+    "queen": "Queen",
+    "queenHint": "You can leave this out and add her later.",
+    "addQueen": "Add her queen",
+    "withoutQueen": "Leave the queen out",
+    "since": "Kept since",
+    "save": "Add the colony"
+  },
+  "first": {
+    "step": "Step {step} of 3",
+    "skip": "Skip for now",
+    "allColonies": "All colonies",
+    "siteTitle": "Where are your hives?",
+    "siteDetail": "A site is one place with hives, such as your garden.",
+    "siteName": "Site name",
+    "sitePlaceholder": "Home",
+    "siteLater": "You can add its location later, for the weather and the seasons.",
+    "siteMissing": "Give the site a name.",
+    "saveSite": "Next: your first colony",
+    "colonyTitle": "Your first colony",
+    "colonyDetail": "Name it and choose its hive.",
+    "readyTitle": "{name} is ready",
+    "readyDetail": "Next, open the hive and record what you see.",
+    "inspect": "Start the first inspection",
+    "tagsTitle": "Tags for your boxes",
+    "tagsBody": "With a tag on each part, a scan opens its colony.",
+    "tags": "Print or write tags",
+    "another": "Add another colony",
+    "laterTitle": "Add a colony when you are ready",
+    "laterDetail": "Inspections start from a colony.",
+    "addColony": "Add a colony",
+    "placeTitle": "When to inspect at {site}",
+    "placeBody": "With its location, you see good days to visit and the right season.",
+    "place": "Set the location"
+  },
+  "assets": {
+    "title": "Boxes and parts",
+    "allColonies": "All colonies",
+    "add": "Add a box or part",
+    "none": "No parts yet. Add one, or start a colony and its parts are made for you.",
+    "count": "{count, plural, one {# part} other {# parts}}"
+  },
+  "newAsset": {
+    "title": "New part",
+    "cancel": "Cancel",
+    "notes": "Notes",
+    "count": "How many the same?",
+    "countHint": "Each one gets the next number.",
+    "countWrong": "Add from 1 to 30 at a time.",
+    "incomplete": "Give the part a number, and a box its frames.",
+    "save": "Save to storage",
+    "edit": "Edit",
+    "saveEdit": "Save"
+  },
+  "asset": {
+    "missing": "That part is not on this phone",
+    "all": "All parts",
+    "scanned": "Scanned {part}",
+    "inUse": "In {name} since {date}",
+    "statusSince": "{status} since {date}",
+    "detail": "{size}. {status}",
+    "openColony": "Open {name}",
+    "takeOut": "Take it out of the hive",
+    "addToColony": "Add to a colony",
+    "whichColony": "Which colony?",
+    "startColony": "Start a new colony in it",
+    "notes": "Notes",
+    "recordCleaning": "Record cleaning",
+    "retire": "Retire",
+    "unretire": "Back to storage",
+    "needsCleaning": "Needs cleaning",
+    "edit": "Edit",
+    "whereBeen": "Where it has been",
+    "since": "Since {date}",
+    "outOfUse": "Out of use",
+    "cleaned": "{how} {date}",
+    "cleanedPlain": "Cleaned",
+    "found": "{what} {answer} in {month}",
+    "foundPlain": "{what} in {month}",
+    "needsReception": "Cleaning and disease history need reception."
+  },
+  "cleaning": {
+    "title": "Record cleaning",
+    "method": "How was it cleaned?",
+    "scorched": "Scorched",
+    "scraped": "Scraped",
+    "washed": "Washed",
+    "irradiated": "Irradiated",
+    "save": "Save the cleaning"
+  },
+  "queens": {
+    "title": "Queens",
+    "allColonies": "All colonies",
+    "all": "All queens",
+    "none": "No queens yet. Requeen a colony, or add her when you start one.",
+    "now": "Now",
+    "past": "Earlier",
+    "laying": "Still laying",
+    "ended": "Ended",
+    "noColony": "Not in a colony",
+    "endedOn": "Ended {date}",
+    "add": "Add a queen without a colony",
+    "addHint": "For a queen you reared and gave away, or the mother of one you have.",
+    "newTitle": "Queen without a colony",
+    "newDetail": "To put a queen in a colony, requeen it.",
+    "rearedHere": "Reared from one of your colonies",
+    "cancel": "Cancel",
+    "dayWrong": "The date must be within the last year.",
+    "save": "Save the queen",
+    "missing": "That queen is not on this phone",
+    "openColony": "Open {name}",
+    "line": "Her line",
+    "motherUnknown": "Her mother is not known.",
+    "noDaughters": "No daughters recorded.",
+    "record": "Her record",
+    "reared": "Reared",
+    "led": "Led {name}",
+    "edit": "Edit her record",
+    "saveEdit": "Save",
+    "end": "She has died or gone",
+    "endTitle": "End the record of {name}?",
+    "endHint": "Her record and her line are kept.",
+    "endConfirm": "Yes, she is gone"
+  },
+  "traits": {
+    "title": "While she led",
+    "none": "Nothing observed yet. Her first {weeks} weeks do not count, because the workers are not hers.",
+    "inspections": "{count, plural, one {# inspection} other {# inspections}}",
+    "times": "{answer} {count}×",
+    "hint": "Observed answers only, after her first {weeks} weeks. A record, not a score.",
+    "needsReception": "This needs reception.",
+    "loading": "Loading…"
+  }
 }

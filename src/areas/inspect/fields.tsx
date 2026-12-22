@@ -90,7 +90,7 @@ export function InspectionFields(props: FieldsProps) {
   );
 }
 
-function AnswerRow({ question, shown, answers, onChange, onClear, compact }: FieldsProps & { question: QuestionRow; compact?: boolean }) {
+function AnswerRow({ question, states, shown, answers, onChange, onClear, compact }: FieldsProps & { question: QuestionRow; compact?: boolean }) {
   const t = useTranslations("inspect.form");
   const { value, checked } = shown(question);
   const set = (next: unknown) => onChange(setAnswer(answers, question.id, next));
@@ -111,6 +111,7 @@ function AnswerRow({ question, shown, answers, onChange, onClear, compact }: Fie
         value={value as string | null}
         checked={checked}
         onPick={pick}
+        usual={!states.some((s) => s.questionId === question.id)}
         compact={compact}
       />
       {REPORTABLE.has(question.key) && isFlagged(question, value) && (

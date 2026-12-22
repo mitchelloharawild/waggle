@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AssetRow, TagRow } from "@/lib/hive/types";
-import { activeTags, partsNumbered, startingPart, untagged } from "./parts";
+import { activeTags, partsNumbered, untagged } from "./parts";
 
 const asset = (id: string, code: string, extra: Partial<AssetRow> = {}): AssetRow => ({
   id,
@@ -32,9 +32,5 @@ describe("tags of parts", () => {
   });
   it("counts a part whose tag was removed as untagged, but not a retired one", () => {
     expect(untagged(hive).map((a) => a.id)).toEqual(["c"]);
-  });
-  it("starts a new part like the last one of its kind", () => {
-    expect(startingPart(hive.assets, "box", "langstroth")).toEqual({ kind: "box", typeId: "langstroth", code: "013", frames: 8, depth: "deep" });
-    expect(startingPart(hive.assets, "lid", "langstroth")).toMatchObject({ frames: null, depth: null });
   });
 });

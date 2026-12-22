@@ -1,10 +1,7 @@
 /**
- * Resolve "who did it" from an API/hook request (pure). OWNED BY: Agent C.
- *
- * The value may be a member id or a member name (case-insensitive, trimmed).
- * Ids win over names. Archived members are only matched by id
- * (the caller then rejects them); a name shared by
- * several active members is ambiguous.
+ * Who a REST request says did something: a member's id, or a name in any case.
+ * Ids win over names. Archived members are matched by id only, and a name that
+ * several active members share is ambiguous.
  */
 
 export interface MatchableMember {

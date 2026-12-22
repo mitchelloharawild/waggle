@@ -14,7 +14,8 @@
     "lastTime": "{answer}, last time",
     "notChecked": "Not checked",
     "fewer": "Fewer: {label}",
-    "more": "More: {label}"
+    "more": "More: {label}",
+    "usual": "{answer}, nothing reported"
   },
   "kinds": {
     "box": "Box",
@@ -66,6 +67,7 @@
     "TAG_REVOKED": "That tag has been replaced.",
     "TAG_NOT_FOUND": "That tag does not belong to this group.",
     "GROUP_NOT_FOUND": "This group no longer exists.",
+    "TOO_EARLY": "Something later is already recorded for this hive. Choose a later date.",
     "ASSET_ALREADY_HERE": "That part is already in this hive.",
     "ASSET_NOT_IN_COLONY": "That part is no longer in this hive.",
     "ASSET_IN_USE": "That part is in a hive. Take it out first.",
@@ -74,6 +76,15 @@
     "SITE_NOT_FOUND": "That site no longer exists.",
     "HIVE_TYPE_NOT_FOUND": "That hive type no longer exists.",
     "QUEEN_NOT_FOUND": "That queen no longer exists.",
-    "TREATMENT_NOT_FOUND": "That treatment no longer exists."
+    "TREATMENT_NOT_FOUND": "That treatment no longer exists.",
+    "SITE_IN_USE": "Move or end its colonies before archiving it.",
+    "LOCATION_LIMIT": "Too many new locations. Try again in an hour.",
+    "QUESTION_INVALID": "Check the answers. Each one needs its own name.",
+    "QUESTION_LIMIT": "That is too many questions. Stop asking one first.",
+    "OPTION_IN_USE": "Saved answers cannot be removed.",
+    "ORDER_OUTDATED": "The questions changed meanwhile. Try again.",
+    "SECTION_NOT_FOUND": "That section no longer exists.",
+    "TYPE_NOT_FOUND": "That hive type no longer exists.",
+    "TYPE_LIMIT": "That is too many hive types."
   }
 }

@@ -191,7 +191,8 @@ test("inspections kept for 30 days arrive, and a refused one stays with its reas
   await context.setOffline(false);
   await page.reload();
   await expect(page.getByRole("heading", { name: "1 change refused" })).toBeVisible();
-  await page.goto(`/groups/${seeded.groupId}/tags`);
+  await page.goto(`/groups/${seeded.groupId}`);
+  await page.screenshot({ path: "test-results/screens/home.png" });
   await page.getByRole("link", { name: "1 change was refused" }).click();
   const card = page.getByRole("region", { name: "Inspection of Grevillea" });
   await expect(card).toContainText("That colony has ended.");
@@ -286,6 +287,21 @@ test("the scanner reads tags with its own decoder, out of reception, and opens n
   await expect(page.getByText("Scanned Deep 014")).toBeVisible();
 });
 
+test("a box is scanned into a hive from the gear screens, and the camera starts only then", async ({ page, context, baseURL }) => {
+  const seeded = await seedGroup();
+  await fakeCamera(page, `${baseURL}/t/${seeded.tags["031"]}`);
+  await join(page, seeded);
+  await context.setOffline(true);
+  await page.goto(`${colonyPath(seeded, "banksia")}/add`);
+  const scan = page.getByRole("button", { name: "Scan its tag" });
+  await expect(scan).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { cameraAsked: number }).cameraAsked)).toBe(0);
+  await scan.click();
+  await page.getByRole("button", { name: "Add it" }).click();
+  await page.goto(`/t/${seeded.tags["031"]}`);
+  await expect(title(page)).toHaveText("Banksia");
+});
+
 test("without a camera, the number on the part finds it", async ({ page, context }) => {
   const seeded = await seedGroup();
   await page.addInitScript(() => {
@@ -355,12 +371,11 @@ test("a blank tag is put on a part, or on a new one, out of reception", async ({
   await expect(title(page)).toHaveText("Banksia");
 
   await page.goto(`/t/${token}`);
-  await expect(page.getByLabel("Number", { exact: true })).toHaveValue("063");
-  await page.getByRole("group", { name: "Kind" }).getByRole("button", { name: "Box" }).click();
-  await page.getByLabel("Hive type").selectOption({ label: "Langstroth" });
-  await page.getByRole("group", { name: "Frames" }).getByRole("button", { name: "10" }).click();
   await page.screenshot({ path: "test-results/screens/assign.png", fullPage: true });
-  await page.getByRole("button", { name: "Save part" }).click();
+  await page.getByRole("link", { name: "It is on a new part" }).click();
+  await expect(page.getByLabel("Number", { exact: true })).toHaveValue("063");
+  await page.getByRole("button", { name: "Save to storage" }).click();
+  await expect(title(page)).toHaveText("Box 063");
   await expect(page).toHaveURL(/\/assets\//);
   const assetId = page.url().split("/").at(-1)!;
 
@@ -368,7 +383,7 @@ test("a blank tag is put on a part, or on a new one, out of reception", async ({
   await expect.poll(() => stored(page, "queue").then((q) => q.length), { timeout: 20_000 }).toBe(0);
   const { hive } = await onServer(page.request, seeded);
   expect(hive.tags.find((t) => t.token === token)?.assetId).toBe(assetId);
-  expect(hive.assets.find((a) => a.id === assetId)).toMatchObject({ code: "063", frames: 10 });
+  expect(hive.assets.find((a) => a.id === assetId)).toMatchObject({ code: "063" });
   expect(hive.tags.find((t) => t.token === seeded.tags.blank)?.assetId).toBe(hive.assets.find((a) => a.code === "014")!.id);
 });
 

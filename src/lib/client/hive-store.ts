@@ -101,7 +101,7 @@ export class HiveStore {
     }
     if (fetched === "outdated") void navigator.serviceWorker?.getRegistration().then((r) => r?.update()).catch(() => {});
     await this.load({
-      online: fetched !== "offline",
+      online: fetched !== "offline" && navigator.onLine !== false,
       status: fetched === "gone" ? "gone" : typeof fetched === "string" && !this.base ? "missing" : undefined,
     });
     announce(this.groupId);
