@@ -12,6 +12,8 @@ an inspection in a few taps. No accounts, and it works out of reception.
   are sent when there is reception, once each.
 - **Hive changes and queens.** Move a colony to new gear, split, combine and
   requeen, and follow each queen's line.
+- **Photos.** Add them to an inspection, a pest, a queen or a box, also out of
+  reception. Their location is removed.
 - **When to inspect.** Intervals by season for each site, with the forecast.
 - **Private.** Groups are shared by a secret link. No accounts, no trackers.
 - **Yours.** Export a group to a file and import it on any server. There is a
