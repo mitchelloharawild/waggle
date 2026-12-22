@@ -84,7 +84,7 @@ function SavedScreen({ inspection, colony }: { inspection: InspectionView; colon
             </Line>
           ))}
           {since && changed.length === 0 && gear.length === 0 && <div>{t("noChanges")}</div>}
-          {status.due.date && <Line label={t("nextInspection")}>{t("about", { date: dates.plainDay(status.due.date) })}</Line>}
+          {status.due.date && <Line label={t("nextInspection")}>{status.due.overdueDays > 0 ? t("overdueNow", { reason: status.due.reason }) : t("about", { date: dates.plainDay(status.due.date) })}</Line>}
         </dl>
       </Card>
       <AppLink href={`${base}/scan`} className={action()}>

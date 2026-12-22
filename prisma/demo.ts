@@ -15,7 +15,7 @@ const TZ = "Australia/Melbourne";
 const NOW = new Date();
 const STAGES = [
   { stage: "winter", startMonth: 6, everyDays: null },
-  { stage: "buildup", startMonth: 8, everyDays: 14 },
+  { stage: "buildup", startMonth: 8, everyDays: 21 },
   { stage: "swarm", startMonth: 10, everyDays: 10 },
   { stage: "flow", startMonth: 12, everyDays: 21 },
   { stage: "autumn", startMonth: 3, everyDays: 28 },
@@ -153,7 +153,7 @@ export async function createDemoGroup() {
   await at(42, "box.added", id.banksia, { part: part("027", "box", "langstroth", 8, "ideal", "honey") });
   await at(42, "excluder.set", id.banksia, { belowAssetId: assets["027"] });
   const quick = { eggs: "yes", queen_cells: "none", pollen: "medium", brood_frames: 5, bee_frames: 7, laying_pattern: "solid", temperament: "calm", swarming: "low" };
-  await inspect(42, id.banksia, { ...quick, honey: "low", room: "plenty", small_hive_beetle: "low", brood_frames: 4 });
+  await inspect(42, id.banksia, { ...quick, honey: "low", room: "plenty", small_hive_beetle: "low", chalkbrood: "none", brood_frames: 4 });
   await inspect(21, id.banksia, { ...quick, honey: "medium", room: "filling", small_hive_beetle: "medium", ants: "low" }, "Bring a beetle trap for the top box");
   await inspect(21, id.wattle, { ...quick, honey: "medium", room: "plenty", varroa: { test: { method: "wash", count: 0, sampled: 300, rate: 0 } } });
   await inspect(0, id.wattle, { ...quick, honey: "full", room: "plenty" });

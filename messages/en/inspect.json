@@ -166,6 +166,7 @@
     "newQueen": "New queen",
     "nextInspection": "Next inspection",
     "about": "About {date}",
+    "overdueNow": "{reason, select, varroa {Now, for the varroa test} other {Now}}",
     "scanNext": "Scan next colony",
     "edit": "Edit",
     "allColonies": "All colonies",

@@ -61,7 +61,7 @@ test("only the quick checklist is open, and a routine visit saves from it", asyn
   await expect(page.getByRole("region", { name: "Quick checklist" })).toBeVisible();
   for (const name of ["Changes to the hive", "Pests and diseases", "Brood and food", "Queen and genetics"]) await expect(section(page, name)).toBeVisible();
   await expect(page.getByRole("group")).toHaveCount(4);
-  await expect(section(page, "Pests and diseases")).toContainText("Small hive beetle medium. Chalkbrood low. Ants low. Varroa test overdue.");
+  await expect(section(page, "Pests and diseases")).toContainText("Small hive beetle medium. Ants low. Varroa test overdue.");
 
   // Every answer fits on one line, so the buttons keep their height.
   for (const button of await page.getByRole("group").getByRole("button").all()) {
@@ -78,6 +78,8 @@ test("only the quick checklist is open, and a routine visit saves from it", asyn
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Banksia inspected");
   await expect(page.getByText("Saved and uploaded.")).toBeVisible();
   await expect(page.getByText("2 of 3 colonies done at Home site")).toBeVisible();
+  // The test is still overdue, so its past date is not shown as the next one.
+  await expect(page.locator("dl > div").filter({ hasText: "Next inspection" })).toContainText("Now, for the varroa test");
 
   // The flagged pest was never touched, so it is carried and stays open.
   const saved = await onServer(page, seeded);
@@ -103,7 +105,7 @@ test("lists the pests found last time and keeps the others behind the button", a
   await expect(page.getByText("Test 8 days overdue")).toBeVisible();
   await expect(row(page, "Wax moth")).toHaveCount(0);
   const more = page.getByRole("button", { name: /Found something else/ });
-  await expect(more).toContainText("9 more");
+  await expect(more).toContainText("10 more");
   await more.click();
   await expect(row(page, "Wax moth")).toBeVisible();
   await expect(row(page, "Braula fly")).toBeVisible();
