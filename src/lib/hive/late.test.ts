@@ -86,6 +86,43 @@ describe("a change dated before a newer one", () => {
     expect(reason(() => send(taken, "box.added", 10, "a", { part: { assetId: "b2", fromColonyId: "b" } }))).toBe("TOO_EARLY");
   });
 
+  it("is refused when an excluder went under a part after it was taken out, however often it was moved", () => {
+    let s = send(hive(), "excluder.set", 5, "a", { belowAssetId: "a2" }).state;
+    s = send(s, "excluder.set", 12, "a", { belowAssetId: "a2" }).state;
+    expect(reason(() => send(s, "box.removed", 10, "a", { assetId: "a2", to: "cleaning" }))).toBe("TOO_EARLY");
+  });
+
+  it("does not bring a box back into use that was put away since, but accepts one registered since", () => {
+    const spare = send(hive(), "asset.registered", 11, null, { asset: box("x").asset }).state;
+    expect(placed(send(spare, "box.added", 10, "a", { part: { assetId: "x" } }).state, "x")).toEqual([["a", at(10), null]]);
+    const retired = send(spare, "asset.status", 12, null, { assetId: "x", status: "retired" }).state;
+    expect(reason(() => send(retired, "box.added", 10, "a", { part: { assetId: "x" } }))).toBe("TOO_EARLY");
+    expect(send(retired, "box.added", 13, "a", { part: { assetId: "x" } }).late).toBe(false);
+  });
+
+  it("goes by time for queens, also a few minutes apart", () => {
+    const minutes = (m: number) => new Date(Date.parse(at(12)) + m * 60_000).toISOString();
+    const events = [
+      { clientId: "minutes-requeen", type: "queen.changed", at: minutes(3), colonyId: "a", data: { queen: queen("new") } },
+      { clientId: "minutes-swarmed", type: "colony.swarmed", at: minutes(0), colonyId: "a", data: {} },
+    ] as HiveEventInput[];
+    const s = events.reduce((state, e) => applyEvent(state, e, KNOWN).state, hive());
+    expect(currentQueen(s, "a")).toMatchObject({ id: "new", endedAt: null });
+  });
+
+  it("does not end a colony before it was moved or lost a part", () => {
+    const end = (s: HiveState) => reason(() => send(s, "colony.ended", 10, "a", { reason: "died", to: "cleaning" }));
+    expect(end(send(hive(), "site.moved", 12, "a", { siteId: "creek" }).state)).toBe("TOO_EARLY");
+    expect(end(send(hive(), "box.removed", 12, "a", { assetId: "a2", to: "storage" }).state)).toBe("TOO_EARLY");
+    expect(end(hive())).toBeUndefined();
+  });
+
+  it("raises no notice when both phones put the box in the same hive", () => {
+    let s = send(hive(), "box.added", 11, "a", { part: box("x") }).state;
+    s = send(s, "box.removed", 12, "a", { assetId: "x", to: "cleaning" }).state;
+    expect(send(s, "box.added", 10, "a", { part: { assetId: "x" } }).conflicts).toEqual([]);
+  });
+
   it("allows for clocks that differ by a few minutes", () => {
     const added = send(hive(), "box.added", 12, "a", { part: box("x") }).state;
     const event = { clientId: "skewed-clock", type: "box.removed", at: new Date(Date.parse(at(12)) - 60_000).toISOString(), colonyId: "a", data: { assetId: "x", to: "storage" } } as HiveEventInput;
