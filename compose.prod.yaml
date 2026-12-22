@@ -1,17 +1,17 @@
-# Production: Yakka + Postgres. See docs/DEPLOYMENT.md.
+# Production: the app + Postgres. See docs/DEPLOYMENT.md.
 #   docker compose -f compose.prod.yaml up -d
 # Put an HTTPS reverse proxy in front (PWA, push and NFC need HTTPS).
-name: yakka-prod
+name: beekeep-prod
 
 services:
   app:
-    image: ghcr.io/mitchelloharawild/yakka:latest
+    image: ghcr.io/mitchelloharawild/beekeep:latest
     build: .
     restart: unless-stopped
     ports:
       - "3000:3000"
     environment:
-      DATABASE_URL: postgresql://yakka:${POSTGRES_PASSWORD:-yakka}@db:5432/yakka?schema=public
+      DATABASE_URL: postgresql://beekeep:${POSTGRES_PASSWORD:-beekeep}@db:5432/beekeep?schema=public
       BASE_URL: ${BASE_URL:-http://localhost:3000}
       CRON_SECRET: ${CRON_SECRET:-}
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
@@ -19,7 +19,7 @@ services:
       VAPID_SUBJECT: ${VAPID_SUBJECT:-}
       ENABLE_INTERNAL_CRON: "true"
       ENABLE_GROUP_DELETION: ${ENABLE_GROUP_DELETION:-true}
-      ALLOW_JOIN_FROM_TAG_DEFAULT: ${ALLOW_JOIN_FROM_TAG_DEFAULT:-true}
+      ALLOW_JOIN_FROM_TAG_DEFAULT: ${ALLOW_JOIN_FROM_TAG_DEFAULT:-false}
       ANALYTICS_PROVIDER: ${ANALYTICS_PROVIDER:-}
       RATE_LIMIT_PROXY_HOPS: ${RATE_LIMIT_PROXY_HOPS:-1}
     depends_on:
@@ -30,11 +30,11 @@ services:
     image: postgres:17
     restart: unless-stopped
     environment:
-      POSTGRES_USER: yakka
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-yakka}
-      POSTGRES_DB: yakka
+      POSTGRES_USER: beekeep
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-beekeep}
+      POSTGRES_DB: beekeep
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U yakka -d yakka"]
+      test: ["CMD-SHELL", "pg_isready -U beekeep -d beekeep"]
       interval: 5s
       timeout: 5s
       retries: 10

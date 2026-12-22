@@ -1,15 +1,17 @@
 # Local Postgres for development: `docker compose up -d`
+name: beekeep
+
 services:
   db:
     image: postgres:17
     environment:
-      POSTGRES_USER: yakka
-      POSTGRES_PASSWORD: yakka
-      POSTGRES_DB: yakka
+      POSTGRES_USER: beekeep
+      POSTGRES_PASSWORD: beekeep
+      POSTGRES_DB: beekeep
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
-      - yakka-db:/var/lib/postgresql/data
+      - beekeep-db:/var/lib/postgresql/data
 
 volumes:
-  yakka-db:
+  beekeep-db:

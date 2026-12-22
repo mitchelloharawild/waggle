@@ -5,7 +5,7 @@
 set -eu
 
 # No DATABASE_URL: single-container SQLite in the /data volume.
-: "${DATABASE_URL:=file:/data/yakka.db}"
+: "${DATABASE_URL:=file:/data/beekeep.db}"
 
 # Relative SQLite paths would resolve differently for the migrator (cwd
 # /app/migrator) and the server (cwd /app), so anchor them at /app.
@@ -20,7 +20,7 @@ case "$DATABASE_URL" in
 esac
 
 if [ "${SKIP_MIGRATIONS:-false}" != "true" ]; then
-  echo "yakka: applying database migrations"
+  echo "beekeep: applying database migrations"
   (cd /app/migrator && node node_modules/prisma/build/index.js migrate deploy)
 fi
 

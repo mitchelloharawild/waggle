@@ -1,11 +1,11 @@
 # syntax=docker/dockerfile:1
 #
-# Yakka: one image for Postgres or SQLite (picked at runtime from
+# One image for Postgres or SQLite (picked at runtime from
 # DATABASE_URL). See docs/DEPLOYMENT.md.
 #
-#   docker build -t yakka .
-#   docker run -p 3000:3000 -v yakka-data:/data yakka            # SQLite in /data
-#   docker run -p 3000:3000 -e DATABASE_URL=postgresql://... yakka
+#   docker build -t beekeep .
+#   docker run -p 3000:3000 -v beekeep-data:/data beekeep            # SQLite in /data
+#   docker run -p 3000:3000 -e DATABASE_URL=postgresql://... beekeep
 #
 # Debian slim rather than Alpine: Prisma's schema engine and better-sqlite3's
 # prebuilt binaries target glibc.
@@ -36,6 +36,9 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 COPY --from=deps /app/src/generated ./src/generated
 ENV NEXT_OUTPUT=standalone
+# Display name; empty uses app.config.json.
+ARG APP_NAME=
+ENV APP_NAME=$APP_NAME
 RUN npm run build
 
 # --- Prisma CLI for `migrate deploy` at start-up ------------------------------
@@ -46,7 +49,7 @@ WORKDIR /migrator
 COPY package-lock.json /tmp/package-lock.json
 RUN set -eu; \
   v() { node -p "require('/tmp/package-lock.json').packages['node_modules/$1'].version"; }; \
-  echo '{"name":"yakka-migrator","private":true}' > package.json; \
+  echo '{"name":"beekeep-migrator","private":true}' > package.json; \
   npm install --no-audit --no-fund --omit=dev "prisma@$(v prisma)" "dotenv@$(v dotenv)"; \
   rm /tmp/package-lock.json
 
@@ -55,30 +58,30 @@ FROM base AS runner
 RUN apt-get update \
   && apt-get install -y --no-install-recommends tini \
   && rm -rf /var/lib/apt/lists/* \
-  && groupadd --system --gid 1001 yakka \
-  && useradd --system --uid 1001 --gid yakka --home /app yakka \
+  && groupadd --system --gid 1001 beekeep \
+  && useradd --system --uid 1001 --gid beekeep --home /app beekeep \
   && mkdir -p /data \
-  && chown yakka:yakka /data
+  && chown beekeep:beekeep /data
 
 ENV NODE_ENV=production \
   PORT=3000 \
   HOSTNAME=0.0.0.0 \
   ENABLE_INTERNAL_CRON=true
 
-COPY --from=builder --chown=yakka:yakka /app/.next/standalone ./
-COPY --from=builder --chown=yakka:yakka /app/.next/static ./.next/static
-COPY --from=builder --chown=yakka:yakka /app/public ./public
+COPY --from=builder --chown=beekeep:beekeep /app/.next/standalone ./
+COPY --from=builder --chown=beekeep:beekeep /app/.next/static ./.next/static
+COPY --from=builder --chown=beekeep:beekeep /app/public ./public
 COPY --from=migrator /migrator/node_modules ./migrator/node_modules
 COPY prisma.config.ts ./migrator/prisma.config.ts
 COPY prisma ./migrator/prisma
-COPY --chmod=0755 docker/entrypoint.sh /usr/local/bin/yakka-entrypoint
+COPY --chmod=0755 docker/entrypoint.sh /usr/local/bin/beekeep-entrypoint
 
-USER yakka
+USER beekeep
 EXPOSE 3000
 VOLUME ["/data"]
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/health/liveness').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
 
-ENTRYPOINT ["tini", "--", "yakka-entrypoint"]
+ENTRYPOINT ["tini", "--", "beekeep-entrypoint"]
 CMD ["node", "server.js"]
