@@ -1,0 +1,21 @@
+# Keep the build context small and free of secrets.
+.git
+.github
+.claude
+.tmp
+.vercel
+node_modules
+.next
+out
+coverage
+data
+src/generated
+.sw
+*.tsbuildinfo
+next-env.d.ts
+npm-debug.log*
+.env*
+!.env.example
+Dockerfile
+.dockerignore
+compose*.yaml
