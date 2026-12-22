@@ -12,6 +12,7 @@ export const goodDaySchema = z.object({
   minHigh: z.number().min(0).max(40),
   maxHigh: z.number().min(5).max(55),
   maxWind: z.number().min(5).max(100),
+  maxRainChance: z.number().min(0).max(100).default(DEFAULT_GOOD_DAY.maxRainChance),
 }).refine((g) => g.minHigh < g.maxHigh, "The lowest high must be below the highest");
 
 export const stagesSchema = z

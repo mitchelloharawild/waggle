@@ -4,6 +4,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { withAppName } from "@/lib/app-name";
 import { prisma } from "@/lib/db";
 import { emitEvent } from "@/lib/events";
+import { judgeDay } from "@/lib/hive/schedule";
 import { siteVisits } from "@/lib/hive/visits";
 import { sendExternalNotice } from "@/lib/integrations/notify";
 import { sendPushToGroup } from "@/lib/integrations/push";
@@ -57,8 +58,11 @@ async function remindSite(site: { id: string; name: string; groupId: string }, d
   if (last && last.day >= day) return false;
 
   const data = await buildSnapshot(site.groupId, now);
-  const forecast = data.sites.find((s) => s.id === site.id)?.forecast?.days.find((d) => d.date === day);
-  if (!forecast) return false;
+  const row = data.sites.find((s) => s.id === site.id);
+  const forecast = row?.forecast?.days.find((d) => d.date === day);
+  if (!row || !forecast) return false;
+  const { from, to, high, wind } = judgeDay(forecast, row.goodDay);
+  if (from === null || to === null) return false;
   // Seen from that day, so a good day today does not hide one tomorrow.
   const visits = siteVisits(data, site, day).filter((v) => v.recommendation?.kind === "day" && v.recommendation.date === day);
   const repeats = last && daysBetween(last.day, day) < REPEAT_DAYS;
@@ -75,12 +79,12 @@ async function remindSite(site: { id: string; name: string; groupId: string }, d
   const colonies = visits.map((v) => ({ id: v.colony.id, name: v.colony.name, due: v.due.date!, reason: v.due.reason, varroaTest: v.testDue }));
   await emitEvent("visit.recommended", {
     group: data.group,
-    data: { site: { id: site.id, name: site.name }, day, forecast: { high: forecast.high, wind: forecast.wind }, colonies },
+    data: { site: { id: site.id, name: site.name }, day, forecast: { high, wind, from, to }, colonies },
   });
   const t = createTranslator({ locale: "en", messages: withAppName({ manage }), namespace: "manage.reminder" });
   const notice = {
-    title: t(day > localDay(now, data.sites.find((s) => s.id === site.id)!.timezone) ? "tomorrow" : "today", { site: site.name }),
-    body: t("body", { high: Math.round(forecast.high), count: colonies.length, colonies: colonies.map((c) => c.name).join(", ") }),
+    title: t(day > localDay(now, row.timezone) ? "tomorrow" : "today", { site: site.name }),
+    body: t("body", { from, to, high: Math.round(high), count: colonies.length, colonies: colonies.map((c) => c.name).join(", ") }),
     url: `/groups/${site.groupId}/timing`,
     tag: `visit-${site.id}`,
   };

@@ -23,9 +23,15 @@ const STAGES = [
 
 const ago = (days: number) => new Date(NOW.getTime() - days * 86_400_000);
 
-async function forecast(cell: string, days: [high: number, rain: number, wind: number][]) {
+async function forecast(cell: string, days: [high: number, rain: number, wind: number, rainFrom?: number][]) {
   const today = localDay(NOW, TZ);
-  const data: WeatherDay[] = days.map(([high, rain, wind], i) => ({ date: addDays(today, i), high, rain, wind }));
+  const data: WeatherDay[] = days.map(([high, rain, wind, rainFrom = 10], i) => ({
+    date: addDays(today, i),
+    hours: [10, 11, 12, 13, 14, 15].map((hour) => {
+      const wet = rain > 0 && hour >= rainFrom;
+      return { hour, temp: high, rain: wet ? rain : 0, chance: wet ? 80 : 10, wind };
+    }),
+  }));
   await prisma.weather.upsert({
     where: { cell_kind: { cell, kind: "forecast" } },
     create: { cell, kind: "forecast", data: data as object[], fetchedAt: NOW },
@@ -50,7 +56,7 @@ export async function createDemoGroup() {
 
   const home = await createSite(groupId, { name: "Home site", timezone: TZ, lat: -37.8, lon: 145, stages: [...STAGES] });
   const creek = await createSite(groupId, { name: "Creek site", timezone: TZ, lat: -37.6, lon: 145.3, stages: [...STAGES] });
-  await forecast(weatherCell(-37.8, 145), [[24, 0, 12], [27, 0, 14], [19, 6, 18], [21, 0, 34], [25, 0, 10], [37, 0, 15], [28, 0, 12]]);
+  await forecast(weatherCell(-37.8, 145), [[24, 0, 12], [27, 0, 14], [19, 6, 18], [21, 0, 34], [25, 0, 10], [37, 0, 15], [28, 3, 12, 14]]);
   await forecast(weatherCell(-37.6, 145.3), [[22, 0, 38], [26, 0, 12], [18, 8, 20], [20, 0, 33], [24, 0, 11], [36, 0, 15], [27, 0, 13]]);
 
   /** Record an event as if it had been sent on the day. */

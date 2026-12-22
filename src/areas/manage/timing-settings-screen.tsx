@@ -77,15 +77,21 @@ function TimingSettings({ site }: { site: SiteRow }) {
         <div>
           <StepRow
             label={t("minHigh")}
-            hint={t("daytimeHigh")}
+            hint={t("minHighHint")}
             value={t("degrees", { value: goodDay.minHigh })}
             {...steps(goodDay.minHigh, 1, 5, goodDay.maxHigh - 1, (minHigh) => setGood({ minHigh }))}
           />
           <StepRow
             label={t("maxHigh")}
-            hint={t("daytimeHigh")}
+            hint={t("maxHighHint")}
             value={t("degrees", { value: goodDay.maxHigh })}
             {...steps(goodDay.maxHigh, 1, goodDay.minHigh + 1, 50, (maxHigh) => setGood({ maxHigh }))}
+          />
+          <StepRow
+            label={t("maxRainChance")}
+            hint={t("maxRainChanceHint")}
+            value={t("percent", { value: goodDay.maxRainChance })}
+            {...steps(goodDay.maxRainChance, 10, 0, 90, (maxRainChance) => setGood({ maxRainChance }))}
           />
           <StepRow label={t("maxWind")} value={t("speed", { value: goodDay.maxWind })} {...steps(goodDay.maxWind, 5, 5, 60, (maxWind) => setGood({ maxWind }))} />
         </div>

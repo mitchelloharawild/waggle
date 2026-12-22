@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { combineVisits, DEFAULT_GOOD_DAY, dueDate, judgeDay, recommendDay, stageMonths, stageOfMonth, suggestStages, type DueInput, type WeatherDay } from "./schedule";
+import { combineVisits, DEFAULT_GOOD_DAY, dueDate, judgeDay, recommendDay, stageMonths, stageOfMonth, suggestStages, type DueInput, type WeatherHour } from "./schedule";
+import { forecastDay as day } from "@/test/weather";
 
 // Average daily highs, January first.
 const COOL_SOUTH = [26, 26, 24, 20, 17, 14, 13.5, 15, 17, 20, 22, 24];
@@ -116,36 +117,64 @@ describe("varroa tests", () => {
   });
 });
 
-const day = (date: string, over: Partial<WeatherDay> = {}): WeatherDay => ({ date, high: 24, rain: 0, wind: 12, ...over });
+const allDay = { from: 10, to: 16 };
 const WEEK = [
   day("2026-12-22"),
-  day("2026-12-23", { high: 27 }),
+  day("2026-12-23", { temp: 27 }),
   day("2026-12-24", { rain: 4 }),
   day("2026-12-25", { wind: 40 }),
   day("2026-12-26"),
-  day("2026-12-27", { high: 37 }),
+  day("2026-12-27", { temp: 37 }),
   day("2026-12-28"),
 ];
 const TODAY = "2026-12-22";
 
 describe("recommended days", () => {
   it("judges a day", () => {
-    expect(WEEK.map((d) => judgeDay(d, DEFAULT_GOOD_DAY))).toEqual(["good", "good", "rain", "windy", "good", "hot", "good"]);
-    expect(judgeDay(day(TODAY, { high: 14.9 }), DEFAULT_GOOD_DAY)).toBe("cold");
+    expect(WEEK.map((d) => judgeDay(d, DEFAULT_GOOD_DAY).verdict)).toEqual(["good", "good", "rain", "windy", "good", "hot", "good"]);
+    expect(judgeDay(day(TODAY, { temp: 14.9 }), DEFAULT_GOOD_DAY).verdict).toBe("cold");
+  });
+
+  const judge = (all: Partial<WeatherHour>, byHour?: Record<number, Partial<WeatherHour>>, limits = {}) =>
+    judgeDay(day(TODAY, all, byHour), { ...DEFAULT_GOOD_DAY, ...limits });
+  const wet = { rain: 2, chance: 90 };
+
+  it("accepts an overcast day with a low chance of rain or a trace of it", () => {
+    expect(judge({ rain: 0.2, chance: 30 })).toMatchObject({ verdict: "good", ...allDay });
+    expect(judge({ rain: 0, chance: 31 }).verdict).toBe("rain");
+    expect(judge({ rain: 0.5, chance: 10 }).verdict).toBe("rain");
+    expect(judge({ rain: 0, chance: 50 }, {}, { maxRainChance: 50 }).verdict).toBe("good");
+  });
+
+  it("goes by the amount when the service gives no chance of rain", () => {
+    expect(judge({ rain: 0.2, chance: null }).verdict).toBe("good");
+    expect(judge({ rain: 1, chance: null }).verdict).toBe("rain");
+  });
+
+  it("needs 3 suitable hours in a row, and says which", () => {
+    expect(judge({}, { 13: wet, 14: wet, 15: wet })).toMatchObject({ verdict: "good", from: 10, to: 13 });
+    expect(judge({}, { 10: wet, 11: { wind: 40 } })).toMatchObject({ verdict: "good", from: 12, to: 16, wind: 12 });
+    expect(judge({}, { 12: wet, 15: wet })).toMatchObject({ verdict: "rain", from: null, to: null });
+  });
+
+  it("uses the cooler hours of a hot day and needs one warm enough hour", () => {
+    expect(judge({ temp: 33 }, { 13: { temp: 37 }, 14: { temp: 38 }, 15: { temp: 38 } })).toMatchObject({ verdict: "good", from: 10, to: 13, high: 33 });
+    expect(judge({ temp: 13 }, { 14: { temp: 16 } })).toMatchObject({ verdict: "good", ...allDay });
+    expect(judge({ temp: 13 }, { 13: wet, 14: { temp: 16 } }).verdict).toBe("cold");
   });
 
   it("picks the good day closest to the due date, from 3 days before", () => {
-    expect(recommendDay("2026-12-27", TODAY, WEEK, DEFAULT_GOOD_DAY)).toEqual({ kind: "day", date: "2026-12-26" });
-    const early = WEEK.map((d, i) => (i > 1 ? { ...d, rain: 1 } : d));
+    expect(recommendDay("2026-12-27", TODAY, WEEK, DEFAULT_GOOD_DAY)).toEqual({ kind: "day", date: "2026-12-26", ...allDay });
+    const early = WEEK.map((d, i) => (i > 1 ? day(d.date, { rain: 1 }) : d));
     expect(recommendDay("2026-12-28", TODAY, early, DEFAULT_GOOD_DAY)).toEqual({ kind: "noGoodDay" });
   });
 
   it("picks the first good day for an overdue colony", () => {
-    expect(recommendDay("2026-12-05", TODAY, [{ ...WEEK[0], wind: 38 }, ...WEEK.slice(1)], DEFAULT_GOOD_DAY)).toEqual({ kind: "day", date: "2026-12-23" });
+    expect(recommendDay("2026-12-05", TODAY, [day(TODAY, { wind: 38 }), ...WEEK.slice(1)], DEFAULT_GOOD_DAY)).toEqual({ kind: "day", date: "2026-12-23", ...allDay });
   });
 
   it("says so when no day suits, never dropping the colony", () => {
-    expect(recommendDay(TODAY, TODAY, WEEK.map((d) => ({ ...d, rain: 5 })), DEFAULT_GOOD_DAY)).toEqual({ kind: "noGoodDay" });
+    expect(recommendDay(TODAY, TODAY, WEEK.map((d) => day(d.date, { rain: 5 })), DEFAULT_GOOD_DAY)).toEqual({ kind: "noGoodDay" });
   });
 
   it("handles a missing, stale or short forecast", () => {
@@ -156,7 +185,7 @@ describe("recommended days", () => {
 
   it("offers to share a trip within 10 days", () => {
     const shared = combineVisits([
-      { colonyId: "grevillea", due: "2026-12-05", recommendation: { kind: "day", date: "2026-12-23" } },
+      { colonyId: "grevillea", due: "2026-12-05", recommendation: { kind: "day", date: "2026-12-23", ...allDay } },
       { colonyId: "waratah", due: "2026-12-31", recommendation: { kind: "tooFar" } },
       { colonyId: "wattle", due: "2027-01-12", recommendation: { kind: "tooFar" } },
     ]);
@@ -165,8 +194,8 @@ describe("recommended days", () => {
 
   it("moves one of two visits, not both", () => {
     const shared = combineVisits([
-      { colonyId: "a", due: "2026-12-23", recommendation: { kind: "day", date: "2026-12-23" } },
-      { colonyId: "b", due: "2026-12-26", recommendation: { kind: "day", date: "2026-12-26" } },
+      { colonyId: "a", due: "2026-12-23", recommendation: { kind: "day", date: "2026-12-23", ...allDay } },
+      { colonyId: "b", due: "2026-12-26", recommendation: { kind: "day", date: "2026-12-26", ...allDay } },
     ]);
     expect(shared.size).toBe(1);
   });

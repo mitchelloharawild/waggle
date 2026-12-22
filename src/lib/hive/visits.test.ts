@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { questions } from "@/test/questions";
 import { DEFAULT_GOOD_DAY, suggestStages, type WeatherDay } from "./schedule";
+import { forecastDay as day } from "@/test/weather";
 import type { ColonyRow, SiteRow } from "./types";
 import { siteVisits, type VisitData } from "./visits";
 
@@ -41,7 +42,6 @@ function data(colonies: { colony: ColonyRow; inspected?: string; tested?: string
     answers: Object.fromEntries(colonies.map((c) => [c.colony.id, c.tested ? [{ questionId: "varroa", value: { seen: "no" }, lastTest: { at: at(c.tested), count: 0 } }] : []])),
   } as unknown as VisitData;
 }
-const day = (date: string, over: Partial<WeatherDay> = {}): WeatherDay => ({ date, high: 25, rain: 0, wind: 10, ...over });
 
 describe("visits", () => {
   it("shows an overdue varroa test in a colony with no mites found", () => {

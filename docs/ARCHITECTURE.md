@@ -186,6 +186,11 @@ old: by the cron tick, or after a phone asks for its snapshot. A failure keeps
 the old copy and is tried again after 10 minutes. Phones only ever see the copy
 in their snapshot. Without a forecast, due dates still show.
 
+The hours from 10:00 to 16:00 are kept, not a daily total. `judgeDay` calls a day
+good when 3 hours in a row suit, so a shower at one end of the day or an overcast
+sky does not rule it out. An hour is wet above the site's chance of rain, or from
+0.5 mm.
+
 `sites.suggestStages` turns ten years of daily highs into suggested seasons.
 
 ## 9. Reminders

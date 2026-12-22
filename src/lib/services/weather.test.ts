@@ -19,6 +19,7 @@ const forecast = {
     time: ["2026-12-22", "2026-12-23"].flatMap((d) => Array.from({ length: 24 }, (_, h) => `${d}T${String(h).padStart(2, "0")}:00`)),
     temperature_2m: Array.from({ length: 48 }, (_, i) => (i % 24 === 14 ? 26 : i % 24 === 20 ? 40 : 18)),
     precipitation: Array.from({ length: 48 }, (_, i) => (i === 3 ? 9 : i === 37 ? 2.5 : 0)),
+    precipitation_probability: Array.from({ length: 48 }, (_, i) => (i === 37 ? 85 : 5)),
     wind_speed_10m: Array.from({ length: 48 }, (_, i) => (i % 24 === 15 ? 22 : 5)),
   },
 };
@@ -56,11 +57,17 @@ beforeEach(async () => {
 });
 
 describe("reading the service's answers", () => {
-  it("sums up the hours people inspect in", () => {
-    expect(parseForecast(forecast)).toEqual([
-      { date: "2026-12-22", high: 26, rain: 0, wind: 22 },
-      { date: "2026-12-23", high: 26, rain: 2.5, wind: 22 },
-    ]);
+  it("keeps the hours people inspect in, with rain counted in the hour it falls", () => {
+    const days = parseForecast(forecast);
+    expect(days.map((d) => d.date)).toEqual(["2026-12-22", "2026-12-23"]);
+    for (const d of days) expect(d.hours.map((h) => h.hour)).toEqual([10, 11, 12, 13, 14, 15]);
+    expect(days[0].hours.every((h) => h.rain === 0 && h.chance === 5)).toBe(true);
+    expect(days[1].hours.filter((h) => h.rain > 0)).toEqual([{ hour: 12, temp: 18, rain: 2.5, chance: 85, wind: 5 }]);
+    expect(days[0].hours.map((h) => h.temp)).toEqual([18, 18, 18, 26, 26, 18]);
+    expect(days[0].hours.map((h) => h.wind)).toEqual([5, 5, 5, 5, 22, 22]);
+  });
+  it("reads a service that gives no chance of rain", () => {
+    expect(parseForecast({ hourly: { ...forecast.hourly, precipitation_probability: undefined } })[0].hours[0].chance).toBeNull();
   });
   it("averages the daily highs of each month", () => {
     expect(parseClimate(climate)).toEqual(Array(12).fill(21));

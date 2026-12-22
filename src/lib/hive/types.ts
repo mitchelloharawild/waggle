@@ -238,7 +238,7 @@ export interface NoticeRow {
 }
 
 /** Bump when the shape changes; a phone holding another version fetches again. */
-export const SNAPSHOT_VERSION = 1;
+export const SNAPSHOT_VERSION = 2;
 
 /** All a phone needs to work without reception. */
 export interface Snapshot {

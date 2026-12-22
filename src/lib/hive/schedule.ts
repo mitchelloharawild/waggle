@@ -21,21 +21,48 @@ export interface GoodDay {
   minHigh: number;
   maxHigh: number;
   maxWind: number;
+  /** % in any one hour */
+  maxRainChance: number;
 }
-export const DEFAULT_GOOD_DAY: GoodDay = { minHigh: 15, maxHigh: 35, maxWind: 25 };
+export const DEFAULT_GOOD_DAY: GoodDay = { minHigh: 15, maxHigh: 35, maxWind: 25, maxRainChance: 30 };
+/** Hives are opened between these local hours. */
+export const INSPECT_FROM_HOUR = 10;
+export const INSPECT_TO_HOUR = 16;
+/** A good day has this many suitable hours in a row. */
+export const GOOD_HOURS = 3;
+/** An hour with this much rain is wet, however small its chance. */
+export const WET_HOUR_MM = 0.5;
 
-/** One forecast day, measured between 10:00 and 16:00 local time. */
-export interface WeatherDay {
-  date: string;
+/** The forecast for the hour starting at `hour`, local time. */
+export interface WeatherHour {
+  hour: number;
   /** °C */
-  high: number;
+  temp: number;
   /** mm */
   rain: number;
+  /** % chance of rain; null when the service gives none. */
+  chance: number | null;
   /** km/h */
   wind: number;
 }
 
+/** One forecast day, with its hours between 10:00 and 16:00. */
+export interface WeatherDay {
+  date: string;
+  hours: WeatherHour[];
+}
+
 export type DayVerdict = "good" | "rain" | "hot" | "cold" | "windy";
+
+export interface DayJudgement {
+  verdict: DayVerdict;
+  /** The hours that suit; null unless the day is good. */
+  from: number | null;
+  to: number | null;
+  /** Warmest and windiest of the hours that suit, or of the whole day. */
+  high: number;
+  wind: number;
+}
 
 const wrap = (month: number) => ((month - 1 + 120) % 12) + 1;
 
@@ -182,17 +209,44 @@ export function dueDate(input: DueInput): Due {
   return done(date, reason);
 }
 
-/** Whether a day suits opening a hive, or the first reason it does not. */
-export function judgeDay(day: WeatherDay, good: GoodDay): DayVerdict {
-  if (day.rain > 0) return "rain";
-  if (day.high > good.maxHigh) return "hot";
-  if (day.high < good.minHigh) return "cold";
-  if (day.wind > good.maxWind) return "windy";
-  return "good";
+/** The longest run of hours in a row that pass, the earliest of equals; empty when shorter than GOOD_HOURS. */
+function longestRun(hours: WeatherHour[], passes: (h: WeatherHour) => boolean): WeatherHour[] {
+  let best: WeatherHour[] = [];
+  let run: WeatherHour[] = [];
+  for (const h of hours) {
+    if (!passes(h)) run = [];
+    else run = run.at(-1)?.hour === h.hour - 1 ? [...run, h] : [h];
+    if (run.length > best.length) best = run;
+  }
+  return best.length >= GOOD_HOURS ? best : [];
+}
+
+/** Whether a day has enough suitable hours to open a hive, or the first reason it does not. */
+export function judgeDay(day: WeatherDay, good: GoodDay): DayJudgement {
+  const dry = (h: WeatherHour) => h.rain < WET_HOUR_MM && (h.chance ?? 0) <= good.maxRainChance;
+  const mild = (h: WeatherHour) => dry(h) && h.temp <= good.maxHigh;
+  const suits = longestRun(day.hours, (h) => mild(h) && h.wind <= good.maxWind);
+  const warm = (hours: WeatherHour[]) => hours.some((h) => h.temp >= good.minHigh);
+  const isGood = suits.length > 0 && warm(suits);
+  const measured = isGood ? suits : day.hours;
+  const verdict = (): DayVerdict => {
+    if (isGood) return "good";
+    if (longestRun(day.hours, dry).length === 0) return "rain";
+    const mildRun = longestRun(day.hours, mild);
+    if (mildRun.length === 0) return "hot";
+    return warm(mildRun) ? "windy" : "cold";
+  };
+  return {
+    verdict: verdict(),
+    from: isGood ? suits[0].hour : null,
+    to: isGood ? suits[suits.length - 1].hour + 1 : null,
+    high: Math.max(...measured.map((h) => h.temp)),
+    wind: Math.max(...measured.map((h) => h.wind)),
+  };
 }
 
 export type Recommendation =
-  | { kind: "day"; date: string }
+  | { kind: "day"; date: string; from: number; to: number }
   | { kind: "tooFar" }
   | { kind: "noGoodDay" }
   | { kind: "noForecast" };
@@ -202,11 +256,13 @@ export function recommendDay(due: string, today: string, forecast: WeatherDay[] 
   const days = (forecast ?? []).filter((d) => d.date >= today).sort((a, b) => a.date.localeCompare(b.date));
   if (days.length === 0) return { kind: "noForecast" };
   if (due > days[days.length - 1].date) return { kind: "tooFar" };
-  const suits = days.filter((d) => judgeDay(d, good) === "good" && d.date >= addDays(due, -3));
+  const suits = days.flatMap((d) => {
+    const { from, to } = judgeDay(d, good);
+    return from !== null && to !== null && d.date >= addDays(due, -3) ? [{ kind: "day" as const, date: d.date, from, to }] : [];
+  });
   if (suits.length === 0) return { kind: "noGoodDay" };
-  if (due < today) return { kind: "day", date: suits[0].date };
-  const nearest = suits.reduce((a, b) => (Math.abs(daysBetween(due, b.date)) < Math.abs(daysBetween(due, a.date)) ? b : a));
-  return { kind: "day", date: nearest.date };
+  if (due < today) return suits[0];
+  return suits.reduce((a, b) => (Math.abs(daysBetween(due, b.date)) < Math.abs(daysBetween(due, a.date)) ? b : a));
 }
 
 export interface Visit {

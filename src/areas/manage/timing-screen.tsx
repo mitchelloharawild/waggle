@@ -95,7 +95,7 @@ function Week({ site, today }: { site: SiteRow; today: string }) {
   return (
     <ol aria-label={t("forecastDays", { site: site.name })} className="grid grid-cols-7 gap-1">
       {days.map((day) => {
-        const verdict = judgeDay(day, site.goodDay);
+        const { verdict, high, from, to } = judgeDay(day, site.goodDay);
         return (
           <li
             key={day.date}
@@ -105,8 +105,9 @@ function Week({ site, today }: { site: SiteRow; today: string }) {
             )}
           >
             <span>{weekday(day.date)}</span>
-            <strong className="text-[15px]">{Math.round(day.high)}°</strong>
+            <strong className="text-[15px]">{Math.round(high)}°</strong>
             <span>{t(`verdict.${verdict}`)}</span>
+            {from !== null && to !== null && <span className="whitespace-nowrap">{t("hours", { from, to })}</span>}
           </li>
         );
       })}

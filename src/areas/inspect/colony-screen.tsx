@@ -156,7 +156,6 @@ function DueLines({ status }: { status: ColonyStatus }) {
   const t = useTranslations("inspect.due");
   const dates = useDates(status.timezone);
   const { due, recommendation, weather, nextGoodDay, site } = status;
-  const today = weather && t("weather", { high: Math.round(weather.day.high), wind: Math.round(weather.day.wind), rain: weather.day.rain });
   const dueText = !due.date
     ? t("shut")
     : due.reason === "never"
@@ -166,7 +165,7 @@ function DueLines({ status }: { status: ColonyStatus }) {
         : t("on", { date: dates.day(due.date), today: due.date === status.today ? "yes" : "no" });
   const best =
     recommendation?.kind === "day"
-      ? t("best", { day: dates.day(recommendation.date) })
+      ? t("best", { day: dates.day(recommendation.date), from: recommendation.from, to: recommendation.to })
       : recommendation
         ? t(recommendation.kind)
         : null;
@@ -175,7 +174,9 @@ function DueLines({ status }: { status: ColonyStatus }) {
       {weather && !status.shut && (
         <p>
           <strong>{weather.verdict === "good" ? t("goodToday") : nextGoodDay ? t("better", { day: dates.day(nextGoodDay) }) : t("notToday")}</strong>{" "}
-          {weather.verdict === "good" ? today : t("todayIs", { verdict: weather.verdict, high: Math.round(weather.day.high), wind: Math.round(weather.day.wind) })}
+          {weather.from !== null && weather.to !== null
+            ? t("weather", { from: weather.from, to: weather.to, high: Math.round(weather.high), wind: Math.round(weather.wind) })
+            : t("todayIs", { verdict: weather.verdict, high: Math.round(weather.high), wind: Math.round(weather.wind) })}
         </p>
       )}
       <p>

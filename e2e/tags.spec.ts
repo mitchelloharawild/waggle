@@ -325,6 +325,8 @@ test("a box is scanned into a hive from the gear screens, and the camera starts 
   expect(await page.evaluate(() => (window as unknown as { cameraAsked: number }).cameraAsked)).toBe(0);
   await scan.click();
   await page.getByRole("button", { name: "Add it" }).click();
+  // The colony opens once the change is stored.
+  await expect(title(page)).toHaveText("Banksia");
   await page.goto(`/t/${seeded.tags["031"]}`);
   await expect(title(page)).toHaveText("Banksia");
 });

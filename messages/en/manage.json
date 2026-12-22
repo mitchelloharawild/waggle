@@ -61,6 +61,7 @@
       "cold": "Cold",
       "windy": "Windy"
     },
+    "hours": "{from}–{to}",
     "overdue": "{count, plural, one {# day overdue} other {# days overdue}}",
     "reasonOverdue": "{reason}. {overdue}",
     "never": "Not inspected yet",
@@ -100,10 +101,14 @@
     "followUpHint": "Queen cells, crowding or no eggs",
     "varroa": "Varroa test",
     "varroaHint": "Joins the next visit",
-    "goodDay": "A good day is dry, and",
+    "goodDay": "A good day has 3 hours in a row with",
     "minHigh": "At least",
     "maxHigh": "At most",
-    "daytimeHigh": "Daytime high",
+    "minHighHint": "Warmest hour",
+    "maxHighHint": "Every hour",
+    "maxRainChance": "Rain risk up to",
+    "maxRainChanceHint": "Overcast is fine",
+    "percent": "{value}%",
     "maxWind": "Wind up to",
     "reminders": "Reminders",
     "remind": "Remind the evening before",
@@ -216,6 +221,6 @@
   "reminder": {
     "tomorrow": "Good day tomorrow at {site}",
     "today": "Good day today at {site}",
-    "body": "{high} °C. {count, plural, one {Due} other {# due}}: {colonies}"
+    "body": "{from}:00 to {to}:00, {high} °C. {count, plural, one {Due} other {# due}}: {colonies}"
   }
 }

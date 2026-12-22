@@ -203,7 +203,7 @@ access secret. Use the event `id` to deduplicate (retries resend the same
 {
   "site": { "id", "name" },
   "day": "2026-12-23",                   // local to the site
-  "forecast": { "high": 26, "wind": 12 },   // °C and km/h
+  "forecast": { "high": 26, "wind": 12, "from": 10, "to": 14 },   // °C and km/h, and the local hours that suit
   "colonies": [{ "id", "name", "due", "reason", "varroaTest" }]
 }
 

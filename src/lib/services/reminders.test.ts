@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/test/db";
+import { forecastDay } from "@/test/weather";
 import type { HiveEventInput } from "@/lib/hive/events";
 
 const push = vi.hoisted(() => vi.fn(async (...args: unknown[]) => ({ args })));
@@ -18,11 +19,11 @@ const TZ = "Australia/Melbourne";
 const evening = new Date("2026-12-22T07:05:00Z");
 const minutes = (n: number) => new Date(evening.getTime() + n * 60_000);
 const run = (now: Date) => sendSiteReminders({ since: new Date(now.getTime() - 15 * 60_000), now });
-const day = (date: string, rain = 0) => ({ date, high: 25.6, rain, wind: 12 });
+const day = (date: string, rain = 0) => ({ ...forecastDay(date, { temp: 25.6, rain }) });
 
 async function setup(remindersOn = true) {
   await prisma.weather.deleteMany();
-  await prisma.weather.create({ data: { cell: "-37.8,145.0", kind: "forecast", fetchedAt: evening, data: [day("2026-12-22", 9), day("2026-12-23"), day("2026-12-24"), day("2026-12-25")] } });
+  await prisma.weather.create({ data: { cell: "-37.8,145.0", kind: "forecast", fetchedAt: evening, data: [day("2026-12-22", 9), day("2026-12-23"), day("2026-12-24"), day("2026-12-25")] as object[] } });
   const group = await createGroup({ name: "Test", timezone: TZ, members: [{ name: "Ash" }] });
   const site = await createSite(group.id, { name: "Home", timezone: TZ, lat: -37.8136, lon: 144.9631 });
   await updateSite(group.id, site.id, { remindersOn });
@@ -65,10 +66,10 @@ describe("site reminders", () => {
     results.push(await run(minutes(5)), await run(minutes(60)));
     expect(results.reduce((n, r) => n + r.sent, 0)).toBe(1);
     expect(push).toHaveBeenCalledTimes(1);
-    expect(push.mock.calls[0][1]).toMatchObject({ title: "Good day tomorrow at Home", body: "26 °C. Due: Banksia", url: `/groups/${groupId}/timing` });
+    expect(push.mock.calls[0][1]).toMatchObject({ title: "Good day tomorrow at Home", body: "10:00 to 16:00, 26 °C. Due: Banksia", url: `/groups/${groupId}/timing` });
     const sent = await deliveries(groupId, "visit.recommended");
     expect(sent).toHaveLength(1);
-    expect(sent[0].payload).toMatchObject({ data: { site: { id: siteId, name: "Home" }, day: "2026-12-23", colonies: [{ name: "Banksia" }] } });
+    expect(sent[0].payload).toMatchObject({ data: { site: { id: siteId, name: "Home" }, day: "2026-12-23", forecast: { high: 25.6, wind: 12, from: 10, to: 16 }, colonies: [{ name: "Banksia" }] } });
     expect(JSON.stringify((sent[0].payload as { data: unknown }).data)).not.toContain(`"${groupId}"`);
   });
 
@@ -86,7 +87,7 @@ describe("site reminders", () => {
 
   it("sends nothing without a forecast or on a wet day", async () => {
     await setup();
-    await prisma.weather.updateMany({ data: { data: [day("2026-12-22"), day("2026-12-23", 9)] } });
+    await prisma.weather.updateMany({ data: { data: [day("2026-12-22"), day("2026-12-23", 9)] as object[] } });
     expect((await run(evening)).sent).toBe(0);
     await prisma.weather.deleteMany();
     expect((await run(evening)).sent).toBe(0);

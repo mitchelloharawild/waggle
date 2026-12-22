@@ -1,3 +1,4 @@
+import { forecastDay } from "@/test/weather";
 import { describe, expect, it } from "vitest";
 import { questions } from "@/test/questions";
 import { foldInspection } from "./pending";
@@ -24,7 +25,7 @@ const site: SiteRow = {
   lat: null,
   lon: null,
   timezone: "Australia/Melbourne",
-  goodDay: { minHigh: 15, maxHigh: 35, maxWind: 25 },
+  goodDay: { minHigh: 15, maxHigh: 35, maxWind: 25, maxRainChance: 30 },
   followUpDays: 7,
   varroaEveryDays: 90,
   remindersOn: false,
@@ -83,14 +84,14 @@ describe("colonyStatus", () => {
 
   it("reads today and the next good day from the forecast", () => {
     const days = [
-      { date: "2026-12-22", high: 24, rain: 0, wind: 38 },
-      { date: "2026-12-23", high: 22, rain: 4, wind: 5 },
-      { date: "2026-12-24", high: 25, rain: 0, wind: 9 },
+      forecastDay("2026-12-22", { wind: 38 }),
+      forecastDay("2026-12-23", { rain: 4 }),
+      forecastDay("2026-12-24"),
     ];
     const status = colonyStatus(snapshot(null, { forecast: { days, fetchedAt: NOW.toISOString() } }), colony, NOW);
     expect(status.weather?.verdict).toBe("windy");
     expect(status.nextGoodDay).toBe("2026-12-24");
-    expect(status.recommendation).toEqual({ kind: "day", date: "2026-12-24" });
+    expect(status.recommendation).toEqual({ kind: "day", date: "2026-12-24", from: 10, to: 16 });
   });
 
   it("works for a colony without a site", () => {

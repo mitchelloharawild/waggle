@@ -46,7 +46,8 @@ export interface EventPayloads {
     site: { id: string; name: string };
     /** Local day, "YYYY-MM-DD". */
     day: string;
-    forecast: { high: number; wind: number };
+    /** The hours that suit, 24 hour local time, with their warmest and windiest. */
+    forecast: { high: number; wind: number; from: number; to: number };
     colonies: (ColonyRef & { due: string; reason: string; varroaTest: boolean })[];
   };
 }

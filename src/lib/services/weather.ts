@@ -3,7 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { DomainError } from "@/lib/errors";
-import type { WeatherDay } from "@/lib/hive/schedule";
+import { INSPECT_FROM_HOUR, INSPECT_TO_HOUR, type WeatherDay } from "@/lib/hive/schedule";
 import { rateLimitEnabled, SlidingWindowRateLimiter } from "@/lib/rate-limit";
 import { addDays } from "@/lib/time";
 import { weatherCell } from "@/lib/weather";
@@ -35,29 +35,35 @@ const limiter = new SlidingWindowRateLimiter();
 
 const numbers = z.array(z.number().nullable());
 const hourlySchema = z.object({
-  hourly: z.object({ time: z.array(z.string()), temperature_2m: numbers, precipitation: numbers, wind_speed_10m: numbers }),
+  hourly: z.object({ time: z.array(z.string()), temperature_2m: numbers, precipitation: numbers, precipitation_probability: numbers.optional(), wind_speed_10m: numbers }),
 });
 const dailySchema = z.object({ daily: z.object({ time: z.array(z.string()), temperature_2m_max: numbers }) });
 
 const round = (n: number) => Math.round(n * 10) / 10;
 
-/** Sum up each day between 10:00 and 16:00. Hourly rain counts the hour before its time. */
+/** Each day's hours between 10:00 and 16:00. The service counts rain over the hour before its time. */
 export function parseForecast(body: unknown): WeatherDay[] {
   const { hourly } = hourlySchema.parse(body);
-  const days = new Map<string, { temps: number[]; winds: number[]; rain: number }>();
+  const days = new Map<string, WeatherDay>();
   hourly.time.forEach((time, i) => {
     const hour = Number(time.slice(11, 13));
-    const high = hourly.temperature_2m[i];
-    const wind = hourly.wind_speed_10m[i];
-    const rain = hourly.precipitation[i];
-    if (hour < 10 || hour > 16 || high == null || wind == null || rain == null) return;
-    const day = days.get(time.slice(0, 10)) ?? { temps: [], winds: [], rain: 0 };
-    day.temps.push(high);
-    day.winds.push(wind);
-    if (hour > 10) day.rain += rain;
-    days.set(time.slice(0, 10), day);
+    if (hour < INSPECT_FROM_HOUR || hour >= INSPECT_TO_HOUR) return;
+    const temps = hourly.temperature_2m.slice(i, i + 2);
+    const winds = hourly.wind_speed_10m.slice(i, i + 2);
+    const rain = hourly.precipitation[i + 1];
+    if (rain == null || temps.length < 2 || winds.length < 2 || temps.includes(null) || winds.includes(null)) return;
+    const date = time.slice(0, 10);
+    const day = days.get(date) ?? { date, hours: [] };
+    day.hours.push({
+      hour,
+      temp: round(Math.max(...(temps as number[]))),
+      rain: round(rain),
+      chance: hourly.precipitation_probability?.[i + 1] ?? null,
+      wind: round(Math.max(...(winds as number[]))),
+    });
+    days.set(date, day);
   });
-  return [...days].map(([date, d]) => ({ date, high: round(Math.max(...d.temps)), rain: round(d.rain), wind: round(Math.max(...d.winds)) }));
+  return [...days.values()];
 }
 
 /** Average the daily highs of each month. */
@@ -86,7 +92,7 @@ async function askService(kind: WeatherKind, cell: string, now: Date): Promise<W
     longitude,
     timezone: "auto",
     ...(kind === "forecast"
-      ? { hourly: "temperature_2m,precipitation,wind_speed_10m", forecast_days: String(FORECAST_DAYS) }
+      ? { hourly: "temperature_2m,precipitation,precipitation_probability,wind_speed_10m", forecast_days: String(FORECAST_DAYS) }
       : { daily: "temperature_2m_max", start_date: `${Number(until.slice(0, 4)) - CLIMATE_YEARS}${until.slice(4).replace("02-29", "02-28")}`, end_date: until }),
     ...(e.WEATHER_API_KEY ? { apikey: e.WEATHER_API_KEY } : {}),
   };

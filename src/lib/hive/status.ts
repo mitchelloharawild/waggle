@@ -1,7 +1,7 @@
 /** Where one colony stands today: what to check, when it is due and whether today suits. Worked out on read. */
 import { daysBetween, localDay, monthOf } from "@/lib/time";
 import { openIssues, questionsFor, type AnswerState, type Issue } from "./answers";
-import { DEFAULT_GOOD_DAY, judgeDay, stageOfMonth, type DayVerdict, type Due, type Recommendation, type WeatherDay } from "./schedule";
+import { DEFAULT_GOOD_DAY, judgeDay, stageOfMonth, type DayJudgement, type Due, type Recommendation } from "./schedule";
 import type { ColonyRow, HiveTypeRow, InspectionSummary, QuestionRow, SiteRow, Snapshot, TreatmentRow } from "./types";
 import { colonyVisit } from "./visits";
 
@@ -22,7 +22,7 @@ export interface ColonyStatus {
   /** Null without a site or a due date. */
   recommendation: Recommendation | null;
   /** Today's weather, when the forecast covers it. */
-  weather: { day: WeatherDay; verdict: DayVerdict } | null;
+  weather: DayJudgement | null;
   /** The first good day after today in the forecast. */
   nextGoodDay: string | null;
   /** Hives are left shut in the stage today falls in. */
@@ -57,10 +57,10 @@ export function colonyStatus(data: Snapshot, colony: ColonyRow, now: Date): Colo
     issues: openIssues(questions, states),
     due,
     recommendation,
-    weather: day ? { day, verdict: judgeDay(day, goodDay) } : null,
+    weather: day ? judgeDay(day, goodDay) : null,
     nextGoodDay:
       forecast
-        .filter((d) => d.date > today && judgeDay(d, goodDay) === "good")
+        .filter((d) => d.date > today && judgeDay(d, goodDay).verdict === "good")
         .map((d) => d.date)
         .sort()[0] ?? null,
     shut: !type?.stingless && stageOfMonth(site?.stages ?? [], monthOf(today))?.everyDays === null,

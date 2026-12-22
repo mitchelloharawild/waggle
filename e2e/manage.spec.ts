@@ -16,7 +16,7 @@ test.beforeAll(async () => {
     const hours = Array.from({ length: 7 * 24 }, (_, i) => i);
     const body =
       url.pathname === "/forecast"
-        ? { hourly: { time: hours.map(hour), temperature_2m: hours.map(() => 24), precipitation: hours.map(() => 0), wind_speed_10m: hours.map(() => 10) } }
+        ? { hourly: { time: hours.map(hour), temperature_2m: hours.map(() => 24), precipitation: hours.map(() => 0), precipitation_probability: hours.map(() => 20), wind_speed_10m: hours.map(() => 10) } }
         : { daily: { time: months.map((m) => `2025-${String(m + 1).padStart(2, "0")}-01`), temperature_2m_max: [26, 26, 24, 20, 17, 14, 13.5, 15, 17, 20, 22, 24] } };
     res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(body));
   });
@@ -48,6 +48,7 @@ test("shows a varroa test that is due where no mites were found, and asks nobody
   await page.getByRole("link", { name: "When to inspect" }).click();
   await expect(colony(page, "Banksia")).toContainText(/Varroa test \d+ days overdue/);
   await expect(page.getByRole("list", { name: "Forecast for Home site" }).getByRole("listitem")).toHaveCount(7);
+  await expect(page.getByRole("list", { name: "Forecast for Home site" }).getByRole("listitem").last()).toContainText("10–14");
   await expect(page.getByRole("link", { name: "Open-Meteo.com" })).toHaveAttribute("href", "https://open-meteo.com/");
   expect(elsewhere).toEqual([]);
 });
