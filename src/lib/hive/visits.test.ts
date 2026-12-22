@@ -51,6 +51,13 @@ describe("visits", () => {
     expect(visit.testDue).toBe(true);
   });
 
+  it("asks for no varroa test once its question is archived", () => {
+    const known = data([{ colony: colony("a"), inspected: "2026-12-18", tested: "2026-09-15" }]);
+    const asked = known.questions.map((q) => (q.kind === "varroa" ? { ...q, archivedAt: at("2026-12-01") } : q));
+    const [visit] = siteVisits({ ...known, questions: asked }, site, TODAY);
+    expect(visit).toMatchObject({ testDue: false, due: { varroa: null } });
+  });
+
   it("asks no varroa test of stingless bees", () => {
     const [visit] = siteVisits(data([{ colony: colony("s", "stingless"), inspected: "2026-12-18" }]), site, TODAY);
     expect(visit.due.varroa).toBeNull();

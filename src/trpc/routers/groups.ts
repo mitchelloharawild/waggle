@@ -63,9 +63,9 @@ export const groupsRouter = createTRPCRouter({
    */
   import: baseProcedure
     .input(z.object({ data: z.unknown(), actor: actorInput }))
-    .mutation(({ input }) =>
+    .mutation(({ ctx, input }) =>
       // The actor's memberId belongs to another group (or instance): keep only the device.
-      importGroup(input.data, { deviceId: input.actor?.deviceId ?? null }),
+      importGroup(input.data, { deviceId: input.actor?.deviceId ?? null }, ctx.clientIp),
     ),
   /** The portable JSON export of the group. A mutation so the PIN isn't sent in a URL. */
   export: groupPinProcedure.mutation(({ ctx }) => exportGroup(ctx.group.id)),

@@ -19,17 +19,6 @@ export interface Preview {
   problem: string | null;
 }
 
-/** Whether a result has something ending before it began, or already over when it began. */
-function outOfOrder(state: HiveState, ops: ReturnType<typeof applyEvent>["ops"], at: string): boolean {
-  const before = (a: string, b: string) => Date.parse(a) < Date.parse(b);
-  return ops.some((op) => {
-    if (op.op === "create") return op.table === "placements" && op.row.toAt !== null;
-    if (op.table === "reigns" && op.patch.toAt) return before(at, state.reigns.find((r) => r.id === op.id)!.fromAt);
-    if (op.table === "colonies") return before(at, state.colonies.find((c) => c.id === op.id)!.startedAt);
-    return false;
-  });
-}
-
 /** Apply events to a copy of the group, to show the result or why it is refused. */
 export function previewEvents(data: Snapshot, events: HiveEventInput[]): Preview {
   const known = { siteIds: new Set(data.sites.map((s) => s.id)), typeIds: new Set(data.types.map((t) => t.id)) };
@@ -38,8 +27,8 @@ export function previewEvents(data: Snapshot, events: HiveEventInput[]): Preview
     for (const event of events) {
       const colony = hive.colonies.find((c) => c.id === event.colonyId);
       if (colony && Date.parse(event.at) < Date.parse(colony.startedAt)) return { data, problem: "TOO_EARLY" };
-      const { state, ops } = applyEvent(hive, event, known);
-      if (outOfOrder(state, ops, event.at)) return { data, problem: "TOO_EARLY" };
+      const { state, late } = applyEvent(hive, event, known);
+      if (late) return { data, problem: "TOO_EARLY" };
       hive = state;
     }
   } catch (e) {

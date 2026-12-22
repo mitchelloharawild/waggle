@@ -45,7 +45,7 @@ than the installed app.
 | `ENABLE_GROUP_DELETION` | `true` | |
 | `ALLOW_JOIN_FROM_TAG_DEFAULT` | `false` | Default `joinFromTag` for new groups |
 | `ANALYTICS_PROVIDER` / `ANALYTICS_SITE_ID` / `ANALYTICS_SCRIPT_URL` | | Plausible or Umami page views with ids stripped. See [Analytics](#analytics) |
-| `WEBHOOK_ALLOW_PRIVATE_NETWORKS` | `true`; **`false` on Vercel** | Outbound webhooks to LAN/loopback addresses. Set `false` on any instance strangers can use ([API.md](API.md#allowed-urls-ssrf)) |
+| `WEBHOOK_ALLOW_PRIVATE_NETWORKS` | `false` | Outbound webhooks to LAN/loopback addresses. Set `true` only when you trust everyone who can use the instance ([API.md](API.md#allowed-urls-ssrf)) |
 | `NTFY_URL` / `NTFY_TOKEN` | | **Single-group servers only.** Sends every group's reminders (group name, site, group link) to one ntfy topic. Off unless set |
 | `APPRISE_URL` | | Same, to an Apprise API notify URL. **Single-group servers only** |
 | `WEATHER_ENABLED` | `true` | Forecasts and yearly averages. `false`: due dates only. See [Weather](#weather) |
@@ -67,7 +67,8 @@ one answer. Phones never contact the service.
 The free service is for non-commercial use, up to 10,000 calls a day. One tick
 of the cron job refreshes at most 30 cells, which stays below that. For more, use
 a paid plan or [run your own server](https://github.com/open-meteo/open-meteo).
-A client can add 20 places an hour that were not looked up before.
+A client can add 20 places an hour that were not looked up before. The same limit
+applies to the places in an imported group.
 
 ### VAPID keys
 

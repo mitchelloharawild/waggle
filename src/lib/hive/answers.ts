@@ -28,7 +28,8 @@ export interface AnswerState {
   questionId: string;
   value: unknown;
   observedAt: string;
-  previous: { value: unknown; observedAt: string } | null;
+  /** What was known before, to go back to when this answer is corrected. */
+  previous: Omit<AnswerState, "questionId" | "previous"> | null;
   /** Start of the current unbroken run of flagged answers. */
   flaggedSince: string | null;
   /** Start of the current unbroken run of answers above "none". */
@@ -65,6 +66,35 @@ export function isFound(question: Pick<QuestionRow, "kind" | "flag" | "defaultVa
   return question.defaultValue !== null && value !== question.defaultValue;
 }
 
+/** Add an answer older than the latest one, as if both had arrived in order. */
+function withOlder(latest: AnswerState, question: QuestionRow, value: unknown, inspectedAt: string, test: VarroaValue["test"]): AnswerState {
+  const older = (time: string | null | undefined) => Boolean(time) && Date.parse(time!) < Date.parse(inspectedAt);
+  const tested = test ? { at: inspectedAt, ...test } : null;
+  const lastTest = tested && (!latest.lastTest || older(latest.lastTest.at)) ? tested : latest.lastTest;
+  const before = latest.previous;
+  if (before && !older(before.observedAt)) return { ...latest, lastTest };
+  // It falls between the two latest answers, so it starts or extends their runs.
+  const since = (key: "flaggedSince" | "foundSince", holds: boolean) => ({
+    latest: !latest[key] || (holds && older(latest[key])) ? latest[key] : holds ? inspectedAt : latest.observedAt,
+    previous: holds ? (before?.[key] ?? (older(latest[key]) ? latest[key] : inspectedAt)) : null,
+  });
+  const flagged = since("flaggedSince", isFlagged(question, value));
+  const found = since("foundSince", isFound(question, value));
+  return {
+    ...latest,
+    flaggedSince: flagged.latest,
+    foundSince: found.latest,
+    lastTest,
+    previous: {
+      value,
+      observedAt: inspectedAt,
+      flaggedSince: flagged.previous,
+      foundSince: found.previous,
+      lastTest: tested ?? before?.lastTest ?? (older(latest.lastTest?.at) ? latest.lastTest : null),
+    },
+  };
+}
+
 /** Fold one saved answer into what is known. Only observed answers change anything. */
 export function foldAnswer(
   before: AnswerState | undefined,
@@ -73,13 +103,15 @@ export function foldAnswer(
   inspectedAt: string,
 ): AnswerState | undefined {
   if (answer.origin !== "observed" || answer.value === null || answer.value === undefined) return before;
-  if (before && Date.parse(before.observedAt) > Date.parse(inspectedAt)) return before;
   const test = question.kind === "varroa" ? (answer.value as VarroaValue).test : undefined;
+  if (before && Date.parse(before.observedAt) > Date.parse(inspectedAt)) return withOlder(before, question, answer.value, inspectedAt, test);
   return {
     questionId: question.id,
     value: answer.value,
     observedAt: inspectedAt,
-    previous: before ? { value: before.value, observedAt: before.observedAt } : null,
+    previous: before
+      ? { value: before.value, observedAt: before.observedAt, flaggedSince: before.flaggedSince, foundSince: before.foundSince, lastTest: before.lastTest }
+      : null,
     flaggedSince: isFlagged(question, answer.value) ? (before?.flaggedSince ?? inspectedAt) : null,
     foundSince: isFound(question, answer.value) ? (before?.foundSince ?? inspectedAt) : null,
     lastTest: test ? { at: inspectedAt, ...test } : (before?.lastTest ?? null),

@@ -63,8 +63,9 @@ export function setAnswer(answers: Answers, questionId: string, value: unknown):
   return { touched, marked: answers.marked.filter((id) => id !== questionId) };
 }
 
-/** The inspection a draft saves. */
-export function toInspection(draft: InspectionDraft, questions: QuestionRow[], states: AnswerState[]): InspectionInput {
+/** The inspection a draft saves. `all` also holds questions no longer asked, whose answers are kept when already given. */
+export function toInspection(draft: InspectionDraft, questions: QuestionRow[], states: AnswerState[], all: QuestionRow[]): InspectionInput {
+  const removed = all.filter((q) => !questions.some((asked) => asked.id === q.id));
   const touched = Object.fromEntries(questions.map((q) => [q.id, entered(q, draft.touched[q.id])]));
   return {
     clientId: draft.inspectionId,
@@ -73,7 +74,10 @@ export function toInspection(draft: InspectionDraft, questions: QuestionRow[], s
     startedAt: draft.startedAt,
     inspectedAt: draft.startedAt,
     nextNote: draft.note.trim() || null,
-    answers: finishAnswers(questions, states, touched).map((a) => ({ ...a, value: a.value as InspectionPatch["answers"][number]["value"] })),
+    answers: [
+      ...finishAnswers(questions, states, touched).map((a) => ({ ...a, value: a.value as InspectionPatch["answers"][number]["value"] })),
+      ...toPatchAnswers(removed, draft.touched).filter((a) => a.value !== null),
+    ],
   };
 }
 

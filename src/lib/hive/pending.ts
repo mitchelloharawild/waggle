@@ -65,6 +65,8 @@ export function applySubmission(snapshot: Snapshot, item: Submission): Snapshot 
   if (!entry) return snapshot;
   const [colonyId, before] = entry;
   const changed = new Map(input.answers.map((a) => [a.questionId, a]));
+  // A new time moves every answer of the inspection.
+  const refolded = new Set(input.inspectedAt ? [...before.answers.map((a) => a.questionId), ...changed.keys()] : changed.keys());
   const answers = before.answers.map((a) => ({ ...a, ...changed.get(a.questionId), label: a.label }));
   for (const a of input.answers) {
     if (!before.answers.some((b) => b.questionId === a.questionId)) answers.push({ ...a, label: label(a.questionId) });
@@ -75,13 +77,13 @@ export function applySubmission(snapshot: Snapshot, item: Submission): Snapshot 
     inspectedAt: input.inspectedAt ?? before.inspectedAt,
     nextNote: input.nextNote === undefined ? before.nextNote : input.nextNote || null,
   };
-  // Wind each edited answer back to what was known before this inspection, then fold it again.
+  // Wind each of these answers back to what was known before this inspection, then fold it again.
   const states = (snapshot.answers[colonyId] ?? []).flatMap((s) => {
-    if (!changed.has(s.questionId) || s.observedAt !== before.inspectedAt) return [s];
+    if (!refolded.has(s.questionId) || Date.parse(s.observedAt) !== Date.parse(before.inspectedAt)) return [s];
     if (!s.previous) return [];
-    return [{ ...s, value: s.previous.value, observedAt: s.previous.observedAt, previous: null }];
+    return [{ ...s, ...s.previous, previous: null }];
   });
-  const edited = { ...after, answers: answers.filter((a) => changed.has(a.questionId)) };
+  const edited = { ...after, answers: answers.filter((a) => refolded.has(a.questionId)) };
   return {
     ...snapshot,
     inspections: { ...snapshot.inspections, [colonyId]: after },

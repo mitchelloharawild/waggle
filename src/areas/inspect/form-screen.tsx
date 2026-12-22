@@ -65,7 +65,7 @@ function ColonyForm({ colony }: { colony: ColonyRow }) {
     const base = { groupId, actor: getActor(groupId) };
     try {
       await store.submit([
-        { ...base, kind: "inspection", input: toInspection(draft, status.questions, status.states) },
+        { ...base, kind: "inspection", input: toInspection(draft, status.questions, status.states, data.questions) },
         ...draft.events.map((input) => ({ ...base, kind: "event" as const, input })),
       ]);
     } catch {

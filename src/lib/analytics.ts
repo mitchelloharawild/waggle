@@ -7,7 +7,7 @@
  * string: `?as=` carries a member id). Safe on server and client.
  */
 
-const ID = /^c[a-z0-9]{20,32}$/; // cuid (members, colonies, assets, ...)
+const ID = /^(c[a-z0-9]{20,32}|[0-9A-Za-z_-]{21}(-.+)?)$/; // cuids, and nanoids made on phones
 
 /** [prefix segments, placeholders for the following segments] */
 const ROUTES: Array<[string[], string[]]> = [

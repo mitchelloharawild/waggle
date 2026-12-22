@@ -44,6 +44,7 @@ const input = (over: Partial<DueInput>): DueInput => ({
   today: "2026-12-22",
   stages: south,
   stingless: false,
+  varroaAsked: true,
   inspectEveryDays: null,
   followUpDays: 7,
   varroaEveryDays: 90,
@@ -160,5 +161,13 @@ describe("recommended days", () => {
       { colonyId: "wattle", due: "2027-01-12", recommendation: { kind: "tooFar" } },
     ]);
     expect([...shared]).toEqual([["waratah", "2026-12-23"]]);
+  });
+
+  it("moves one of two visits, not both", () => {
+    const shared = combineVisits([
+      { colonyId: "a", due: "2026-12-23", recommendation: { kind: "day", date: "2026-12-23" } },
+      { colonyId: "b", due: "2026-12-26", recommendation: { kind: "day", date: "2026-12-26" } },
+    ]);
+    expect(shared.size).toBe(1);
   });
 });

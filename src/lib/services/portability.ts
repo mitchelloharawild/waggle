@@ -19,6 +19,7 @@ import { isPlausibleTagToken, newGroupId, newTagToken } from "@/lib/ids";
 import { colourSchema, memberNameSchema, requireGroup, timezoneSchema } from "@/lib/services/groups";
 import { toWire } from "@/lib/services/hive";
 import { goodDaySchema } from "@/lib/services/sites";
+import { assertLocationsAllowed } from "@/lib/services/weather";
 import { roundCoordinate } from "@/lib/weather";
 
 /** `format` field of an export document. */
@@ -34,6 +35,7 @@ const text = z.string().max(5000);
 const maybeText = text.nullable();
 const int = z.number().int();
 const json = z.json();
+const optionsSchema = z.array(z.looseObject({ value: text, label: text })).max(100).nullable();
 
 /** Every exported table in the order it is written: its columns, and which ones point at other rows. */
 const TABLES = {
@@ -71,10 +73,10 @@ const TABLES = {
       key: text,
       label: text,
       kind: z.enum(["choice", "number", "varroa"]),
-      options: json,
+      options: optionsSchema,
       prefill: z.enum(["carry", "ask", "default"]),
       defaultValue: json,
-      flag: json,
+      flag: z.union([z.strictObject({ in: z.array(text) }), z.strictObject({ min: z.number().optional(), max: z.number().optional() })]).nullable(),
       everyDays: int.nullable(),
       sortOrder: int,
       createdAt: date,
@@ -186,7 +188,7 @@ const TABLES = {
       origin: z.enum(["observed", "carried", "default", "unchecked"]),
       observedAt: maybeDate,
       label: text,
-      options: json,
+      options: optionsSchema,
     }),
     refs: ["inspectionId", "questionId"],
   },
@@ -323,8 +325,9 @@ export async function exportGroup(groupId: string) {
 const CHUNK = 500;
 
 /** Create a new group from a document. Says how many tags got a new token because theirs was taken here. */
-export async function importGroup(input: unknown, actor?: Actor) {
+export async function importGroup(input: unknown, actor: Actor, client: string) {
   const doc = parseGroupExport(input);
+  await assertLocationsAllowed(client, doc.sites.flatMap(({ lat, lon }) => (lat !== null && lon !== null ? [{ lat, lon }] : [])));
   const groupId = newGroupId();
   const ids = new Map<string, string>();
   for (const name of NAMES) for (const row of doc[name] as Row[]) if (typeof row.id === "string") ids.set(row.id, nanoid());
@@ -347,7 +350,10 @@ export async function importGroup(input: unknown, actor?: Actor) {
 
   return prisma.$transaction(
     async (tx) => {
-      const group = await tx.group.create({ data: { id: groupId, ...doc.group } });
+      const group = await tx.group.create({
+        // Joining by scanning a tag has to be allowed again here.
+        data: { id: groupId, ...doc.group, joinFromTag: false },
+      });
       const insert = async (model: { createMany: (args: { data: never[] }) => Promise<unknown> }, rows: Row[]) => {
         for (let i = 0; i < rows.length; i += CHUNK) await model.createMany({ data: rows.slice(i, i + CHUNK) as never[] });
       };

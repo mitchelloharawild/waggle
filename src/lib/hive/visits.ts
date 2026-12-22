@@ -44,6 +44,7 @@ export function colonyVisit(data: VisitData, colony: ColonyRow, today: string): 
     today,
     stages: site?.stages ?? [],
     stingless: Boolean(type?.stingless),
+    varroaAsked: Boolean(varroa),
     inspectEveryDays: colony.inspectEveryDays,
     followUpDays: site?.followUpDays ?? 7,
     varroaEveryDays: site?.varroaEveryDays ?? 90,

@@ -137,12 +137,9 @@ describe("WEBHOOK_ALLOW_PRIVATE_NETWORKS default", () => {
     }
     resetEnvCache();
   });
-  it("is on when self-hosted and off on Vercel, unless set explicitly", () => {
+  it("is off unless the operator turns it on", () => {
     delete process.env.WEBHOOK_ALLOW_PRIVATE_NETWORKS;
     delete process.env.VERCEL;
-    resetEnvCache();
-    expect(env().WEBHOOK_ALLOW_PRIVATE_NETWORKS).toBe(true);
-    process.env.VERCEL = "1";
     resetEnvCache();
     expect(env().WEBHOOK_ALLOW_PRIVATE_NETWORKS).toBe(false);
     process.env.WEBHOOK_ALLOW_PRIVATE_NETWORKS = "true";

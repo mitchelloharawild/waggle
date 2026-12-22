@@ -21,6 +21,10 @@ describe("stripIdsFromPath", () => {
     ).toBe("/api/v1/groups/[groupId]/colonies/[id]/history");
   });
 
+  it("replaces ids made on phones", () => {
+    expect(stripIdsFromPath("/groups/G/colonies/EBD-WRsX3m1gkzPT_9aQb/inspect")).toBe("/groups/[groupId]/colonies/[id]/inspect");
+  });
+
   it("drops query strings and hashes", () => {
     expect(stripIdsFromPath("/groups/0gZ1o0Viuau7yPexK9ffYh?as=cmgo8x0b80001xyzabcdefghi#x")).toBe(
       "/groups/[groupId]",

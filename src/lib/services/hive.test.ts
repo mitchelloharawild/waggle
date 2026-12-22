@@ -77,6 +77,20 @@ describe("placements in the database", () => {
     expect(await prisma.placement.count({ where: { assetId: ids.spare } })).toBe(1);
   });
 
+  it("does not name another group's colony in an event that is not about one", async () => {
+    const [mine, theirs] = [await setup(), await setup()];
+    const event = { clientId: cid(), type: "asset.status", at: ago(1), colonyId: theirs.ids.a, data: { assetId: mine.ids.spare, status: "cleaning" } } as HiveEventInput;
+    await expect(recordEvent(event, { groupId: mine.groupId })).rejects.toMatchObject({ reason: "COLONY_NOT_FOUND" });
+  });
+
+  it("stores a late swarm without touching the newer queen", async () => {
+    const { groupId, ids } = await setup();
+    await recordEvent({ clientId: cid(), type: "queen.changed", at: ago(5), colonyId: ids.a, data: { queen: { id: `${ids.a}-new`, name: "New", origin: "bought" } } } as HiveEventInput, { groupId });
+    await recordEvent({ clientId: cid(), type: "colony.swarmed", at: ago(8), colonyId: ids.a, data: {} } as HiveEventInput, { groupId });
+    const open = await prisma.queenReign.findMany({ where: { colonyId: ids.a, toAt: null } });
+    expect(open).toMatchObject([{ queenId: `${ids.a}-new`, openColonyKey: ids.a }]);
+  });
+
   it("refuses another group's colony", async () => {
     const [one, two] = [await setup(), await setup()];
     await expect(recordEvent(add(one.ids.a, two.ids.spare), { groupId: two.groupId })).rejects.toMatchObject({ code: "NOT_FOUND" });

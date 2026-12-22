@@ -71,7 +71,10 @@ export function useDraft(groupId: string, colonyId: string, tagId: string | null
   const change = useCallback(
     async (patch: Partial<InspectionDraft>) => {
       if (!current.current) return;
-      const data = { ...current.current, ...patch };
+      const { touched, events, note } = current.current;
+      // The visit starts at the first change, not when the form was opened.
+      const untouched = !stored && !note && events.length === 0 && Object.keys(touched).length === 0;
+      const data = { ...current.current, ...(untouched ? { startedAt: new Date().toISOString() } : {}), ...patch };
       current.current = data;
       setDraft(data);
       const db = await offlineDb();
@@ -80,7 +83,7 @@ export function useDraft(groupId: string, colonyId: string, tagId: string | null
       await db.put("drafts", { key: draftKey(groupId, colonyId), groupId, updatedAt: new Date().toISOString(), data: current.current });
       setStored(true);
     },
-    [groupId, colonyId],
+    [groupId, colonyId, stored],
   );
 
   /** Remove the stored draft. */

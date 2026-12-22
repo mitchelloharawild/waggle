@@ -310,14 +310,11 @@ Webhook URLs must be `http://` or `https://`, with no username or password in
 them. Whether they may point at private and LAN addresses depends on
 `WEBHOOK_ALLOW_PRIVATE_NETWORKS`:
 
-- **Self-hosted (Docker, `next start`): allowed by default**, so a homelab
-  instance can call Home Assistant at `http://192.168.1.20:8123`. This means
-  anyone who can open a group on your instance can make it send POST
-  requests into your network. That's fine for one group; if you expose a
-  self-hosted instance to people you don't trust, set
-  `WEBHOOK_ALLOW_PRIVATE_NETWORKS=false`.
-- **Vercel: refused by default** (`VERCEL` is set). Setting the variable
-  explicitly overrides the default either way.
+- **Refused by default.**
+- Set it to `true` to call something on your own network, such as Home
+  Assistant at `http://192.168.1.20:8123`. Anyone who can open a group on your
+  instance can then make it send POST requests into your network, so do this
+  only when you trust them all.
 
 When private addresses are refused, every address the host resolves to is
 checked inside the connection's own DNS lookup, and the request goes to the

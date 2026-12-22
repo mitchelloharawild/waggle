@@ -77,6 +77,17 @@ An asset has at most one open placement, and a colony at most one queen: a
 nullable unique column on each table makes the database refuse a second one.
 When two phones move the same box, the later change wins and a notice shows.
 
+Phones may send a change long after newer ones. The later change wins, whichever
+arrives first:
+
+- A change dated before a newer one is filed in the past, so a swarm reported late
+  ends the old queen and leaves the new one. `applyEvent` then returns `late`, and
+  a phone that sees this while someone fills in a form asks for a later date.
+- Colonies, assets and queens note in `changedAt` when each edited field last
+  changed. An older edit of the same field is left out.
+- When the newer records cannot be true with it, such as a colony that died before
+  it got a new box, it is refused with `TOO_EARLY` and stays on the phone.
+
 | File in `src/lib/hive` | Decides |
 |---|---|
 | `answers.ts` | What an inspection starts with, issues, what a saved answer means |

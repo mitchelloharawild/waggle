@@ -164,9 +164,13 @@ export async function refreshForecasts(opts: { groupId?: string; now?: Date } = 
 }
 
 /** Limit how many places one client can add that were never looked up before. */
-export async function assertLocationAllowed(client: string, lat: number, lon: number): Promise<void> {
+export async function assertLocationsAllowed(client: string, places: { lat: number; lon: number }[]): Promise<void> {
   if (!env().WEATHER_ENABLED || !rateLimitEnabled()) return;
-  if (await prisma.weather.findFirst({ where: { cell: weatherCell(lat, lon) }, select: { id: true } })) return;
-  const result = limiter.hit(NEW_LOCATIONS, client);
+  const cells = [...new Set(places.map((p) => weatherCell(p.lat, p.lon)))];
+  const known = await prisma.weather.findMany({ where: { cell: { in: cells } }, select: { cell: true }, distinct: ["cell"] });
+  const unknown = cells.length - known.length;
+  if (unknown === 0) return;
+  if (unknown > NEW_LOCATIONS.limit) throw new DomainError("BAD_REQUEST", "TOO_MANY_PLACES");
+  const result = limiter.hit(NEW_LOCATIONS, client, Date.now(), unknown);
   if (!result.allowed) throw new DomainError("TOO_MANY_REQUESTS", "LOCATION_LIMIT", undefined, result.retryAfterSeconds);
 }

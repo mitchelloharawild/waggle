@@ -108,6 +108,8 @@ export interface DueInput {
   today: string;
   stages: StageRow[];
   stingless: boolean;
+  /** Whether the inspection form asks this colony for a varroa test. */
+  varroaAsked: boolean;
   /** The colony's own interval, replacing the stage's. */
   inspectEveryDays: number | null;
   followUpDays: number;
@@ -135,13 +137,13 @@ export interface Due {
   date: string | null;
   reason: DueReason;
   overdueDays: number;
-  /** Null for stingless types. */
+  /** Null when no varroa test is asked for, as for stingless types. */
   varroa: VarroaDue | null;
 }
 
 /** When a varroa test is due. */
 export function varroaDue(input: DueInput): VarroaDue | null {
-  if (input.stingless) return null;
+  if (input.stingless || !input.varroaAsked) return null;
   if (!input.lastTested) return { date: null, overdueDays: 0, testNow: true };
   const date = addDays(input.lastTested, input.varroaEveryDays);
   return {
@@ -217,11 +219,15 @@ export interface Visit {
 export function combineVisits(visits: Visit[]): Map<string, string> {
   const shared = new Map<string, string>();
   const days = [...new Set(visits.flatMap((v) => (v.recommendation.kind === "day" ? [v.recommendation.date] : [])))].sort();
+  /** Whether a visit is still planned that day. */
+  const stays = (day: string) => visits.some((o) => !shared.has(o.colonyId) && o.recommendation.kind === "day" && o.recommendation.date === day);
   for (const v of visits) {
     const own = v.recommendation.kind === "day" ? v.recommendation.date : null;
+    // Someone already joins this one.
+    if (own && [...shared.values()].includes(own)) continue;
     if (own && visits.some((o) => o !== v && o.recommendation.kind === "day" && o.recommendation.date === own)) continue;
     const near = days
-      .filter((d) => d !== own && Math.abs(daysBetween(d, v.due)) <= COMBINE_WITHIN_DAYS)
+      .filter((d) => d !== own && stays(d) && Math.abs(daysBetween(d, v.due)) <= COMBINE_WITHIN_DAYS)
       .sort((a, b) => Math.abs(daysBetween(a, v.due)) - Math.abs(daysBetween(b, v.due)));
     if (near[0]) shared.set(v.colonyId, near[0]);
   }

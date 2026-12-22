@@ -35,6 +35,8 @@ export interface ColonyRow {
   endedAt: string | null;
   endReason: EndReason | null;
   combinedIntoId: string | null;
+  /** When each edited field was last changed, so a change that arrives late does not undo a newer one. */
+  changedAt?: Record<string, string>;
 }
 
 export interface AssetRow {
@@ -47,6 +49,8 @@ export interface AssetRow {
   status: AssetStatus;
   statusSince: string;
   notes: string | null;
+  /** When each edited field was last changed, so a change that arrives late does not undo a newer one. */
+  changedAt?: Record<string, string>;
 }
 
 export interface PlacementRow {
@@ -82,6 +86,8 @@ export interface QueenRow {
   matingNote: string | null;
   createdAt: string;
   endedAt: string | null;
+  /** When each edited field was last changed, so a change that arrives late does not undo a newer one. */
+  changedAt?: Record<string, string>;
 }
 
 export interface ReignRow {

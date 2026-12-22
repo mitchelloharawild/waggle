@@ -79,6 +79,7 @@
     "TREATMENT_NOT_FOUND": "That treatment no longer exists.",
     "SITE_IN_USE": "Move or end its colonies before archiving it.",
     "LOCATION_LIMIT": "Too many new locations. Try again in an hour.",
+    "TOO_MANY_PLACES": "This file has more than 20 locations that are new here. Remove the location of some sites before exporting.",
     "QUESTION_INVALID": "Check the answers. Each one needs its own name.",
     "QUESTION_LIMIT": "That is too many questions. Stop asking one first.",
     "OPTION_IN_USE": "Saved answers cannot be removed.",

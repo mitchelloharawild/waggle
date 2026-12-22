@@ -2,7 +2,7 @@
 
 /** Group administration, each in the shared screen frame. */
 import { useTranslations } from "next-intl";
-import { Suspense } from "react";
+import { Suspense, useEffect } from "react";
 import { ActivityView } from "@/components/group/activity-view";
 import { CreateGroupForm } from "@/components/group/create-group-form";
 import { useGroupId } from "@/components/group/group-context";
@@ -10,6 +10,7 @@ import { HomeView } from "@/components/group/home-view";
 import { MembersView } from "@/components/group/members-view";
 import { SettingsView } from "@/components/group/settings-view";
 import { Screen } from "@/components/hive/screen";
+import { hiveStore } from "@/lib/client/hive-store";
 import { useLocalGroups } from "@/lib/client/local-groups";
 import { IntegrationsView } from "@/components/integrations/integrations-view";
 
@@ -29,7 +30,13 @@ function GroupPage({ title, children }: { title: string; children: React.ReactNo
 
 export function HomeScreen() {
   const t = useTranslations("group.home");
-  const returning = useLocalGroups().length > 0;
+  const groups = useLocalGroups();
+  const returning = groups.length > 0;
+  const known = groups.map((g) => g.id).join(",");
+  // Renew the copy of every group while there is reception, not only of the one opened next.
+  useEffect(() => {
+    for (const id of known.split(",").filter(Boolean)) void hiveStore(id).refresh().catch(() => {});
+  }, [known]);
   return (
     <Screen title={t(returning ? "yourGroups" : "title")} eyebrow={!returning && t("eyebrow")} link={{ href: "/docs", label: t("docs") }}>
       <div className={roomy}>

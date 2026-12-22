@@ -74,9 +74,10 @@ describe("issues", () => {
     expect(openIssues(questions, [none])).toEqual([]);
   });
 
-  it("ignores an older inspection that arrives late", () => {
-    const now = observe("honey", "full", T3);
-    expect(observe("honey", "low", T1, now)).toBe(now);
+  it("keeps the latest answer when an older inspection arrives late, as if both came in order", () => {
+    const late = observe("honey", "low", T1, observe("honey", "full", T3));
+    expect(late).toMatchObject({ value: "full", observedAt: T3, flaggedSince: null });
+    expect(late).toEqual(observe("honey", "full", T3, observe("honey", "low", T1)));
   });
 
   it("flags any mites and any suspicion of foulbrood", () => {

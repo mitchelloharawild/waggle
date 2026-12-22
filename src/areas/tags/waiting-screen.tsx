@@ -183,7 +183,9 @@ function EditRefused({ item, onClose }: { item: Exclude<Submission, { kind: "ins
   function corrected(): Submission {
     if (item.kind === "event") return { ...item, input: { ...item.input, at: at!, colonyId } };
     const known = new Set(data.questions.map((q) => q.id));
-    const answers = item.input.answers.filter((a) => known.has(a.questionId));
+    // Answers carried from the last inspection belong to the colony they were carried from.
+    const moved = colonyId !== item.input.colonyId;
+    const answers = item.input.answers.filter((a) => known.has(a.questionId) && (!moved || a.origin === "observed"));
     return { ...item, input: { ...item.input, startedAt: at!, inspectedAt: at!, colonyId: colonyId!, answers } };
   }
   return (

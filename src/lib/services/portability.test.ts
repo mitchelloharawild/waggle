@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import { resetEnvCache } from "@/lib/env";
 import { prisma } from "@/test/db";
 
 const { createDemoGroup } = await import("../../../prisma/demo");
@@ -40,7 +41,7 @@ describe("group export and import", () => {
 
   it("brings back the same colonies, queens and mothers, assets, placements and inspections", async () => {
     const doc = JSON.parse(JSON.stringify(await exportGroup(demo.groupId)));
-    const imported = await importGroup(doc);
+    const imported = await importGroup(doc, {}, "test");
     expect(imported.id).not.toBe(demo.groupId);
     const [before, after] = [comparable(await buildSnapshot(demo.groupId)), comparable(await buildSnapshot(imported.id))];
     expect(before.placements.length).toBeGreaterThan(10);
@@ -49,6 +50,23 @@ describe("group export and import", () => {
     expect(await inspections(imported.id)).toEqual(await inspections(demo.groupId));
     // The first group still holds its tag tokens, so the copy needs new ones.
     expect(imported.reissuedTags).toBe(demo.tags.length);
+  });
+
+  it("refuses a file with more unknown places than one client may add, and never opens joining by tag", async () => {
+    process.env.WEATHER_ENABLED = "true";
+    resetEnvCache();
+    const doc = JSON.parse(JSON.stringify(await exportGroup(demo.groupId)));
+    doc.group.joinFromTag = true;
+    const { id } = await importGroup(doc, {}, "one");
+    expect((await prisma.group.findUniqueOrThrow({ where: { id } })).joinFromTag).toBe(false);
+    doc.sites.push(...Array.from({ length: 30 }, (_, i) => ({ ...doc.sites[0], id: `far-${i}`, lat: -30 - i / 5, lon: 120 })));
+    await expect(importGroup(doc, {}, "two")).rejects.toMatchObject({ reason: "TOO_MANY_PLACES" });
+  });
+
+  it("refuses a question whose warning level cannot be read", async () => {
+    const doc = JSON.parse(JSON.stringify(await exportGroup(demo.groupId)));
+    doc.questions[0].flag = { in: 5 };
+    await expect(importGroup(doc, {}, "three")).rejects.toMatchObject({ reason: "IMPORT_INVALID" });
   });
 
   it("holds no secret", async () => {

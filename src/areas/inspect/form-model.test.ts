@@ -24,21 +24,28 @@ const answer = (saved: ReturnType<typeof toInspection>, key: string) => saved.an
 describe("saving a draft", () => {
   it("stores an untouched flagged pest as carried, which leaves its issue open", () => {
     const states = [observe("small_hive_beetle", "medium")];
-    const saved = toInspection(draft(), questions, states);
+    const saved = toInspection(draft(), questions, states, questions);
     expect(answer(saved, "small_hive_beetle")).toMatchObject({ value: "medium", origin: "carried", observedAt: EARLIER });
     const after = foldInspection(questions, states, { inspectedAt: VISIT, answers: saved.answers.map((a) => ({ ...a, label: "" })) });
     expect(openIssues(questions, after)).toMatchObject([{ question: { key: "small_hive_beetle" }, state: { observedAt: EARLIER } }]);
   });
 
   it("is accepted by the server's schema and dated at the visit", () => {
-    const saved = toInspection(draft({ touched: { honey: "low", brood_frames: 0, varroa: { seen: "no" } } }), questions, []);
+    const saved = toInspection(draft({ touched: { honey: "low", brood_frames: 0, varroa: { seen: "no" } } }), questions, [], questions);
     expect(inspectionSchema.safeParse(saved).success).toBe(true);
     expect(saved).toMatchObject({ inspectedAt: VISIT, nextNote: null });
     expect(answer(saved, "brood_frames")).toMatchObject({ value: 0, origin: "observed" });
   });
 
+  it("keeps an answer already given to a question archived meanwhile", () => {
+    const asked = questions.filter((q) => q.key !== "honey");
+    const saved = toInspection(draft({ touched: { honey: "low", eggs: "yes" } }), asked, [], questions);
+    expect(answer(saved, "honey")).toMatchObject({ value: "low", origin: "observed" });
+    expect(answer(saved, "eggs")).toMatchObject({ value: "yes" });
+  });
+
   it("saves a mite test only once its count is entered", () => {
-    const save = (count: number | null) => answer(toInspection(draft({ touched: { varroa: { test: { method: "wash", count, sampled: 300 } } } }), questions, []), "varroa");
+    const save = (count: number | null) => answer(toInspection(draft({ touched: { varroa: { test: { method: "wash", count, sampled: 300 } } } }), questions, [], questions), "varroa");
     expect(save(null)).toMatchObject({ value: null, origin: "unchecked" });
     expect(save(6)).toMatchObject({ value: { test: { method: "wash", count: 6, sampled: 300, rate: 2 } }, origin: "observed" });
   });

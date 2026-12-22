@@ -1,22 +1,15 @@
 import { z } from "zod";
 
 /** Parses "true"/"1"/"yes" (case-insensitive) as true; anything else set is false. */
-const bool = (defaultValue: boolean | (() => boolean)) =>
+const bool = (defaultValue: boolean) =>
   z
     .string()
     .optional()
     .transform((v) =>
       v === undefined || v.trim() === ""
-        ? typeof defaultValue === "function"
-          ? defaultValue()
-          : defaultValue
+        ? defaultValue
         : ["true", "1", "yes", "on"].includes(v.trim().toLowerCase()),
     );
-
-/** Running on Vercel (it sets VERCEL=1): a public, multi-tenant style deployment. */
-export function isVercel(): boolean {
-  return Boolean(process.env.VERCEL?.trim());
-}
 
 /** Empty strings in .env files count as "not set". */
 const optionalString = z
@@ -50,10 +43,9 @@ const serverEnvSchema = z.object({
   ANALYTICS_PROVIDER: optionalString,
   /**
    * Outbound webhooks may target private/LAN addresses (e.g. Home Assistant).
-   * Default: true when self-hosted, false on Vercel. Set false on any public
-   * instance where untrusted people can create groups.
+   * Leave off on any public instance where untrusted people can create groups.
    */
-  WEBHOOK_ALLOW_PRIVATE_NETWORKS: bool(() => !isVercel()),
+  WEBHOOK_ALLOW_PRIVATE_NETWORKS: bool(false),
   /**
    * Extra Web Push service hosts to accept subscriptions for, comma-separated
    * ("push.example.com,*.push.example.net"), on top of FCM, Mozilla, Apple

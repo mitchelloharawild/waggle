@@ -2,7 +2,7 @@
  * Rate limits by client address, against guessing secrets (group ids, tag
  * tokens, API tokens) and floods. Kept in memory, per instance; see
  * src/lib/rate-limit.ts and docs/DEPLOYMENT.md. RATE_LIMIT_ENABLED=false turns
- * them off. Each tag procedure in a tRPC batch counts once.
+ * them off. Each limited procedure in a tRPC batch counts once.
  */
 import { NextResponse, type NextRequest } from "next/server";
 import {
@@ -16,7 +16,7 @@ import {
 
 const minute = 60_000;
 
-/** First matching rule wins. `match` returns the request's cost (0 = no match). */
+/** Every matching rule applies. `match` returns the request's cost (0 = no match). */
 const RULES: Array<{ match: (pathname: string) => number; rule: RateLimitRule }> = [
   // Tag pages, and the tag-token tRPC procedures behind them (Agent B): one per procedure.
   {
@@ -26,11 +26,11 @@ const RULES: Array<{ match: (pathname: string) => number; rule: RateLimitRule }>
   { match: (p) => (p.startsWith("/api/offline/") ? 1 : 0), rule: { name: "offline", limit: 90, windowMs: minute } },
   // Group import (creates a whole group from a file): expensive, so tight.
   {
-    match: (p) => (trpcProcedures(p).includes("groups.import") ? 1 : 0),
+    match: (p) => trpcProcedures(p).filter((x) => x === "groups.import").length,
     rule: { name: "import", limit: 10, windowMs: 10 * minute },
   },
   {
-    match: (p) => (trpcProcedures(p).includes("groups.create") ? 1 : 0),
+    match: (p) => trpcProcedures(p).filter((x) => x === "groups.create").length,
     rule: { name: "create", limit: 10, windowMs: 10 * minute },
   },
   { match: (p) => (p.startsWith("/api/v1/") ? 1 : 0), rule: { name: "api", limit: 120, windowMs: minute } },
@@ -42,20 +42,14 @@ const limiter = (globalForLimiter.beekeepRateLimiter ??= new SlidingWindowRateLi
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  let entry: (typeof RULES)[number] | undefined;
-  let cost = 0;
-  if (rateLimitEnabled()) {
-    for (const r of RULES) {
-      cost = r.match(pathname);
-      if (cost > 0) {
-        entry = r;
-        break;
-      }
-    }
-  }
-  if (!entry) return NextResponse.next();
+  const results = rateLimitEnabled()
+    ? RULES.map((r) => ({ rule: r.rule, cost: r.match(pathname) }))
+        .filter((r) => r.cost > 0)
+        .map((r) => limiter.hit(r.rule, clientIp(request.headers, clientIpConfig()), Date.now(), r.cost))
+    : [];
+  const result = results.find((r) => !r.allowed) ?? results[0];
+  if (!result) return NextResponse.next();
 
-  const result = limiter.hit(entry.rule, clientIp(request.headers, clientIpConfig()), Date.now(), cost);
   const headers = {
     "RateLimit-Limit": String(result.limit),
     "RateLimit-Remaining": String(result.remaining),

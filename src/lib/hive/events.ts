@@ -159,6 +159,8 @@ export interface Applied {
   ops: Op[];
   /** Two devices put one asset in different colonies. */
   conflicts: PlacementConflict[];
+  /** The event is dated before something already recorded, so it only changes the past. */
+  late: boolean;
 }
 
 /** Ids of the group's sites and hive types, to check references against. */
@@ -190,15 +192,31 @@ export function stackOf(state: Pick<HiveState, "placements">, colonyId: string):
   return state.placements.filter((p) => p.colonyId === colonyId && !p.toAt).sort((a, b) => a.position - b.position);
 }
 
+/** How far apart the clocks of two phones may be. */
+const CLOCK_SKEW_MS = 5 * 60_000;
+
 const RECORD_ONLY: ReadonlySet<HiveEventType> = new Set(["treated", "treatment.removed", "harvested", "fed", "trap.set", "queen.updated"]);
 
-/** Work out what an event changes. Throws DomainError when it cannot apply. */
+/**
+ * Work out what an event changes. Throws DomainError when it cannot apply.
+ *
+ * Phones may send events long after they were recorded. The later change wins: an
+ * event dated before a newer one takes its place in the past, or is refused with
+ * TOO_EARLY when the newer records cannot be true with it.
+ */
 export function applyEvent(initial: HiveState, event: HiveEventInput, known: KnownIds): Applied {
   let state = initial;
   const ops: Op[] = [];
   const conflicts: PlacementConflict[] = [];
   const at = event.at;
   const later = (a: string, b: string) => Date.parse(a) > Date.parse(b);
+  let late = false;
+  /** Whether something was recorded for clearly after this event. */
+  const isAfter = (time: string) => Date.parse(time) > Date.parse(at) + CLOCK_SKEW_MS;
+  const tooEarly = () => new DomainError("CONFLICT", "TOO_EARLY");
+  const earliest = <T extends { fromAt: string }>(rows: T[]): T | undefined => [...rows].sort((a, b) => Date.parse(a.fromAt) - Date.parse(b.fromAt))[0];
+  /** This event's time, or the start of a row that began a moment later on another clock. */
+  const endOf = (fromAt: string) => (later(fromAt, at) ? fromAt : at);
 
   const run = (op: Op) => {
     ops.push(op);
@@ -222,7 +240,17 @@ export function applyEvent(initial: HiveState, event: HiveEventInput, known: Kno
     if (row.endedAt && !(RECORD_ONLY.has(event.type) && !later(at, row.endedAt))) {
       throw new DomainError("CONFLICT", "COLONY_ENDED");
     }
+    if (isAfter(row.startedAt)) throw tooEarly();
     return row;
+  };
+
+  /** Change fields of a row, leaving out those changed later on another device. */
+  const change = (table: "colonies" | "assets" | "queens", row: { id: string; changedAt?: Record<string, string> }, patch: object) => {
+    const kept = Object.entries(patch).filter(([key]) => !(row.changedAt?.[key] && later(row.changedAt[key], at)));
+    if (kept.length < Object.keys(patch).length) late = true;
+    if (kept.length === 0) return;
+    const changedAt = { ...row.changedAt, ...Object.fromEntries(kept.map(([key]) => [key, at])) };
+    run({ table, op: "update", id: row.id, patch: { ...Object.fromEntries(kept), changedAt } } as Op);
   };
 
   const createAsset = (a: z.infer<typeof newAssetSchema>) => {
@@ -272,25 +300,30 @@ export function applyEvent(initial: HiveState, event: HiveEventInput, known: Kno
 
   /** Close a placement, with any excluder that sat under it. */
   const close = (p: PlacementRow, excluderBelow?: string | null) => {
-    run({ table: "placements", op: "update", id: p.id, patch: { toAt: later(p.fromAt, at) ? p.fromAt : at } });
-    const excluder = state.excluders.find((e) => e.belowPlacementId === p.id && !e.toAt);
+    if (isAfter(p.fromAt)) throw tooEarly();
+    run({ table: "placements", op: "update", id: p.id, patch: { toAt: endOf(p.fromAt) } });
+    const excluder = state.excluders.find((e) => e.belowPlacementId === p.id && (!e.toAt || isAfter(e.toAt)));
     if (!excluder) return;
-    run({ table: "excluders", op: "update", id: excluder.id, patch: { toAt: at } });
+    if (isAfter(excluder.fromAt)) throw tooEarly();
+    run({ table: "excluders", op: "update", id: excluder.id, patch: { toAt: endOf(excluder.fromAt) } });
     if (excluderBelow) pendingExcluder = excluderBelow;
   };
   let pendingExcluder: string | null = null;
 
   const setExcluder = (colonyId: string, belowAssetId: string | null) => {
-    for (const e of state.excluders.filter((x) => x.colonyId === colonyId && !x.toAt)) {
-      run({ table: "excluders", op: "update", id: e.id, patch: { toAt: at } });
-    }
+    const rows = state.excluders.filter((e) => e.colonyId === colonyId);
+    const current = rows.find((e) => !isAfter(e.fromAt) && (!e.toAt || isAfter(e.toAt)));
+    const toAt = current?.toAt ?? earliest(rows.filter((e) => isAfter(e.fromAt)))?.fromAt ?? null;
+    if (toAt) late = true;
+    if (current) run({ table: "excluders", op: "update", id: current.id, patch: { toAt: endOf(current.fromAt) } });
     if (!belowAssetId) return;
     const placement = stackOf(state, colonyId).find((p) => p.assetId === belowAssetId);
     if (!placement) throw new DomainError("NOT_FOUND", "ASSET_NOT_IN_COLONY");
+    if (isAfter(placement.fromAt)) throw tooEarly();
     run({
       table: "excluders",
       op: "create",
-      row: { id: `${event.clientId}-x`, colonyId, belowPlacementId: placement.id, fromAt: at, toAt: null },
+      row: { id: `${event.clientId}-x`, colonyId, belowPlacementId: placement.id, fromAt: at, toAt },
     });
   };
 
@@ -305,17 +338,25 @@ export function applyEvent(initial: HiveState, event: HiveEventInput, known: Kno
       createAsset(part.asset);
     }
     const asset = find("assets", part.assetId, "ASSET_NOT_FOUND");
-    const existing = state.placements.find((p) => p.assetId === asset.id && !p.toAt);
-    if (existing?.colonyId === colonyId) throw new DomainError("CONFLICT", "ASSET_ALREADY_HERE");
-    if (existing && existing.colonyId !== part.fromColonyId) {
-      const kept = later(existing.fromAt, at) ? existing.colonyId : colonyId;
-      conflicts.push({ assetId: asset.id, keptColonyId: kept, otherColonyId: kept === colonyId ? existing.colonyId : colonyId });
+    const placements = state.placements.filter((p) => p.assetId === asset.id);
+    const existing = placements.find((p) => !later(p.fromAt, at) && (!p.toAt || isAfter(p.toAt)));
+    const next = earliest(placements.filter((p) => later(p.fromAt, at)));
+    if (existing?.colonyId === colonyId || placements.some((p) => p.colonyId === colonyId && !p.toAt)) {
+      throw new DomainError("CONFLICT", "ASSET_ALREADY_HERE");
+    }
+    // Someone took it out of another hive after this, so it cannot have been here.
+    if (existing?.toAt && !next) throw tooEarly();
+    const other = next ?? existing;
+    if (other && other.colonyId !== part.fromColonyId) {
+      conflicts.push({ assetId: asset.id, keptColonyId: next?.colonyId ?? colonyId, otherColonyId: next ? colonyId : other.colonyId });
     }
     const id = `${event.clientId}-${asset.id}`;
     const base = { id, assetId: asset.id, colonyId, role: part.role ?? null, fromAt: at };
     // The later change wins: this one was over by the time the other device moved the asset.
-    if (existing && later(existing.fromAt, at)) {
-      run({ table: "placements", op: "create", row: { ...base, position: 0, toAt: existing.fromAt } });
+    if (next) {
+      late = true;
+      if (existing) close(existing);
+      run({ table: "placements", op: "create", row: { ...base, position: 0, toAt: existing?.toAt ?? next.fromAt } });
       return;
     }
     if (existing) {
@@ -372,12 +413,30 @@ export function applyEvent(initial: HiveState, event: HiveEventInput, known: Kno
     });
   };
 
-  /** Close the colony's reign. `endQueen` also ends her record. Returns her id. */
+  const reignsAfter = (colonyId: string) => state.reigns.filter((r) => r.colonyId === colonyId && isAfter(r.fromAt));
+  /** The colony's reign at the time of this event. */
+  const reignThen = (colonyId: string) => state.reigns.find((r) => r.colonyId === colonyId && !isAfter(r.fromAt) && (!r.toAt || isAfter(r.toAt)));
+  /** Refuse an event that ends or joins a colony whose queens changed after it. */
+  const checkSettled = (colonyId: string) => {
+    if (reignsAfter(colonyId).length > 0 || reignThen(colonyId)?.toAt) throw tooEarly();
+  };
+
+  /** Close the colony's reign at this time. `endQueen` also ends her record. Returns her id. */
   const endReign = (colonyId: string, endQueen: boolean): string | null => {
-    const reign = openReign(state, colonyId);
+    const reign = reignThen(colonyId);
+    if (reignsAfter(colonyId).length > 0) late = true;
     if (!reign) return null;
-    run({ table: "reigns", op: "update", id: reign.id, patch: { toAt: at } });
+    const queen = state.queens.find((q) => q.id === reign.queenId);
+    if (reign.toAt) {
+      late = true;
+      const replaced = state.reigns.some((r) => r.colonyId === colonyId && Date.parse(r.fromAt) === Date.parse(reign.toAt!));
+      const movedOn = state.reigns.some((r) => r.queenId === reign.queenId && r.id !== reign.id && later(r.fromAt, reign.fromAt));
+      // A queen that left alive was only taken for dead because another followed her.
+      if (movedOn || (!endQueen && !replaced)) throw tooEarly();
+    }
+    run({ table: "reigns", op: "update", id: reign.id, patch: { toAt: endOf(reign.fromAt) } });
     if (endQueen) run({ table: "queens", op: "update", id: reign.queenId, patch: { endedAt: at } });
+    else if (queen?.endedAt) run({ table: "queens", op: "update", id: reign.queenId, patch: { endedAt: null } });
     return reign.queenId;
   };
 
@@ -386,6 +445,8 @@ export function applyEvent(initial: HiveState, event: HiveEventInput, known: Kno
 
   const endColony = (id: string, reason: "died" | "swarmed" | "sold" | "combined", combinedIntoId: string | null = null) =>
     run({ table: "colonies", op: "update", id, patch: { endedAt: at, endReason: reason, combinedIntoId } });
+
+  if (event.colonyId && event.type !== "colony.started") find("colonies", event.colonyId, "COLONY_NOT_FOUND");
 
   switch (event.type) {
     case "colony.started": {
@@ -407,7 +468,7 @@ export function applyEvent(initial: HiveState, event: HiveEventInput, known: Kno
         ...(typeId !== undefined ? { typeId } : {}),
         ...(inspectEveryDays !== undefined ? { inspectEveryDays } : {}),
       };
-      run({ table: "colonies", op: "update", id: colony().id, patch });
+      change("colonies", colony(), patch);
       break;
     }
     case "colony.split": {
@@ -427,6 +488,9 @@ export function applyEvent(initial: HiveState, event: HiveEventInput, known: Kno
       const into = find("colonies", data.intoColonyId, "COLONY_NOT_FOUND");
       if (into.id === from.id) throw new DomainError("BAD_REQUEST", "COLONY_MISMATCH");
       if (into.endedAt) throw new DomainError("CONFLICT", "COLONY_ENDED");
+      if (isAfter(into.startedAt)) throw tooEarly();
+      checkSettled(from.id);
+      if (data.queen === "this") checkSettled(into.id);
       for (const p of data.parts) place({ ...p, fromColonyId: p.fromColonyId ?? from.id }, into.id);
       releaseAll(from.id, data.to);
       if (data.queen === "this" && openReign(state, from.id)) {
@@ -451,6 +515,7 @@ export function applyEvent(initial: HiveState, event: HiveEventInput, known: Kno
     }
     case "colony.ended": {
       const row = colony();
+      checkSettled(row.id);
       releaseAll(row.id, event.data.to);
       endReign(row.id, true);
       endColony(row.id, event.data.reason);
@@ -458,7 +523,7 @@ export function applyEvent(initial: HiveState, event: HiveEventInput, known: Kno
     }
     case "site.moved":
       checkSite(event.data.siteId);
-      run({ table: "colonies", op: "update", id: colony().id, patch: { siteId: event.data.siteId } });
+      change("colonies", colony(), { siteId: event.data.siteId });
       break;
     case "box.added":
       place(event.data.part, colony().id);
@@ -486,15 +551,11 @@ export function applyEvent(initial: HiveState, event: HiveEventInput, known: Kno
       const row = colony();
       const { queen } = event.data;
       createQueen(queen);
-      const current = openReign(state, row.id);
-      // Recorded late, after a newer queen: her time ended when that one arrived.
-      if (current && later(current.fromAt, at)) {
-        startReign(queen.id, row.id, current.fromAt);
-        run({ table: "queens", op: "update", id: queen.id, patch: { endedAt: current.fromAt } });
-      } else {
-        endReign(row.id, true);
-        startReign(queen.id, row.id);
-      }
+      // Recorded late: her time ended when the colony next lost or changed its queen.
+      const toAt = reignThen(row.id)?.toAt ?? earliest(reignsAfter(row.id))?.fromAt ?? null;
+      endReign(row.id, true);
+      startReign(queen.id, row.id, toAt);
+      if (toAt) run({ table: "queens", op: "update", id: queen.id, patch: { endedAt: toAt } });
       break;
     }
     case "queen.recorded":
@@ -509,13 +570,18 @@ export function applyEvent(initial: HiveState, event: HiveEventInput, known: Kno
         throw new DomainError("BAD_REQUEST", "MOTHER_YOUNGER");
       }
       if (patch.rearedInColonyId) find("colonies", patch.rearedInColonyId, "COLONY_NOT_FOUND");
-      run({ table: "queens", op: "update", id: queen.id, patch });
+      change("queens", queen, patch);
       break;
     }
     case "queen.ended": {
       const queen = find("queens", event.data.queenId, "QUEEN_NOT_FOUND");
-      const reign = state.reigns.find((r) => r.queenId === queen.id && !r.toAt);
-      if (reign) run({ table: "reigns", op: "update", id: reign.id, patch: { toAt: at } });
+      // Already known to be gone by then.
+      if (queen.endedAt && !isAfter(queen.endedAt)) break;
+      const reigns = state.reigns.filter((r) => r.queenId === queen.id);
+      if (reigns.some((r) => isAfter(r.fromAt))) throw tooEarly();
+      const reign = reigns.find((r) => !r.toAt || isAfter(r.toAt));
+      if (reign?.toAt || queen.endedAt) late = true;
+      if (reign) run({ table: "reigns", op: "update", id: reign.id, patch: { toAt: endOf(reign.fromAt) } });
       run({ table: "queens", op: "update", id: queen.id, patch: { endedAt: at } });
       break;
     }
@@ -541,7 +607,8 @@ export function applyEvent(initial: HiveState, event: HiveEventInput, known: Kno
     case "treatment.removed": {
       const treatment = find("treatments", event.data.treatmentId, "TREATMENT_NOT_FOUND");
       if (treatment.colonyId !== colony().id) throw new DomainError("NOT_FOUND", "TREATMENT_NOT_FOUND");
-      run({ table: "treatments", op: "update", id: treatment.id, patch: { removedAt: at } });
+      if (isAfter(treatment.startedAt)) throw tooEarly();
+      if (!treatment.removedAt || later(treatment.removedAt, at)) run({ table: "treatments", op: "update", id: treatment.id, patch: { removedAt: at } });
       break;
     }
     case "harvested":
@@ -556,19 +623,21 @@ export function applyEvent(initial: HiveState, event: HiveEventInput, known: Kno
     case "asset.updated": {
       const asset = find("assets", event.data.assetId, "ASSET_NOT_FOUND");
       if (event.data.patch.typeId) checkType(event.data.patch.typeId);
-      run({ table: "assets", op: "update", id: asset.id, patch: event.data.patch });
+      change("assets", asset, event.data.patch);
       break;
     }
     case "asset.status": {
       const { assetId, status } = event.data;
-      find("assets", assetId, "ASSET_NOT_FOUND");
+      const asset = find("assets", assetId, "ASSET_NOT_FOUND");
       if (state.placements.some((p) => p.assetId === assetId && !p.toAt)) throw new DomainError("CONFLICT", "ASSET_IN_USE");
-      setStatus(assetId, status);
+      if (isAfter(asset.statusSince)) late = true;
+      else setStatus(assetId, status);
       break;
     }
     case "asset.cleaned": {
       const asset = find("assets", event.data.assetId, "ASSET_NOT_FOUND");
-      if (asset.status === "cleaning") setStatus(asset.id, "storage");
+      if (isAfter(asset.statusSince)) late = true;
+      else if (asset.status === "cleaning") setStatus(asset.id, "storage");
       break;
     }
     case "tag.assigned":
@@ -585,7 +654,7 @@ export function applyEvent(initial: HiveState, event: HiveEventInput, known: Kno
     run({ table: "tags", op: "update", id: tag.id, patch: { assetId } });
   }
 
-  return { state, ops, conflicts };
+  return { state, ops, conflicts, late };
 }
 
 /** The colonies an event touches besides its own, for history. */
