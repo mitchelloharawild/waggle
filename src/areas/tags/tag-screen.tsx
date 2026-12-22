@@ -66,7 +66,7 @@ export function TagScreen({ token }: { token: string }) {
       }
       // A tag made since this phone last fetched, or a group that lets a tag join it.
       if (!groups.includes(groupId)) touchGroup({ id: groupId, name: "" });
-      await hiveStore(groupId).sync();
+      await hiveStore(groupId).refresh();
       if (!finish(await findIn(groupId, token)) && alive) setOutcome("unknown");
     }
     run().catch(() => alive && setOutcome("offline"));

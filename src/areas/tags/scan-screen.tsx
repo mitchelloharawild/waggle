@@ -81,7 +81,7 @@ function Offer({ asset }: { asset: AssetRow }) {
           </section>
         );
       })}
-      <AppLink href={`${base}/assets/${asset.id}`} className={action({ kind: "plain" })}>
+      <AppLink href={`${base}/assets/${asset.id}?scanned=1`} className={action({ kind: "plain" })}>
         {t("open", { part: name(asset) })}
       </AppLink>
     </Screen>

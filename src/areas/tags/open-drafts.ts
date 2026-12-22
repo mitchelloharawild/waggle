@@ -40,5 +40,5 @@ export async function partHref(data: Snapshot, assetId: string): Promise<string>
   const colony = colonyOf(data.hive, assetId);
   if (colony) return `${base}/colonies/${colony.id}?scanned=${assetId}`;
   const drafts = await openDrafts(data).catch(() => []);
-  return drafts.length ? `${base}/scan?asset=${assetId}` : `${base}/assets/${assetId}`;
+  return drafts.length ? `${base}/scan?asset=${assetId}` : `${base}/assets/${assetId}?scanned=1`;
 }

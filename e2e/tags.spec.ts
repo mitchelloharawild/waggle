@@ -325,7 +325,7 @@ test("a spare box scanned while an inspection is open can be added to that colon
   await join(page, seeded);
   await context.setOffline(true);
   await page.goto(`/t/${seeded.tags["033"]}`);
-  await expect(page).toHaveURL(/\/assets\//);
+  await expect(page.getByText("Scanned Box 033")).toBeVisible();
   await page.goto(`${colonyPath(seeded, "banksia")}/inspect`);
   await row(page, "Honey").getByRole("button", { name: "Low" }).click();
   await expect(page.getByText(/Draft saved/)).toBeVisible();
@@ -422,7 +422,7 @@ test("prints labels whose codes hold the tags' addresses, for chosen parts and n
   await expect(page.locator("main")).toBeHidden();
   const labels = page.locator("[data-labels] [data-label]");
   await expect(labels).toHaveCount(ids.length);
-  for (const i of [0, ids.length - 1]) {
+  for (const i of ids.keys()) {
     expect(await decode(page, await labels.nth(i).screenshot())).toBe(`${baseURL}/t/${chosen[i].token}`);
   }
   const code = hive.assets.find((a) => a.id === chosen[0].assetId)!.code;
@@ -492,7 +492,7 @@ test("a phone that has not joined learns nothing about a hive from any of its ta
   const { hive } = await onServer(page.request, seeded);
   const all = bodies.join("\n");
   const asset = (code: string) => hive.assets.find((a) => a.code === code)!.id;
-  for (const secret of [seeded.groupId, seeded.memberId, seeded.colonies.banksia, asset("014"), asset("033"), "Banksia", "Demo bees", "Home site"]) {
+  for (const secret of [seeded.groupId, seeded.memberId, seeded.colonies.banksia, asset("014"), asset("033"), "Banksia", "Demo bees", "Creek site"]) {
     expect(all).not.toContain(secret);
   }
 });
