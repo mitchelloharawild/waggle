@@ -1,17 +1,17 @@
 // GENERATED from prisma/schema.prisma by scripts/sqlite-schema.mjs. Do not edit.
 // Regenerate with `npm run db:sqlite:schema` after changing the main schema.
 
-// Yakka data model. See docs/ARCHITECTURE.md for the design.
+// Data model. See docs/ARCHITECTURE.md for the design.
 //
 // Portability: this schema must work on both PostgreSQL and SQLite (the
-// SQLite variant is produced by swapping the datasource provider). So: no
-// scalar lists, no native types (@db.*), no Postgres-only features. Lists are
-// stored as comma-separated strings (see Webhook.events) and free-form data
-// as Json.
+// SQLite variant is produced by scripts/sqlite-schema.mjs). So: no scalar
+// lists, no native types (@db.*), no Postgres-only features.
 //
-// There are no user accounts: a Group's id is the secret that grants access
-// (as in Spliit), and a Tag's token is a narrower secret that can only
-// complete its own chore.
+// There are no user accounts: a Group's id is the secret that grants access.
+// A Tag's token works only on a device that already holds the group id.
+//
+// Records are ended or archived, never deleted. Ids of colonies, assets,
+// queens, placements and events may be made on a phone while offline.
 
 generator client {
   provider = "prisma-client"
@@ -23,29 +23,30 @@ datasource db {
 }
 
 model Group {
-  id              String    @id // nanoid; knowing it grants full access
-  name            String
-  timezone        String    @default("UTC")
-  // Whether an unknown device may pick an identity from a tag scan, or must
-  // open the full group link first.
-  joinFromTag     Boolean   @default(true)
-  // How long the "Undo" button is offered after a tag completion.
-  undoSeconds     Int       @default(10)
-  // A repeat completion of the same chore within this many minutes returns
-  // the existing completion instead (absorbs NFC double-reads).
-  debounceMinutes Int       @default(5)
-  settingsPin     String? // optional scrypt-hashed PIN protecting group settings (see src/lib/ids.ts)
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-  deletedAt       DateTime? // soft delete; purged by cron
+  id          String    @id // nanoid; knowing it grants full access
+  name        String
+  timezone    String    @default("UTC")
+  // Whether an unknown device may pick an identity from a tag scan.
+  joinFromTag Boolean   @default(false)
+  settingsPin String? // optional scrypt-hashed PIN protecting group settings (see src/lib/ids.ts)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime? // soft delete; purged by cron
 
-  members      Member[]
-  chores       Chore[]
-  tags         Tag[]
-  apiTokens    ApiToken[]
-  inboundHooks InboundHook[]
-  webhooks     Webhook[]
-  activities   Activity[]
+  members    Member[]
+  sites      Site[]
+  hiveTypes  HiveType[]
+  colonies   Colony[]
+  queens     Queen[]
+  assets     Asset[]
+  events     HiveEvent[]
+  sections   Section[]
+  questions  Question[]
+  photos     Photo[]
+  tags       Tag[]
+  apiTokens  ApiToken[]
+  webhooks   Webhook[]
+  activities Activity[]
 }
 
 model Member {
@@ -57,78 +58,427 @@ model Member {
   updatedAt  DateTime  @updatedAt
   archivedAt DateTime?
 
-  group        Group         @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  completions  Completion[]
-  assigned     Chore[]       @relation("ChoreAssignee")
-  pushSubs     PushSub[]
-  inboundHooks InboundHook[]
+  group       Group        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  pushSubs    PushSub[]
+  inspections Inspection[]
+  events      HiveEvent[]
 
   @@index([groupId])
 }
 
-enum ScheduleAnchor {
-  DUE_DATE // next due is counted from the scheduled date
-  COMPLETION // next due is counted from the last completion
-  ADAPTIVE // interval learnt from the gaps between completions; rrule is only a starting guess
+model Site {
+  id              String    @id @default(cuid())
+  groupId         String
+  name            String
+  lat             Float? // rounded to 0.1 degrees before it is stored
+  lon             Float?
+  timezone        String    @default("UTC")
+  goodDay         Json // GoodDay in src/lib/hive/schedule.ts
+  followUpDays    Int       @default(7)
+  varroaEveryDays Int       @default(90)
+  remindersOn     Boolean   @default(false)
+  sortOrder       Int       @default(0)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  archivedAt      DateTime?
+
+  group     Group          @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  stages    SiteStage[]
+  colonies  Colony[]
+  reminders SiteReminder[]
+
+  @@index([groupId])
 }
 
-enum AssigneeMode {
-  ANYONE
-  FIXED
-  ROUND_ROBIN
+// The months of a stage run from startMonth until the next stage starts.
+model SiteStage {
+  id         String @id @default(cuid())
+  siteId     String
+  stage      String // Stage in src/lib/hive/schedule.ts
+  startMonth Int // 1-12
+  everyDays  Int? // null = leave shut
+
+  site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@unique([siteId, stage])
 }
 
-model Chore {
-  id           String         @id @default(cuid())
+// Records that a site's reminder for one day was sent, so cron is idempotent.
+model SiteReminder {
+  id     String   @id @default(cuid())
+  siteId String
+  day    String // YYYY-MM-DD, the recommended day
+  sentAt DateTime @default(now())
+
+  site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@unique([siteId, day])
+}
+
+// Cache shared by every site in the same 0.1 degree cell.
+model Weather {
+  id        String   @id @default(cuid())
+  cell      String // "-37.8,145.0"
+  kind      String // forecast | climate
+  data      Json
+  fetchedAt DateTime
+
+  @@unique([cell, kind])
+}
+
+model HiveType {
+  id         String    @id @default(cuid())
+  groupId    String
+  key        String
+  name       String
+  drawing    String // HiveDrawing in src/lib/hive/types.ts
+  stingless  Boolean   @default(false)
+  sortOrder  Int       @default(0)
+  archivedAt DateTime?
+
+  group     Group              @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  colonies  Colony[]
+  assets    Asset[]
+  questions QuestionHiveType[]
+
+  @@unique([groupId, key])
+}
+
+model Colony {
+  id               String    @id @default(cuid())
+  groupId          String
+  siteId           String?
+  name             String
+  typeId           String
+  inspectEveryDays Int? // replaces the stage interval
+  parentId         String? // the colony it was split from, or whose swarm it was
+  startedAt        DateTime
+  endedAt          DateTime?
+  endReason        String? // died | swarmed | sold | combined
+  combinedIntoId   String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  group        Group               @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  site         Site?               @relation(fields: [siteId], references: [id], onDelete: SetNull)
+  type         HiveType            @relation(fields: [typeId], references: [id], onDelete: Cascade)
+  parent       Colony?             @relation("ColonyParent", fields: [parentId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  children     Colony[]            @relation("ColonyParent")
+  combinedInto Colony?             @relation("ColonyCombined", fields: [combinedIntoId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  absorbed     Colony[]            @relation("ColonyCombined")
+  placements   Placement[]
+  excluders    ExcluderPlacement[]
+  reigns       QueenReign[]
+  reared       Queen[]             @relation("QueenRearedIn")
+  events       HiveEvent[]
+  inspections  Inspection[]
+  treatments   Treatment[]
+  sensors      Sensor[]
+
+  @@index([groupId])
+  @@index([siteId])
+}
+
+model Queen {
+  id               String    @id @default(cuid())
+  groupId          String
+  name             String
+  motherId         String?
+  rearedInColonyId String?
+  origin           String // reared | bought | swarm | unknown
+  year             Int?
+  mark             String?
+  breeder          String?
+  line             String?
+  mating           String? // open | station | instrumental
+  matingNote       String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  endedAt          DateTime?
+
+  group     Group        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  mother    Queen?       @relation("QueenMother", fields: [motherId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  daughters Queen[]      @relation("QueenMother")
+  rearedIn  Colony?      @relation("QueenRearedIn", fields: [rearedInColonyId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  reigns    QueenReign[]
+  photos    Photo[]
+
+  @@index([groupId])
+  @@index([motherId])
+}
+
+// openQueenKey / openColonyKey hold the queen and colony id while the reign
+// is open and null once it ends: the unique indexes allow one open reign each.
+model QueenReign {
+  id            String    @id @default(cuid())
+  queenId       String
+  colonyId      String
+  fromAt        DateTime
+  toAt          DateTime?
+  openQueenKey  String?   @unique
+  openColonyKey String?   @unique
+
+  queen  Queen  @relation(fields: [queenId], references: [id], onDelete: Cascade)
+  colony Colony @relation(fields: [colonyId], references: [id], onDelete: Cascade)
+
+  @@index([queenId])
+  @@index([colonyId])
+}
+
+model Asset {
+  id          String   @id @default(cuid())
+  groupId     String
+  code        String // printed identifier, e.g. "014"
+  kind        String // box | base | lid | flowSuper | other
+  typeId      String
+  frames      Int?
+  depth       String? // deep | medium | ideal | shallow | custom
+  status      String   @default("storage") // use | storage | cleaning | retired
+  statusSince DateTime @default(now())
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  group      Group       @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  type       HiveType    @relation(fields: [typeId], references: [id], onDelete: Cascade)
+  placements Placement[]
+  events     HiveEvent[]
+  tags       Tag[]
+  photos     Photo[]
+
+  @@index([groupId, code])
+}
+
+// openKey holds the asset id while the placement is open and null once it is
+// closed: the unique index allows an asset one open placement.
+model Placement {
+  id       String    @id @default(cuid())
+  assetId  String
+  colonyId String
+  position Int // 0 at the bottom, counting up
+  role     String? // brood | honey
+  fromAt   DateTime
+  toAt     DateTime?
+  openKey  String?   @unique
+
+  asset     Asset               @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  colony    Colony              @relation(fields: [colonyId], references: [id], onDelete: Cascade)
+  excluders ExcluderPlacement[]
+
+  @@index([assetId, fromAt])
+  @@index([colonyId, toAt])
+}
+
+// A queen excluder sits directly below the placement it names.
+model ExcluderPlacement {
+  id               String    @id @default(cuid())
+  colonyId         String
+  belowPlacementId String
+  fromAt           DateTime
+  toAt             DateTime?
+
+  colony    Colony    @relation(fields: [colonyId], references: [id], onDelete: Cascade)
+  placement Placement @relation(fields: [belowPlacementId], references: [id], onDelete: Cascade)
+
+  @@index([colonyId, toAt])
+}
+
+model HiveEvent {
+  id           String    @id @default(cuid())
+  clientId     String    @unique // made on the phone; a repeat creates nothing
   groupId      String
-  title        String
-  description  String?
-  icon         String? // emoji or lucide icon name
-  // iCalendar RRULE body without DTSTART, e.g. "FREQ=WEEKLY;BYDAY=MO".
-  // Evaluated in the group's timezone (wall-clock), so DST does not shift it.
-  // null means a one-off chore (if startsAt is set) or an unscheduled one.
-  // The next due date is computed on read (src/lib/schedule.ts) from this
-  // plus the latest non-undone completion; it is never stored.
-  rrule        String?
-  // DTSTART for recurring chores (its wall-clock time in the group timezone
-  // is the time of day each occurrence is due); the due date of a one-off
-  // chore. null with an rrule means "start of the day the chore was created".
-  startsAt     DateTime?
-  anchor       ScheduleAnchor @default(COMPLETION)
-  assigneeMode AssigneeMode   @default(ANYONE)
-  // FIXED: the assignee. ROUND_ROBIN: who starts the rotation (optional).
-  assigneeId   String?
-  // ROUND_ROBIN: custom turn order as comma-separated member ids (portable:
-  // no scalar lists); members not listed follow by createdAt. null = createdAt
-  // order. Use parseRotation/serializeRotation from src/lib/assignee.ts.
-  rotation     String?
-  // Minutes after the due time before the chore counts as overdue. ADAPTIVE
-  // chores learn this too, and only use it while on their starting guess.
-  graceMinutes Int            @default(0)
-  // Optional checklist of sub-tasks, one per line (portable: no scalar lists).
-  // A tag scan shows it before completing the chore (ticking is optional).
-  // Use parseChecklist/serializeChecklist from src/lib/checklist.ts.
-  checklist    String?
-  sortOrder    Int            @default(0)
-  createdAt    DateTime       @default(now())
-  updatedAt    DateTime       @updatedAt
+  colonyId     String?
+  assetId      String?
+  inspectionId String?
+  memberId     String?
+  deviceId     String?
+  type         String // HiveEventType in src/lib/hive/events.ts
+  at           DateTime
+  data         Json
+  createdAt    DateTime  @default(now())
+  undoneAt     DateTime?
+
+  group      Group       @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  colony     Colony?     @relation(fields: [colonyId], references: [id], onDelete: Cascade)
+  asset      Asset?      @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  inspection Inspection? @relation(fields: [inspectionId], references: [id], onDelete: SetNull)
+  member     Member?     @relation(fields: [memberId], references: [id], onDelete: SetNull)
+  treatments Treatment[]
+  photos     Photo[]
+
+  @@index([groupId, at])
+  @@index([colonyId, at])
+  @@index([assetId, at])
+}
+
+model Section {
+  id         String  @id @default(cuid())
+  groupId    String
+  key        String
+  title      String
+  alwaysOpen Boolean @default(false)
+  sortOrder  Int     @default(0)
+
+  group     Group      @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  questions Question[]
+
+  @@unique([groupId, key])
+}
+
+model Question {
+  id           String    @id @default(cuid())
+  groupId      String
+  sectionId    String
+  key          String
+  label        String
+  kind         String // choice | number | varroa
+  options      Json? // [{ value, label, short? }]
+  prefill      String // carry | ask | default
+  defaultValue Json?
+  flag         Json? // { in: [values] } | { min?, max? }
+  everyDays    Int?
+  sortOrder    Int       @default(0)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
   archivedAt   DateTime?
 
-  group        Group         @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  assignee     Member?       @relation("ChoreAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
-  tags         Tag[]
-  completions  Completion[]
-  inboundHooks InboundHook[]
-  notices      ChoreNotice[]
+  group     Group              @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  section   Section            @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  hiveTypes QuestionHiveType[]
+  answers   Answer[]
+
+  @@unique([groupId, key])
+}
+
+// No rows for a question = it applies to every type.
+model QuestionHiveType {
+  questionId String
+  typeId     String
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  type     HiveType @relation(fields: [typeId], references: [id], onDelete: Cascade)
+
+  @@id([questionId, typeId])
+}
+
+model Inspection {
+  id          String    @id @default(cuid())
+  clientId    String    @unique
+  colonyId    String
+  memberId    String?
+  deviceId    String?
+  tagId       String?
+  startedAt   DateTime
+  inspectedAt DateTime
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  nextNote    String?
+  deletedAt   DateTime?
+
+  colony  Colony      @relation(fields: [colonyId], references: [id], onDelete: Cascade)
+  member  Member?     @relation(fields: [memberId], references: [id], onDelete: SetNull)
+  tag     Tag?        @relation(fields: [tagId], references: [id], onDelete: SetNull)
+  answers Answer[]
+  events  HiveEvent[]
+  photos  Photo[]
+
+  @@index([colonyId, inspectedAt])
+}
+
+model Answer {
+  id           String    @id @default(cuid())
+  inspectionId String
+  questionId   String
+  value        Json? // null = not checked
+  origin       String // observed | carried | default | unchecked
+  observedAt   DateTime? // when a carried answer was last observed
+  label        String // the wording at the time
+  options      Json?
+
+  inspection Inspection @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+  question   Question   @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  photos     Photo[]
+
+  @@unique([inspectionId, questionId])
+  @@index([questionId])
+}
+
+model Treatment {
+  id        String    @id @default(cuid())
+  eventId   String
+  colonyId  String
+  product   String
+  batch     String?
+  amount    String?
+  startedAt DateTime
+  removeBy  DateTime?
+  removedAt DateTime?
+
+  event  HiveEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  colony Colony    @relation(fields: [colonyId], references: [id], onDelete: Cascade)
+
+  @@index([colonyId])
+}
+
+// Unused until photos are built.
+model Photo {
+  id           String    @id @default(cuid())
+  clientId     String    @unique
+  groupId      String
+  inspectionId String?
+  answerId     String?
+  eventId      String?
+  queenId      String?
+  assetId      String?
+  file         String
+  width        Int
+  height       Int
+  bytes        Int
+  takenAt      DateTime
+  createdAt    DateTime  @default(now())
+  deletedAt    DateTime?
+
+  group      Group       @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  inspection Inspection? @relation(fields: [inspectionId], references: [id], onDelete: SetNull)
+  answer     Answer?     @relation(fields: [answerId], references: [id], onDelete: SetNull)
+  event      HiveEvent?  @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  queen      Queen?      @relation(fields: [queenId], references: [id], onDelete: SetNull)
+  asset      Asset?      @relation(fields: [assetId], references: [id], onDelete: SetNull)
 
   @@index([groupId])
+}
+
+model Sensor {
+  id        String    @id @default(cuid())
+  colonyId  String
+  metric    String // weight | broodTemp | humidity | ...
+  unit      String
+  label     String
+  lastValue Float?
+  lastAt    DateTime?
+
+  colony   Colony    @relation(fields: [colonyId], references: [id], onDelete: Cascade)
+  readings Reading[]
+
+  @@unique([colonyId, metric])
+}
+
+model Reading {
+  id       String   @id @default(cuid())
+  sensorId String
+  at       DateTime
+  value    Float
+
+  sensor Sensor @relation(fields: [sensorId], references: [id], onDelete: Cascade)
+
+  @@unique([sensorId, at])
 }
 
 model Tag {
   id         String    @id @default(cuid())
   token      String    @unique // short secret encoded in /t/{token}
   groupId    String
-  choreId    String
+  assetId    String? // null = blank, assigned at the first scan
   qr         Boolean   @default(true) // printed label shows a QR code
   nfc        Boolean   @default(false) // label marks an NFC tag to tap
   label      String?
@@ -137,40 +487,11 @@ model Tag {
   revokedAt  DateTime?
 
   group       Group        @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  chore       Chore        @relation(fields: [choreId], references: [id], onDelete: Cascade)
-  completions Completion[]
+  asset       Asset?       @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  inspections Inspection[]
 
   @@index([groupId])
-  @@index([choreId])
-}
-
-enum CompletionSource {
-  TAG
-  MANUAL
-  API
-  WEBHOOK
-}
-
-model Completion {
-  id          String           @id @default(cuid())
-  choreId     String
-  memberId    String? // null for automations without a default member
-  source      CompletionSource
-  tagId       String?
-  deviceId    String? // from the browser's localStorage, for the audit log
-  note        String?
-  // When the chore was done. May be earlier than createdAt for offline
-  // replays or API calls that pass a timestamp.
-  completedAt DateTime         @default(now())
-  createdAt   DateTime         @default(now()) // when the server recorded it (undo window counts from here)
-  undoneAt    DateTime?
-
-  chore  Chore   @relation(fields: [choreId], references: [id], onDelete: Cascade)
-  member Member? @relation(fields: [memberId], references: [id], onDelete: SetNull)
-  tag    Tag?    @relation(fields: [tagId], references: [id], onDelete: SetNull)
-
-  @@index([choreId, completedAt])
-  @@index([memberId])
+  @@index([assetId])
 }
 
 model ApiToken {
@@ -188,25 +509,6 @@ model ApiToken {
   @@index([groupId])
 }
 
-// POST /api/hooks/{secret} completes one chore, e.g. from Home Assistant.
-model InboundHook {
-  id              String    @id @default(cuid())
-  groupId         String
-  choreId         String
-  name            String?
-  secret          String    @unique // stored in clear so the URL can be shown again
-  defaultMemberId String? // null: recorded as "Automation"
-  createdAt       DateTime  @default(now())
-  lastUsedAt      DateTime?
-  revokedAt       DateTime?
-
-  group         Group   @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  chore         Chore   @relation(fields: [choreId], references: [id], onDelete: Cascade)
-  defaultMember Member? @relation(fields: [defaultMemberId], references: [id], onDelete: SetNull)
-
-  @@index([groupId])
-}
-
 // Outbound, HMAC-signed webhook subscriptions.
 model Webhook {
   id              String    @id @default(cuid())
@@ -215,7 +517,7 @@ model Webhook {
   url             String
   secret          String // HMAC key for X-Signature
   // Comma-separated event types (portable across Postgres/SQLite), e.g.
-  // "chore.completed,chore.due". Use parseWebhookEvents/serializeWebhookEvents
+  // "inspection.created,colony.due". Use parseWebhookEvents/serializeWebhookEvents
   // from src/lib/events.ts; never split by hand.
   events          String
   failCount       Int       @default(0) // consecutive failures; reset on success
@@ -236,7 +538,7 @@ model Webhook {
 model WebhookDelivery {
   id             String    @id @default(cuid())
   webhookId      String
-  event          String // event type, e.g. chore.completed
+  event          String // event type, e.g. inspection.created
   payload        Json // the full JSON body to POST (an EventEnvelope)
   attempts       Int       @default(0)
   nextAttemptAt  DateTime  @default(now())
@@ -250,25 +552,6 @@ model WebhookDelivery {
 
   @@index([deliveredAt, failedAt, nextAttemptAt])
   @@index([webhookId, createdAt])
-}
-
-enum NoticeKind {
-  DUE
-  OVERDUE
-}
-
-// Records that the "due" / "overdue" notification for one occurrence of a
-// chore was sent, so the cron job is idempotent.
-model ChoreNotice {
-  id      String     @id @default(cuid())
-  choreId String
-  kind    NoticeKind
-  dueAt   DateTime // the occurrence's due time (schedule.nextDueAt)
-  sentAt  DateTime   @default(now())
-
-  chore Chore @relation(fields: [choreId], references: [id], onDelete: Cascade)
-
-  @@unique([choreId, kind, dueAt])
 }
 
 // Web Push subscription for one member on one device.
@@ -289,14 +572,14 @@ model PushSub {
   @@index([deviceId])
 }
 
-// Audit log, like Spliit's Activity tab.
+// Audit log.
 model Activity {
   id        String   @id @default(cuid())
   groupId   String
   type      String // see ActivityType in src/lib/activity.ts
   memberId  String? // who did it, if known (not a relation: survives deletes)
   deviceId  String?
-  choreId   String? // the chore it concerns, if any (not a relation)
+  colonyId  String? // the colony it concerns, if any (not a relation)
   data      Json?
   createdAt DateTime @default(now())
 
