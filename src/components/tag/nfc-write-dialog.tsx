@@ -42,10 +42,13 @@ export function NfcWriteDialog({
   url,
   open,
   onOpenChange: setOpen,
+  onWritten,
 }: {
   url: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Called once the browser has written the tag. */
+  onWritten?: () => void;
 }) {
   const t = useTranslations("tags.nfc");
   const supported = useHasWebNfc();
@@ -71,6 +74,7 @@ export function NfcWriteDialog({
     try {
       await new window.NDEFReader().write({ records: [{ recordType: "url", data: url }] }, { signal: ctrl.signal });
       setState({ kind: "written" });
+      onWritten?.();
     } catch (err) {
       if (ctrl.signal.aborted) return;
       setState({ kind: "failed", error: err instanceof Error ? err.message : String(err) });

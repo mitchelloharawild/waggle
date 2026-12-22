@@ -52,7 +52,7 @@
     "generic": "Something went wrong. Try again.",
     "COLONY_NOT_FOUND": "That colony no longer exists.",
     "COLONY_ENDED": "That colony has ended.",
-    "TIME_OUT_OF_RANGE": "The date must be within the last year.",
+    "TIME_OUT_OF_RANGE": "The date must be within the last year, and not ahead. Check this phone's clock.",
     "INVALID_ITEM": "The server could not read this record.",
     "ID_TAKEN": "This record clashes with another one.",
     "ASSET_NOT_FOUND": "That part no longer exists.",
@@ -65,6 +65,15 @@
     "TAG_TAKEN": "That tag is already on another part.",
     "TAG_REVOKED": "That tag has been replaced.",
     "TAG_NOT_FOUND": "That tag does not belong to this group.",
-    "GROUP_NOT_FOUND": "This group no longer exists."
+    "GROUP_NOT_FOUND": "This group no longer exists.",
+    "ASSET_ALREADY_HERE": "That part is already in this hive.",
+    "ASSET_NOT_IN_COLONY": "That part is no longer in this hive.",
+    "ASSET_IN_USE": "That part is in a hive. Take it out first.",
+    "ASSET_MISMATCH": "The server could not read this record.",
+    "COLONY_MISMATCH": "Choose a different colony.",
+    "SITE_NOT_FOUND": "That site no longer exists.",
+    "HIVE_TYPE_NOT_FOUND": "That hive type no longer exists.",
+    "QUEEN_NOT_FOUND": "That queen no longer exists.",
+    "TREATMENT_NOT_FOUND": "That treatment no longer exists."
   }
 }
