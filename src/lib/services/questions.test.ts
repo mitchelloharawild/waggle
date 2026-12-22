@@ -63,10 +63,10 @@ describe("question editor", () => {
 
   it("asks a new hive type what the type it is like is asked", async () => {
     const { groupId, type } = await setup();
-    const top = await type("stingless").catch(() => type("langstroth"));
-    const created = await createHiveType(groupId, { name: "Mine", likeTypeId: top });
+    const like = await type("sugarbag");
+    const created = await createHiveType(groupId, { name: "Mine", likeTypeId: like });
     const { questions } = await buildSnapshot(groupId);
-    expect(questionsFor(questions, created.id).map((q) => q.id)).toEqual(questionsFor(questions, top).map((q) => q.id));
+    expect(questionsFor(questions, created.id).map((q) => q.id)).toEqual(questionsFor(questions, like).map((q) => q.id));
   });
 
   it("refuses another group's question and hive type", async () => {

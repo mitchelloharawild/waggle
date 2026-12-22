@@ -14,7 +14,7 @@ export function useSave() {
     setBusy(true);
     try {
       await change();
-      await store.sync();
+      await store.refresh();
       return true;
     } catch (e) {
       toast.error(errorMessage(e));

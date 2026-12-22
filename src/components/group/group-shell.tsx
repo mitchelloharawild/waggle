@@ -92,7 +92,7 @@ export function GroupShell({ children }: { children: React.ReactNode }) {
 
   const addMember = useMutation(
     trpc.groups.members.add.mutationOptions({
-      onSuccess: () => store.sync(),
+      onSuccess: () => store.refresh(),
       onError: (e) => toast.error(errorMessage(e)),
     }),
   );
@@ -106,7 +106,7 @@ export function GroupShell({ children }: { children: React.ReactNode }) {
 
   async function create(name: string) {
     const m = await addMember.mutateAsync({ groupId, name, actor: actor() });
-    await store.sync();
+    await store.refresh();
     setMemberId(m.id, group.name);
     toast.success(t("identity.youAre", { name: m.name }));
     close(m.id);

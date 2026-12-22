@@ -160,7 +160,7 @@ function QuestionForm({ question }: { question: QuestionRow | null }) {
             {options.map((o, i) => (
               <div key={i} className="flex gap-2">
                 <input
-                  aria-label={t("answer", { number: i + 1 })}
+                  aria-label={t("answer", { number: i + 1 })} placeholder={t("answer", { number: i + 1 })}
                   value={o.label}
                   onChange={(e) => setOptions(options.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))}
                   maxLength={30}

@@ -233,7 +233,7 @@ function GeneralSettings({
           joinFromTag: f.joinFromTag,
         },
       });
-      await store.sync();
+      await store.refresh();
       toast.success(t("saved"));
     } catch (err) {
       const reason = errorReason(err);
@@ -308,7 +308,7 @@ function PinSettings({
   async function save(newPin: string | null) {
     try {
       await setPinM.mutateAsync({ groupId: group.id, currentPin: pin, newPin, actor: actor() });
-      await store.sync();
+      await store.refresh();
       onPinChange(newPin);
       setNext("");
       setConfirm("");
