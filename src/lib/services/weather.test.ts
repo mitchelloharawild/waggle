@@ -15,6 +15,7 @@ const later = (hours: number) => new Date(now.getTime() + hours * HOUR);
 
 /** Two days by the hour, with rain at 13:00 on the second and at night on the first. */
 const forecast = {
+  daily: { time: ["2026-12-22", "2026-12-23"], sunrise: ["2026-12-22T05:55", "2026-12-23T06:05"], sunset: ["2026-12-22T20:42", "2026-12-23T19:55"] },
   hourly: {
     time: ["2026-12-22", "2026-12-23"].flatMap((d) => Array.from({ length: 24 }, (_, h) => `${d}T${String(h).padStart(2, "0")}:00`)),
     temperature_2m: Array.from({ length: 48 }, (_, i) => (i % 24 === 14 ? 26 : i % 24 === 20 ? 40 : 18)),
@@ -57,17 +58,18 @@ beforeEach(async () => {
 });
 
 describe("reading the service's answers", () => {
-  it("keeps the hours people inspect in, with rain counted in the hour it falls", () => {
+  it("keeps the hours between the sunrise and sunset offsets, with rain counted in the hour it falls", () => {
     const days = parseForecast(forecast);
     expect(days.map((d) => d.date)).toEqual(["2026-12-22", "2026-12-23"]);
-    for (const d of days) expect(d.hours.map((h) => h.hour)).toEqual([10, 11, 12, 13, 14, 15]);
+    expect(days[0].hours.map((h) => h.hour)).toEqual([9, 10, 11, 12, 13, 14, 15, 16, 17]);
+    expect(days[1].hours.map((h) => h.hour)).toEqual([10, 11, 12, 13, 14, 15, 16]);
     expect(days[0].hours.every((h) => h.rain === 0 && h.chance === 5)).toBe(true);
     expect(days[1].hours.filter((h) => h.rain > 0)).toEqual([{ hour: 12, temp: 18, rain: 2.5, chance: 85, wind: 5 }]);
-    expect(days[0].hours.map((h) => h.temp)).toEqual([18, 18, 18, 26, 26, 18]);
-    expect(days[0].hours.map((h) => h.wind)).toEqual([5, 5, 5, 5, 22, 22]);
+    expect(days[0].hours.map((h) => h.temp)).toEqual([18, 18, 18, 18, 26, 26, 18, 18, 18]);
+    expect(days[0].hours.map((h) => h.wind)).toEqual([5, 5, 5, 5, 5, 22, 22, 5, 5]);
   });
   it("reads a service that gives no chance of rain", () => {
-    expect(parseForecast({ hourly: { ...forecast.hourly, precipitation_probability: undefined } })[0].hours[0].chance).toBeNull();
+    expect(parseForecast({ ...forecast, hourly: { ...forecast.hourly, precipitation_probability: undefined } })[0].hours[0].chance).toBeNull();
   });
   it("averages the daily highs of each month", () => {
     expect(parseClimate(climate)).toEqual(Array(12).fill(21));
@@ -108,6 +110,7 @@ describe("weather by cell", () => {
     expect(asked).toHaveLength(1);
     expect(asked[0].searchParams.get("latitude")).toBe("-42.9");
     expect(asked[0].searchParams.get("longitude")).toBe("147.3");
+    expect(asked[0].searchParams.get("daily")).toBe("sunrise,sunset");
     expect(asked[0].href).not.toContain(group.id);
     const { sites } = await buildSnapshot(group.id, now);
     expect(sites.map((s) => s.forecast?.days.length)).toEqual([2, 2]);

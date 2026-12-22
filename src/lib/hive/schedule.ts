@@ -25,9 +25,10 @@ export interface GoodDay {
   maxRainChance: number;
 }
 export const DEFAULT_GOOD_DAY: GoodDay = { minHigh: 15, maxHigh: 35, maxWind: 25, maxRainChance: 30 };
-/** Hives are opened between these local hours. */
-export const INSPECT_FROM_HOUR = 10;
-export const INSPECT_TO_HOUR = 16;
+/** Hives are opened from this long after sunrise, once the bees are flying. */
+export const AFTER_SUNRISE_HOURS = 3;
+/** And closed this long before sunset, so the bees settle before dark. */
+export const BEFORE_SUNSET_HOURS = 2;
 /** A good day has this many suitable hours in a row. */
 export const GOOD_HOURS = 3;
 /** An hour with this much rain is wet, however small its chance. */
@@ -46,7 +47,7 @@ export interface WeatherHour {
   wind: number;
 }
 
-/** One forecast day, with its hours between 10:00 and 16:00. */
+/** One forecast day, with the hours that hives can be opened in. */
 export interface WeatherDay {
   date: string;
   hours: WeatherHour[];
@@ -207,6 +208,17 @@ export function dueDate(input: DueInput): Due {
     [date, reason] = [varroa.date, "varroa"];
   }
   return done(date, reason);
+}
+
+/** The whole local hours to open hives in, from the hours of sunrise and sunset. Short days give the middle GOOD_HOURS. */
+export function inspectHours(sunrise: number, sunset: number): { from: number; to: number } {
+  const from = Math.ceil(sunrise + AFTER_SUNRISE_HOURS);
+  const to = Math.floor(sunset - BEFORE_SUNSET_HOURS);
+  if (to - from >= GOOD_HOURS) return { from, to };
+  // Without a sunrise or sunset that day, noon stands in for the middle.
+  const middle = sunset > sunrise ? (sunrise + sunset) / 2 : 12;
+  const start = Math.round(middle - GOOD_HOURS / 2);
+  return { from: start, to: start + GOOD_HOURS };
 }
 
 /** The longest run of hours in a row that pass, the earliest of equals; empty when shorter than GOOD_HOURS. */

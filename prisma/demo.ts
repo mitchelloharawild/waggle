@@ -25,9 +25,9 @@ const ago = (days: number) => new Date(NOW.getTime() - days * 86_400_000);
 
 async function forecast(cell: string, days: [high: number, rain: number, wind: number, rainFrom?: number][]) {
   const today = localDay(NOW, TZ);
-  const data: WeatherDay[] = days.map(([high, rain, wind, rainFrom = 10], i) => ({
+  const data: WeatherDay[] = days.map(([high, rain, wind, rainFrom = 9], i) => ({
     date: addDays(today, i),
-    hours: [10, 11, 12, 13, 14, 15].map((hour) => {
+    hours: [9, 10, 11, 12, 13, 14, 15, 16, 17].map((hour) => {
       const wet = rain > 0 && hour >= rainFrom;
       return { hour, temp: high, rain: wet ? rain : 0, chance: wet ? 80 : 10, wind };
     }),
