@@ -5,6 +5,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { AppLink } from "@/components/app/navigation";
+import { PhotoCount, Photos } from "@/components/hive/photos";
 import { action, Card, CollapsedSection, MessageScreen, Screen } from "@/components/hive/screen";
 import { useHive } from "@/lib/client/hive-store";
 import { isFlagged } from "@/lib/hive/answers";
@@ -116,6 +117,22 @@ function EntryRow({ entry, date, base }: { entry: Entry; date: string; base: str
   const { data } = useHive();
   const text = useAnswerText();
   const eventText = useEventText();
+  const [open, setOpen] = useState(false);
+  if (entry.kind === "event" && data.photos) {
+    return (
+      <div className="flex flex-col gap-2.5">
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-12 w-full cursor-pointer items-center gap-3 text-left">
+          <span className="w-24 flex-none text-sm text-muted-foreground">{date}</span>
+          <span className="min-w-0 flex-1 break-words">
+            {eventText(entry)}
+            <PhotoCount id={entry.id} />
+          </span>
+          <span aria-hidden>{open ? "−" : "+"}</span>
+        </button>
+        {open && <Photos target={{ kind: "event", id: entry.id }} />}
+      </div>
+    );
+  }
   if (entry.kind !== "inspection") {
     return (
       <div className="flex min-h-12 items-center gap-3">
@@ -136,6 +153,7 @@ function EntryRow({ entry, date, base }: { entry: Entry; date: string; base: str
         <span className="font-bold underline">{t("inspection")}</span>
         <span className={problems.length ? "block text-[15px] font-bold text-problem" : "block text-[15px]"}>{problems.join(" ") || t("noProblems")}</span>
         {entry.nextNote && <span className="block text-[15px]">{t("note", { note: entry.nextNote })}</span>}
+        <PhotoCount id={entry.id} />
       </span>
       <span aria-hidden>›</span>
     </AppLink>

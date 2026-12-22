@@ -5,6 +5,7 @@ import { NOTICE_DAYS } from "@/lib/hive/notices";
 import { foldInspection } from "@/lib/hive/pending";
 import { SNAPSHOT_VERSION, type InspectionSummary, type QuestionRow, type SiteRow, type Snapshot } from "@/lib/hive/types";
 import { requireGroup } from "@/lib/services/groups";
+import { snapshotPhotos } from "@/lib/services/photos";
 import { loadHive, toWire } from "@/lib/services/hive";
 import { weatherCell } from "@/lib/weather";
 
@@ -130,5 +131,6 @@ export async function buildSnapshot(groupId: string, now = new Date()): Promise<
       points: thin(s.readings, MAX_POINTS).map((r) => ({ at: r.at.toISOString(), value: r.value })),
     })),
     notices: notices.map((n) => ({ id: n.id, type: "placement.conflict", at: n.createdAt.toISOString(), data: n.data })) as Snapshot["notices"],
+    photos: await snapshotPhotos(groupId, new Set(Object.values(latest))),
   };
 }

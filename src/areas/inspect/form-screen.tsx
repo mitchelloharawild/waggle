@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { FormChanges } from "@/areas/gear/form-changes";
 import { navigate, useLocation } from "@/components/app/navigation";
 import { LastTimeKey } from "@/components/hive/answer-row";
+import { Photos } from "@/components/hive/photos";
 import { action, Card, CollapsedSection, LoadingScreen, MessageScreen, Screen } from "@/components/hive/screen";
 import {
   AlertDialog,
@@ -21,6 +22,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useHive } from "@/lib/client/hive-store";
 import { getActor } from "@/lib/client/local-groups";
+import { dropPhotosOf } from "@/lib/client/photos";
 import { colonyStatus } from "@/lib/hive/status";
 import type { ColonyRow } from "@/lib/hive/types";
 import { localDay } from "@/lib/time";
@@ -104,6 +106,8 @@ function ColonyForm({ colony }: { colony: ColonyRow }) {
         answers={draft}
         onChange={(answers) => update(answers)}
         varroa={status.due.varroa}
+        inspectionId={draft.inspectionId}
+        beforePhoto={() => change({})}
       >
         <CollapsedSection
           title={t("changes")}
@@ -121,6 +125,7 @@ function ColonyForm({ colony }: { colony: ColonyRow }) {
         </CollapsedSection>
       </InspectionFields>
       <NoteCard value={draft.note} onChange={(note) => update({ note })} />
+      <Photos target={{ kind: "inspection", id: draft.inspectionId }} before={() => change({})} />
       <button type="button" className={action()} disabled={saving} onClick={() => void save()}>
         {t("save")}
       </button>
@@ -137,6 +142,8 @@ function ColonyForm({ colony }: { colony: ColonyRow }) {
                 className="min-h-12"
                 onClick={() =>
                   void clear()
+                    .then(() => dropPhotosOf(groupId, [draft.inspectionId]))
+                    .then(() => store.load())
                     .catch(() => {})
                     .then(start)
                 }

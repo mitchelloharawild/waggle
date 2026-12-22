@@ -2,6 +2,7 @@
  * Row shapes shared by the server, the offline snapshot and the interface.
  * Dates are ISO strings, so rows survive JSON and IndexedDB unchanged.
  */
+import type { PhotoRow } from "@/lib/photos";
 import type { AnswerState } from "./answers";
 import type { GoodDay, Stage, WeatherDay } from "./schedule";
 
@@ -256,4 +257,6 @@ export interface Snapshot {
   inspections: Record<string, InspectionSummary>;
   sensors: SensorRow[];
   notices: NoticeRow[];
+  /** Left out when the operator has photos turned off. */
+  photos?: { perRecord: number; maxBytes: number; rows: PhotoRow[] };
 }

@@ -68,7 +68,9 @@ export const groupsRouter = createTRPCRouter({
       importGroup(input.data, { deviceId: input.actor?.deviceId ?? null }, ctx.clientIp),
     ),
   /** The portable JSON export of the group. A mutation so the PIN isn't sent in a URL. */
-  export: groupPinProcedure.mutation(({ ctx }) => exportGroup(ctx.group.id)),
+  export: groupPinProcedure
+    .input(z.object({ photos: z.boolean().optional() }))
+    .mutation(({ ctx, input }) => exportGroup(ctx.group.id, { photos: input.photos })),
   /** The group with all members (archived included). */
   get: groupProcedure.query(async ({ ctx }) => toPublicGroup(await getGroupWithMembers(ctx.group.id))),
   /** Names of known groups, for the "recent groups" list. Unknown/deleted ids are omitted. */

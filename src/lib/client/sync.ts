@@ -192,13 +192,16 @@ export async function fetchSnapshot(groupId: string): Promise<Snapshot | Exclude
 export async function storeSnapshot(snapshot: Snapshot): Promise<void> {
   const groupId = snapshot.group.id;
   const db = await offlineDb();
-  const tx = db.transaction(["snapshots", "queue"], "readwrite");
+  const tx = db.transaction(["snapshots", "queue", "photos"], "readwrite");
   const stored = await tx.objectStore("snapshots").get(groupId);
   // Two requests may finish out of order.
   if (!stored || stored.version !== SNAPSHOT_VERSION || stored.generatedAt <= snapshot.generatedAt) {
     await tx.objectStore("snapshots").put(snapshot);
     for (const q of await tx.objectStore("queue").index("groupId").getAll(groupId)) {
       if (q.sentAt && q.sentAt < snapshot.generatedAt) await tx.objectStore("queue").delete(q.seq);
+    }
+    for (const p of await tx.objectStore("photos").index("groupId").getAll(groupId)) {
+      if (p.sentAt && p.sentAt < snapshot.generatedAt) await tx.objectStore("photos").delete(p.clientId);
     }
   }
   await tx.done;

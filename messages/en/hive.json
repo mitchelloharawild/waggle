@@ -86,6 +86,31 @@
     "ORDER_OUTDATED": "The questions changed meanwhile. Try again.",
     "SECTION_NOT_FOUND": "That section no longer exists.",
     "TYPE_NOT_FOUND": "That hive type no longer exists.",
-    "TYPE_LIMIT": "That is too many hive types."
+    "TYPE_LIMIT": "That is too many hive types.",
+    "PHOTO_INVALID": "This file is not a picture that can be read. Use a JPEG, PNG or WebP photo.",
+    "PHOTO_TOO_LARGE": "This photo is too large.",
+    "PHOTOS_FULL": "This record already has as many photos as it can hold.",
+    "GROUP_PHOTOS_FULL": "The group has used all its space for photos. Delete some first.",
+    "RECORD_MISSING": "The record this photo belongs to is not on the server.",
+    "PHOTOS_EXPORT_LIMIT": "There are too many photos for one file. Download the group without photos."
+  },
+  "photos": {
+    "list": "Photos",
+    "listOf": "Photos of {what}",
+    "open": "Photo {number}",
+    "add": "Add a photo",
+    "addOf": "Add a photo of {what}",
+    "adding": "Adding…",
+    "tooMany": "A record holds up to {count} photos. The others were left out.",
+    "notStored": "The photo could not be stored on this phone.",
+    "waiting": "Not sent yet",
+    "loading": "Loading…",
+    "offline": "Needs reception",
+    "title": "Photo",
+    "delete": "Delete photo",
+    "deleteBody": "It is deleted for everyone in the group and cannot be brought back.",
+    "deleteConfirm": "Yes, delete it",
+    "deleteOffline": "Deleting needs reception. Try again later.",
+    "count": "{count, plural, one {# photo} other {# photos}}"
   }
 }

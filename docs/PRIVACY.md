@@ -10,6 +10,7 @@ someone else runs, that person can read what is stored there.
 |---|---|
 | The group: its name, the names people chose, sites, colonies, queens, boxes, tags, inspections, treatments and notes | These are your records |
 | The location of a site, rounded to 0.1 degrees (about 11 km) | For the forecast and the seasons. You can leave it out |
+| Photos you add, without the location and other details a camera puts in the file | To show them with the record they belong to |
 | A random number for each phone, next to what it recorded | So the group's activity shows which phone did what |
 | If you turn on notifications: the address your browser's push service gives, and the browser's name | To send them |
 
@@ -43,6 +44,7 @@ repeated requests. The operator's hosting may keep its own logs.
   and it is erased 30 days later. An operator can turn this button off, so ask
   them if you do not see it.
 - **A site's location:** open the site and choose **Remove the location**.
+- **A photo:** open it and choose **Delete photo**. Its file is removed at once.
 - **This phone's copy:** clear the site data for this address in your browser.
 - **Notifications:** turn them off in Settings.
 

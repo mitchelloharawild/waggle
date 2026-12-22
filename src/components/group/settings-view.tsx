@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { AppLink, navigate } from "@/components/app/navigation";
 import { useTranslations } from "next-intl";
-import { useRef, useState } from "react";
+import { use, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -38,6 +38,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { HiveContext } from "@/lib/client/hive-store";
 import { useHive } from "@/lib/client/hive-store";
 import { exportLocalData, importLocalData, removeLocalGroup, useHydrated } from "@/lib/client/local-groups";
 import { cn } from "@/lib/utils";
@@ -502,10 +503,12 @@ function ExportGroup({
   const actor = useActor();
   const errorMessage = useErrorMessage();
   const exportM = useMutation(trpc.groups.export.mutationOptions());
+  const hasPhotos = (use(HiveContext)?.data.photos?.rows.length ?? 0) > 0;
+  const [photos, setPhotos] = useState(false);
 
   async function download() {
     try {
-      const doc = await exportM.mutateAsync({ groupId: group.id, pin, actor: actor() });
+      const doc = await exportM.mutateAsync({ groupId: group.id, pin, actor: actor(), photos: hasPhotos && photos });
       const slug = group.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "group";
       downloadFile(JSON.stringify(doc, null, 2), `beekeep-${slug}-${new Date().toISOString().slice(0, 10)}.json`);
       toast.success(t("exportGroupDone"));
@@ -518,6 +521,12 @@ function ExportGroup({
 
   return (
     <Section title={t("exportGroup")} hint={t("exportGroupHint")} icon={<FileJsonIcon className="size-4" />}>
+      {hasPhotos && (
+        <label className="flex min-h-12 items-center gap-3 text-sm">
+          <input type="checkbox" className="size-6" checked={photos} onChange={(e) => setPhotos(e.target.checked)} />
+          {t("exportPhotos")}
+        </label>
+      )}
       <Button type="button" variant="outline" className="self-start" disabled={locked || exportM.isPending} onClick={download}>
         {exportM.isPending ? <Loader2Icon className="animate-spin" /> : <DownloadIcon />}
         {t("exportGroupButton")}

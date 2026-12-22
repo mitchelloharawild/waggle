@@ -4,6 +4,7 @@
  * The last run is kept in SystemState, so a late run catches up.
  */
 import { prisma } from "@/lib/db";
+import { removeGroupPhotos } from "@/lib/services/photos";
 import { sendSiteReminders, type ReminderRunResult } from "@/lib/services/reminders";
 import { refreshForecasts } from "@/lib/services/weather";
 import { processDueDeliveries, type DeliveryRunResult } from "@/lib/integrations/webhooks";
@@ -99,8 +100,13 @@ async function writeLastTick(now: Date): Promise<void> {
 
 /** Hard-delete groups soft-deleted more than 30 days ago (cascades to everything in them). */
 export async function purgeDeletedGroups(now = new Date()): Promise<number> {
-  const res = await prisma.group.deleteMany({ where: { deletedAt: { lt: new Date(now.getTime() - PURGE_AFTER_MS) } } });
-  return res.count;
+  const groups = await prisma.group.findMany({ where: { deletedAt: { lt: new Date(now.getTime() - PURGE_AFTER_MS) } }, select: { id: true } });
+  for (const { id } of groups) {
+    // Files first: if this stops halfway, the next run still finds the group.
+    await removeGroupPhotos(id);
+    await prisma.group.deleteMany({ where: { id } });
+  }
+  return groups.length;
 }
 
 /** Step 3: purge expired groups, finished deliveries and old notices. */

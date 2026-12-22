@@ -6,6 +6,7 @@ import { nanoid } from "nanoid";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { AppLink, navigate } from "@/components/app/navigation";
+import { Photos } from "@/components/hive/photos";
 import { action, Card, MessageScreen, Screen } from "@/components/hive/screen";
 import { useHive } from "@/lib/client/hive-store";
 import { daughtersOf, mothersOf, SETTLING_DAYS } from "@/lib/hive/lineage";
@@ -210,6 +211,7 @@ export function QueenScreen({ params: { queenId } }: { params: Record<string, st
           </button>
         </Card>
       )}
+      <Photos target={{ kind: "queen", id: queen.id }} />
       {reigns.length > 0 && <Traits queenId={queen.id} />}
       {!queen.endedAt &&
         (ending ? (

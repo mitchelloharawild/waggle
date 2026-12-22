@@ -160,6 +160,23 @@ group id, which is full access, so that is off for new groups.
 Group pages and tag pages send `Referrer-Policy: no-referrer` and are not
 indexed. An optional PIN guards settings.
 
+### Photos
+
+A photo belongs to an inspection, one of its answers, a hive event, a queen or
+an asset (`PhotoTarget` in `src/lib/photos.ts`). The phone shrinks it, keeps it
+in its own `photos` store and sends it with `POST /api/photos`
+(`src/lib/client/photos.ts`), only once its record has left the queue and is no
+longer a draft. The records never wait for it. `clientId` is also its id, so
+sending twice changes nothing. The server draws it again without metadata
+(`src/lib/services/photos.ts`).
+
+`GET /api/photos/{id}` wants the group's id in the `X-Group` header, so an
+`<img>` cannot use the address: `src/components/hive/photos.tsx` fetches the
+bytes. The snapshot lists every photo, with small copies of those in each
+colony's latest inspection. Without `photos` in the snapshot, nothing about
+photos is drawn. An import creates the records first; the phone then sends the
+pictures through the same queue.
+
 ## 8. Weather
 
 The server fetches forecasts from Open-Meteo by rounded location and stores

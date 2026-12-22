@@ -17,6 +17,9 @@ const optionalString = z
   .optional()
   .transform((v) => (v === undefined || v.trim() === "" ? undefined : v.trim()));
 
+/** A positive number. */
+const limit = (defaultValue: number, max = Infinity) => optionalString.transform((v) => v ?? defaultValue).pipe(z.coerce.number<string | number>().positive().max(max));
+
 const serverEnvSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   /** Postgres URL, or `file:...` for SQLite. Only required when the DB is used. */
@@ -39,6 +42,11 @@ const serverEnvSchema = z.object({
   WEATHER_API_KEY: optionalString,
   /** Photos (docs/DEPLOYMENT.md). Needs a lasting disk. */
   PHOTOS_ENABLED: bool(false),
+  PHOTOS_DIR: optionalString.transform((v) => v ?? "./data/photos"),
+  PHOTOS_PER_RECORD: limit(6),
+  /** Per photo, after resizing. Next.js cuts bodies off at 10 MB. */
+  PHOTO_MAX_MB: limit(2, 8),
+  PHOTOS_GROUP_MB: limit(500),
   /** "plausible" or "umami" (with ANALYTICS_SITE_ID); undefined disables analytics. Read by src/lib/analytics.ts. */
   ANALYTICS_PROVIDER: optionalString,
   /**

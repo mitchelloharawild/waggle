@@ -10,7 +10,7 @@ vi.mock("@/lib/db", () => ({
   prisma: {
     systemState: { findUnique: mocks.findUnique, upsert: mocks.upsert },
     site: { findMany: mocks.sites },
-    group: { deleteMany: vi.fn(async () => ({ count: 0 })) },
+    group: { findMany: vi.fn(async () => []), deleteMany: vi.fn(async () => ({ count: 0 })) },
     webhookDelivery: { findMany: vi.fn(async () => []), deleteMany: vi.fn(async () => ({ count: 0 })) },
     siteReminder: { deleteMany: vi.fn(async () => ({ count: 0 })) },
   },

@@ -2,8 +2,9 @@
 
 /** The questions of an inspection by section, for a new one and for a correction. */
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { ChoiceRow, NumberRow } from "@/components/hive/answer-row";
+import { Photos } from "@/components/hive/photos";
 import { action, Card, CollapsedSection } from "@/components/hive/screen";
 import { isFlagged, isFound, markNothingElse, PESTS_SECTION_KEY, pestsList, TROPILAELAPS_KEY, type AnswerState } from "@/lib/hive/answers";
 import type { VarroaDue } from "@/lib/hive/schedule";
@@ -33,6 +34,10 @@ export interface FieldsProps {
   varroa: VarroaDue | null;
   /** Takes back an answer that was already saved. */
   onClear?: (questionId: string) => void;
+  /** The inspection that photos of a pest are added to. */
+  inspectionId: string;
+  /** Runs before a photo is stored. */
+  beforePhoto?: () => Promise<void>;
   /** Placed after the sections that are always open. */
   children?: React.ReactNode;
 }
@@ -168,7 +173,17 @@ function PestsSection(props: FieldsProps & { title: string; open: boolean; onTog
     </VarroaRow>
   );
   const rows = (items: QuestionRow[]) =>
-    items.map((q) => (q.kind === "varroa" ? varroaRow(q) : <AnswerRow key={q.id} {...props} question={q} compact />));
+    items.map((q) => (
+      <Fragment key={q.id}>
+        {q.kind === "varroa" ? varroaRow(q) : <AnswerRow {...props} question={q} compact />}
+        <Photos
+          target={{ kind: "answer", id: props.inspectionId, questionId: q.id }}
+          of={q.label}
+          offer={isFound(q, entered(q, shown(q).value)) && shown(q).checked}
+          before={props.beforePhoto}
+        />
+      </Fragment>
+    ));
 
   const marked = answers.marked.length > 0;
   /** Mark every untouched entry as looked for, or take that back. */

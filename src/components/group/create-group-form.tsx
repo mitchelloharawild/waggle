@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { enqueuePhotos } from "@/lib/client/photos";
 import { getDeviceId, setIdentity, touchGroup, useHydrated } from "@/lib/client/local-groups";
 import { useTRPC } from "@/trpc/client";
 import { useErrorMessage } from "./group-context";
@@ -157,8 +158,15 @@ function ImportGroup() {
 
   async function run(f: File) {
     let data: unknown;
+    let pictures: string[] = [];
     try {
       data = JSON.parse(await f.text());
+      const { photos } = (data ?? {}) as { photos?: { data?: string }[] };
+      // The pictures follow one at a time, after the records.
+      if (Array.isArray(photos)) {
+        pictures = photos.map((p) => p.data ?? "");
+        data = { ...(data as object), photos: photos.map((p) => ({ ...p, data: undefined })) };
+      }
     } catch {
       toast.error(te("IMPORT_INVALID"));
       return;
@@ -166,6 +174,12 @@ function ImportGroup() {
     try {
       const group = await importGroup.mutateAsync({ data, actor: { deviceId: getDeviceId() } });
       touchGroup({ id: group.id, name: group.name });
+      const sent = (data as { photos?: { takenAt: string }[] }).photos ?? [];
+      const queue = group.photoTargets.flatMap((target, i) => {
+        const bytes = target && pictures[i] ? Uint8Array.from(atob(pictures[i]), (c) => c.charCodeAt(0)) : null;
+        return target && bytes ? [{ target, takenAt: sent[i].takenAt, blob: new Blob([bytes], { type: "image/webp" }) }] : [];
+      });
+      if (queue.length > 0) await enqueuePhotos(group.id, queue).catch(() => toast.error(t("importPhotosFailed")));
       toast.success(t("imported"));
       if (group.reissuedTags > 0) toast.warning(t("importedReissued", { count: group.reissuedTags }));
       navigate(`/groups/${group.id}`);

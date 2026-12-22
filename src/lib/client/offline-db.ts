@@ -1,6 +1,7 @@
 /** The phone's IndexedDB, shared by the pages and the service worker. */
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import type { Submission } from "@/lib/hive/submission";
+import type { PhotoTarget } from "@/lib/photos";
 import type { Snapshot } from "@/lib/hive/types";
 
 /** One change waiting to be sent, or refused by the server. */
@@ -24,21 +25,37 @@ export interface Draft<T = unknown> {
   data: T;
 }
 
+/** One photo waiting to be sent, or refused by the server. */
+export interface PhotoItem {
+  clientId: string;
+  groupId: string;
+  target: PhotoTarget;
+  takenAt: string;
+  blob: Blob;
+  /** Server time it was stored. Kept until a newer snapshot lists it. */
+  sentAt: string | null;
+  refused: string | null;
+}
+
 interface OfflineDB extends DBSchema {
   snapshots: { key: string; value: Snapshot };
   queue: { key: number; value: QueueItem; indexes: { groupId: string } };
   drafts: { key: string; value: Draft; indexes: { groupId: string } };
+  photos: { key: string; value: PhotoItem; indexes: { groupId: string } };
 }
 
 let opened: Promise<IDBPDatabase<OfflineDB>> | null = null;
 
 /** Open the database, once per page. */
 export function offlineDb(): Promise<IDBPDatabase<OfflineDB>> {
-  opened ??= openDB<OfflineDB>("beekeep", 1, {
-    upgrade(db) {
-      db.createObjectStore("snapshots", { keyPath: "group.id" });
-      db.createObjectStore("queue", { keyPath: "seq", autoIncrement: true }).createIndex("groupId", "groupId");
-      db.createObjectStore("drafts", { keyPath: "key" }).createIndex("groupId", "groupId");
+  opened ??= openDB<OfflineDB>("beekeep", 2, {
+    upgrade(db, before) {
+      if (before < 1) {
+        db.createObjectStore("snapshots", { keyPath: "group.id" });
+        db.createObjectStore("queue", { keyPath: "seq", autoIncrement: true }).createIndex("groupId", "groupId");
+        db.createObjectStore("drafts", { keyPath: "key" }).createIndex("groupId", "groupId");
+      }
+      if (before < 2) db.createObjectStore("photos", { keyPath: "clientId" }).createIndex("groupId", "groupId");
     },
     // A newer version of the app needs the database: let go of it.
     blocking() {

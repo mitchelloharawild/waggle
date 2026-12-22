@@ -13,7 +13,7 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   // Native modules must not be bundled.
-  serverExternalPackages: ["better-sqlite3", "web-push"],
+  serverExternalPackages: ["better-sqlite3", "sharp", "web-push"],
   // The service worker (src/app/sw.js/route.ts, prerendered at build time)
   // must never be served stale, and may control the whole origin. The route
   // sets these too; this also covers platforms that serve the prerendered

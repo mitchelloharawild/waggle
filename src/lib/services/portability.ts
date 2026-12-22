@@ -12,11 +12,14 @@ import { z, ZodError } from "zod";
 import { Prisma } from "@/generated/prisma/client";
 import { logActivity, type Actor } from "@/lib/activity";
 import { prisma } from "@/lib/db";
+import type { PhotoTarget } from "@/lib/photos";
+import { env } from "@/lib/env";
 import { DomainError } from "@/lib/errors";
 import { ASSET_KINDS, ASSET_STATUSES, DEPTHS, HIVE_DRAWINGS } from "@/lib/hive/types";
 import { STAGES } from "@/lib/hive/schedule";
 import { isPlausibleTagToken, newGroupId, newTagToken } from "@/lib/ids";
 import { colourSchema, memberNameSchema, requireGroup, timezoneSchema } from "@/lib/services/groups";
+import { exportPhotos } from "@/lib/services/photos";
 import { toWire } from "@/lib/services/hive";
 import { goodDaySchema } from "@/lib/services/sites";
 import { assertLocationsAllowed } from "@/lib/services/weather";
@@ -233,6 +236,16 @@ type Row = Record<string, unknown>;
 const NAMES = Object.keys(TABLES) as TableName[];
 const MAX_ROWS = 200_000;
 
+const photoSchema = z.object({
+  inspectionId: ref,
+  answerId: ref,
+  eventId: ref,
+  queenId: ref,
+  assetId: ref,
+  takenAt: date,
+});
+const PHOTO_REFS = ["inspectionId", "answerId", "eventId", "queenId", "assetId"] as const;
+
 export const groupExportSchema = z.object({
   format: z.literal(GROUP_EXPORT_FORMAT),
   version: z.literal(GROUP_EXPORT_VERSION),
@@ -241,6 +254,8 @@ export const groupExportSchema = z.object({
   ...(Object.fromEntries(NAMES.map((n) => [n, z.array(TABLES[n].row).max(MAX_ROWS)])) as {
     [K in TableName]: z.ZodArray<(typeof TABLES)[K]["row"]>;
   }),
+  /** Only when asked for. The phone takes the pictures out and sends them one at a time after the import. */
+  photos: z.array(photoSchema).max(20_000).optional(),
 });
 export type GroupExport = z.output<typeof groupExportSchema>;
 
@@ -275,11 +290,14 @@ export function parseGroupExport(input: unknown): GroupExport {
       }
     }
   }
+  for (const photo of doc.photos ?? []) {
+    if (PHOTO_REFS.some((key) => photo[key] !== null && !known.has(photo[key]))) throw new DomainError("BAD_REQUEST", "IMPORT_INVALID", "photos: unknown row");
+  }
   return doc;
 }
 
-/** Export a group. Callers check the settings PIN. */
-export async function exportGroup(groupId: string) {
+/** Export a group, with its photos if asked. Callers check the settings PIN. */
+export async function exportGroup(groupId: string, opts: { photos?: boolean } = {}) {
   const group = await requireGroup(groupId);
   const byId = { orderBy: { id: "asc" } } as const;
   const inColony = { where: { colony: { groupId } }, ...byId };
@@ -318,13 +336,14 @@ export async function exportGroup(groupId: string) {
     exportedAt: new Date().toISOString(),
     group: { name: group.name, timezone: group.timezone, joinFromTag: group.joinFromTag },
     ...tables,
+    ...(opts.photos && env().PHOTOS_ENABLED ? { photos: await exportPhotos(groupId) } : {}),
   } as unknown as GroupExport;
 }
 
 /** Rows per insert, under SQLite's limit on bound values. */
 const CHUNK = 500;
 
-/** Create a new group from a document. Says how many tags got a new token because theirs was taken here. */
+/** Create a new group from a document. Says how many tags got a new token because theirs was taken here, and what each photo belongs to. */
 export async function importGroup(input: unknown, actor: Actor, client: string) {
   const doc = parseGroupExport(input);
   await assertLocationsAllowed(client, doc.sites.flatMap(({ lat, lon }) => (lat !== null && lon !== null ? [{ lat, lon }] : [])));
@@ -348,7 +367,7 @@ export async function importGroup(input: unknown, actor: Actor, client: string) 
     });
   const inGroup = (rows: Row[]) => rows.map((r) => ({ ...r, groupId }));
 
-  return prisma.$transaction(
+  const imported = await prisma.$transaction(
     async (tx) => {
       const group = await tx.group.create({
         // Joining by scanning a tag has to be allowed again here.
@@ -404,4 +423,14 @@ export async function importGroup(input: unknown, actor: Actor, client: string) 
     },
     { timeout: 120_000, maxWait: 10_000 },
   );
+  /** What each photo of the file belongs to here, in the same order. */
+  const photoTargets = (doc.photos ?? []).map((p): PhotoTarget | null => {
+    const answer = doc.answers.find((a) => a.id === p.answerId);
+    if (answer) return { kind: "answer", id: ids.get(answer.inspectionId)!, questionId: ids.get(answer.questionId)! };
+    if (p.inspectionId) return { kind: "inspection", id: ids.get(p.inspectionId)! };
+    if (p.eventId) return { kind: "event", id: ids.get(p.eventId)! };
+    if (p.queenId) return { kind: "queen", id: ids.get(p.queenId)! };
+    return p.assetId ? { kind: "asset", id: ids.get(p.assetId)! } : null;
+  });
+  return { ...imported, photoTargets };
 }

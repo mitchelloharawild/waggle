@@ -66,7 +66,9 @@ RUN apt-get update \
 ENV NODE_ENV=production \
   PORT=3000 \
   HOSTNAME=0.0.0.0 \
-  ENABLE_INTERNAL_CRON=true
+  ENABLE_INTERNAL_CRON=true \
+  PHOTOS_ENABLED=true \
+  PHOTOS_DIR=/data/photos
 
 COPY --from=builder --chown=beekeep:beekeep /app/.next/standalone ./
 COPY --from=builder --chown=beekeep:beekeep /app/.next/static ./.next/static

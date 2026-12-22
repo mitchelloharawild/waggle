@@ -3,6 +3,7 @@
 /** One inspection: just saved, or opened from the history. */
 import { useNow, useTranslations } from "next-intl";
 import { AppLink, useLocation } from "@/components/app/navigation";
+import { Photos } from "@/components/hive/photos";
 import { action, Card, LoadingScreen, MessageScreen, Screen } from "@/components/hive/screen";
 import { useHive } from "@/lib/client/hive-store";
 import type { QueueItem } from "@/lib/client/offline-db";
@@ -160,13 +161,19 @@ function SavedInspectionScreen({ inspection, colony, problems }: { inspection: I
       {shown.map(({ section, rows }) => (
         <Card key={section.id} title={section.title}>
           <SectionAnswers rows={rows} timezone={site?.timezone ?? data.group.timezone} />
+          {rows.map(({ question }) => (
+            <Photos key={question.id} target={{ kind: "answer", id: inspection.id, questionId: question.id }} of={question.label} offer={false} />
+          ))}
         </Card>
       ))}
       {inspection.events.length > 0 && (
         <Card title={t("changes")}>
           <ul className="flex flex-col gap-2">
             {inspection.events.map((e) => (
-              <li key={e.id}>{eventText(e)}</li>
+              <li key={e.id} className="flex flex-col gap-2">
+                {eventText(e)}
+                <Photos target={{ kind: "event", id: e.id }} of={eventText(e)} offer={false} />
+              </li>
             ))}
           </ul>
         </Card>
@@ -176,6 +183,7 @@ function SavedInspectionScreen({ inspection, colony, problems }: { inspection: I
           <p className="break-words whitespace-pre-line">{inspection.nextNote}</p>
         </Card>
       )}
+      <Photos target={{ kind: "inspection", id: inspection.id }} />
       <AppLink href={`${base}/inspections/${inspection.id}/edit`} className={action()}>
         {t("edit")}
       </AppLink>

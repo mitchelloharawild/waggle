@@ -153,6 +153,8 @@ reports the HTTP status it got back. On an instance with
 `WEBHOOK_ALLOW_PRIVATE_NETWORKS=false` it only reports "delivered" or
 "failed", so it can't be used to probe hosts and ports.
 
+With `?photos=true` the file also holds the group's photos, up to 100 MB.
+
 ### Request
 
 ```

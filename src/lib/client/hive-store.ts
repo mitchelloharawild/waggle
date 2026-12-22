@@ -9,7 +9,9 @@ import { CHANGED } from "@/components/app/navigation";
 import { applyPending } from "@/lib/hive/pending";
 import type { Submission } from "@/lib/hive/submission";
 import { SNAPSHOT_VERSION, type Snapshot } from "@/lib/hive/types";
-import { offlineDb, type QueueItem } from "./offline-db";
+import type { PhotoTarget } from "@/lib/photos";
+import { offlineDb, type PhotoItem, type QueueItem } from "./offline-db";
+import { deleteFromServer, dropPhotosOf, enqueuePhotos, sendPhotos } from "./photos";
 import { announce, enqueue, fetchSnapshot, onAnnounce, requestSync, sendDirectly, sendQueue, storeSnapshot } from "./sync";
 
 export interface HiveView {
@@ -21,11 +23,13 @@ export interface HiveView {
   waiting: QueueItem[];
   /** Changes the server refused. */
   refused: QueueItem[];
+  /** Photos on this phone that the snapshot does not list yet, refused ones included. */
+  photos: PhotoItem[];
   /** Whether the server answered last time. */
   online: boolean;
 }
 
-const LOADING: HiveView = { status: "loading", data: null, waiting: [], refused: [], online: true };
+const LOADING: HiveView = { status: "loading", data: null, waiting: [], refused: [], photos: [], online: true };
 const REFRESH_MS = 60_000;
 
 /** One group's data, shared by every component on the page. */
@@ -49,9 +53,9 @@ export class HiveStore {
 
   /** Read this phone's copy again. Never throws: a browser that refuses storage leaves the copy in memory. */
   async load(change: Partial<Pick<HiveView, "online" | "status">> = {}): Promise<void> {
-    const [stored, queue] = await offlineDb()
-      .then((db) => Promise.all([db.get("snapshots", this.groupId), db.getAllFromIndex("queue", "groupId", this.groupId)]))
-      .catch((): [undefined, QueueItem[]] => [undefined, []]);
+    const [stored, queue, photos] = await offlineDb()
+      .then((db) => Promise.all([db.get("snapshots", this.groupId), db.getAllFromIndex("queue", "groupId", this.groupId), db.getAllFromIndex("photos", "groupId", this.groupId)]))
+      .catch((): [undefined, QueueItem[], PhotoItem[]] => [undefined, [], []]);
     if (stored && stored.version !== SNAPSHOT_VERSION && this.base) this.reloadOnMove();
     else this.base = stored?.version === SNAPSHOT_VERSION ? stored : null;
     if (this.unstored && (!this.base || this.base.generatedAt < this.unstored.generatedAt)) this.base = this.unstored;
@@ -62,6 +66,7 @@ export class HiveStore {
       data: base && applyPending(base, active.map((q) => q.item)),
       waiting: active.filter((q) => !q.sentAt),
       refused: queue.filter((q) => q.refused),
+      photos,
       online: change.online ?? this.view.online,
     };
     if (change.status === "gone") this.view = { ...this.view, status: "gone" };
@@ -105,6 +110,40 @@ export class HiveStore {
       status: fetched === "gone" ? "gone" : typeof fetched === "string" && !this.base ? "missing" : undefined,
     });
     announce(this.groupId);
+    // Not waited for: records come first, and an upload takes a while.
+    void sendPhotos()
+      .then((photos) => (photos.groupIds.includes(this.groupId) ? this.refresh() : undefined))
+      .catch(() => {});
+  }
+
+  /** Add photos to a record. Throws when this browser will not store them. */
+  async addPhotos(photos: { target: PhotoTarget; takenAt: string; blob: Blob }[]): Promise<void> {
+    await enqueuePhotos(this.groupId, photos);
+    await this.load();
+    announce(this.groupId);
+    void requestSync();
+    void this.refresh().catch(() => {});
+  }
+
+  /** Delete a photo here and on the server. Throws without reception, unless it was never sent. */
+  async deletePhoto(id: string): Promise<void> {
+    const db = await offlineDb();
+    const local = await db.get("photos", id);
+    if (!local || local.sentAt) await deleteFromServer(this.groupId, id);
+    await db.delete("photos", id);
+    await this.load();
+    announce(this.groupId);
+    if (!local || local.sentAt) await this.refresh();
+  }
+
+  /** Try a refused photo again. */
+  async retryPhoto(id: string): Promise<void> {
+    const tx = (await offlineDb()).transaction("photos", "readwrite");
+    const photo = await tx.store.get(id);
+    if (photo) await tx.store.put({ ...photo, refused: null });
+    await tx.done;
+    await this.load();
+    await this.refresh();
   }
 
   /** Save changes. They show at once and are sent when there is reception. Throws when they are stored nowhere. */
@@ -136,8 +175,10 @@ export class HiveStore {
   /** Throw away a refused change. */
   async discard(seq: number): Promise<void> {
     const tx = (await offlineDb()).transaction("queue", "readwrite");
-    if ((await tx.store.get(seq))?.refused) await tx.store.delete(seq);
+    const entry = await tx.store.get(seq);
+    if (entry?.refused) await tx.store.delete(seq);
     await tx.done;
+    if (entry?.refused) await dropPhotosOf(this.groupId, [entry.clientId]);
     await this.load();
     announce(this.groupId);
   }

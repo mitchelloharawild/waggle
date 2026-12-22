@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { AppLink, navigate, useLocation } from "@/components/app/navigation";
 import { hivePieces, PieceDrawing } from "@/components/hive/hive-drawing";
+import { Photos } from "@/components/hive/photos";
 import { action, Card, MessageScreen, Screen } from "@/components/hive/screen";
 import { useHive } from "@/lib/client/hive-store";
 import { ASSET_KINDS, type AssetRow } from "@/lib/hive/types";
@@ -171,6 +172,7 @@ export function AssetScreen({ params: { assetId } }: { params: Record<string, st
           <p className="whitespace-pre-wrap">{asset.notes}</p>
         </Card>
       )}
+      <Photos target={{ kind: "asset", id: asset.id }} />
       <div className="grid grid-cols-2 gap-2.5">
         <button type="button" aria-expanded={open === "clean"} className={action({ kind: "plain" })} onClick={() => toggle("clean")}>
           {t("recordCleaning")}

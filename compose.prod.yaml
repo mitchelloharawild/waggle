@@ -22,8 +22,13 @@ services:
       ALLOW_JOIN_FROM_TAG_DEFAULT: ${ALLOW_JOIN_FROM_TAG_DEFAULT:-false}
       ANALYTICS_PROVIDER: ${ANALYTICS_PROVIDER:-}
       WEBHOOK_ALLOW_PRIVATE_NETWORKS: ${WEBHOOK_ALLOW_PRIVATE_NETWORKS:-false}
+      PHOTOS_ENABLED: ${PHOTOS_ENABLED:-true}
+      PHOTOS_GROUP_MB: ${PHOTOS_GROUP_MB:-500}
       WEATHER_ENABLED: ${WEATHER_ENABLED:-true}
       RATE_LIMIT_PROXY_HOPS: ${RATE_LIMIT_PROXY_HOPS:-1}
+    volumes:
+      # Photos.
+      - app-data:/data
     depends_on:
       db:
         condition: service_healthy
@@ -44,4 +49,5 @@ services:
       - db-data:/var/lib/postgresql/data
 
 volumes:
+  app-data:
   db-data:

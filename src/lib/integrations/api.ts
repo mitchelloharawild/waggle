@@ -32,6 +32,14 @@ const MESSAGES: Record<string, string> = {
   ID_TAKEN: "That id is already used.",
   INVALID_JSON: "The request body is not valid JSON.",
   VALIDATION_FAILED: "The request body is invalid.",
+  LENGTH_REQUIRED: "Send the Content-Length header.",
+  PHOTO_INVALID: "The file is not a JPEG, PNG or WebP picture.",
+  PHOTO_TOO_LARGE: "The photo is too large.",
+  PHOTOS_FULL: "This record has as many photos as it can hold.",
+  GROUP_PHOTOS_FULL: "The group has used all its space for photos.",
+  PHOTOS_OFF: "Photos are turned off on this server.",
+  PHOTOS_EXPORT_LIMIT: "The group has too many photos for one file.",
+  RECORD_MISSING: "The record this photo belongs to does not exist.",
   METHOD_NOT_ALLOWED: "Method not allowed.",
 };
 

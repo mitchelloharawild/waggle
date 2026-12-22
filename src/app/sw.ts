@@ -13,6 +13,7 @@ import type { PrecacheEntry, RouteMatchCallbackOptions, SerwistGlobalConfig } fr
 import { CacheFirst, ExpirationPlugin, NetworkFirst, NetworkOnly, Serwist, StaleWhileRevalidate } from "serwist";
 import { isAppPath } from "@/lib/app-path";
 import { APP_NAME } from "@/lib/app-name";
+import { sendPhotos } from "@/lib/client/photos";
 import { announce, refreshSnapshot, renewSnapshots, sendQueue, SYNC_TAG } from "@/lib/client/sync";
 
 declare global {
@@ -150,8 +151,13 @@ self.addEventListener("sync", ((event: SyncEvent) => {
         await refreshSnapshot(groupId);
         announce(groupId);
       }
+      const photos = await sendPhotos();
+      for (const groupId of photos.groupIds) {
+        await refreshSnapshot(groupId);
+        announce(groupId);
+      }
       // Rejecting asks the browser to try again later.
-      if (!result.reached && !event.lastChance) throw new Error("Changes are still waiting");
+      if (!(result.reached && photos.reached) && !event.lastChance) throw new Error("Changes are still waiting");
     }),
   );
 }) as EventListener);

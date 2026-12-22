@@ -112,6 +112,7 @@ function EditForm({ inspection }: { inspection: InspectionView }) {
         onChange={setAnswers}
         onClear={(id) => setAnswers({ ...answers, touched: { ...answers.touched, [id]: null } })}
         varroa={null}
+        inspectionId={inspection.id}
       />
       <NoteCard value={note} onChange={setNote} />
       <button type="button" className={action()} disabled={saving || !timeOk} onClick={() => void save()}>

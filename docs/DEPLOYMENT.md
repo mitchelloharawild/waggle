@@ -51,6 +51,9 @@ than the installed app.
 | `WEATHER_ENABLED` | `true` | Forecasts and yearly averages. `false`: due dates only. See [Weather](#weather) |
 | `WEATHER_FORECAST_URL` / `WEATHER_CLIMATE_URL` | Open-Meteo's free service | Your own Open-Meteo server, or a paid plan's addresses |
 | `WEATHER_API_KEY` | | For a paid plan |
+| `PHOTOS_ENABLED` | `false` (image: `true`) | Photos of inspections, hives, queens and parts. Needs a disk that lasts. See [Photos](#photos) |
+| `PHOTOS_DIR` | `./data/photos` (image: `/data/photos`) | Where the files are kept |
+| `PHOTOS_PER_RECORD` / `PHOTO_MAX_MB` / `PHOTOS_GROUP_MB` | `6` / `2` / `500` | Photos of one record, size of one (8 at most), and space for one group |
 | `RATE_LIMIT_ENABLED` | `true` | |
 | `RATE_LIMIT_IP_HEADER` | `x-forwarded-for` (Vercel: `x-vercel-forwarded-for`) | Which header holds the client IP: `x-forwarded-for`, `x-real-ip`, `cf-connecting-ip`, `x-vercel-forwarded-for` or `none`. See [Rate limiting](#rate-limiting) |
 | `RATE_LIMIT_PROXY_HOPS` | `1` | With `x-forwarded-for`: trusted proxies that append to it |
@@ -69,6 +72,21 @@ of the cron job refreshes at most 30 cells, which stays below that. For more, us
 a paid plan or [run your own server](https://github.com/open-meteo/open-meteo).
 A client can add 20 places an hour that were not looked up before. The same limit
 applies to the places in an imported group.
+
+### Photos
+
+Photos are files in `PHOTOS_DIR`, one folder for each group. The server draws
+each picture again at 1600 px or less, so its location and other details are not
+kept. A file is only sent to a phone that knows the group.
+
+- Turn photos on only where the disk outlives a restart. In Docker that is the
+  `/data` volume, which both compose files keep. Leave them off on Vercel and
+  similar hosts.
+- Several replicas have to share the folder.
+- Back up the folder with the database. A group's export file can hold up to
+  100 MB of photos.
+- Deleting a photo removes its files. A deleted group's folder goes with the
+  group, 30 days later.
 
 ### VAPID keys
 
@@ -140,7 +158,8 @@ docker compose -f compose.sqlite.yaml up -d
 docker run -d -p 3000:3000 -v beekeep-data:/data ghcr.io/OWNER/beekeep
 ```
 
-Without `DATABASE_URL` the image uses `file:/data/beekeep.db`. Back up by
+Without `DATABASE_URL` the image uses `file:/data/beekeep.db`, and photos go
+to `/data/photos`. Back up by
 copying the volume while the container is stopped, or with
 `sqlite3 beekeep.db ".backup backup.db"` while it runs. The app turns on WAL
 mode at start-up.

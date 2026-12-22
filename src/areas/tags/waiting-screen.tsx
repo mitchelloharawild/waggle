@@ -6,10 +6,11 @@ import { useId, useState } from "react";
 import { toast } from "sonner";
 import { useAssetName, useDates } from "@/areas/inspect/text";
 import { AppLink } from "@/components/app/navigation";
+import { BlobPicture } from "@/components/hive/photos";
 import { action, Card, Screen } from "@/components/hive/screen";
 import { InstallPrompt } from "@/components/pwa/install-prompt";
 import { useHive } from "@/lib/client/hive-store";
-import type { QueueItem } from "@/lib/client/offline-db";
+import type { PhotoItem, QueueItem } from "@/lib/client/offline-db";
 import { currentNotices } from "@/lib/hive/notices";
 import type { Submission } from "@/lib/hive/submission";
 import { fromLocalInput, toLocalInput } from "@/lib/time";
@@ -21,7 +22,9 @@ const recordedAt = (item: Submission) => (item.kind === "inspection" ? item.inpu
 
 export function WaitingScreen() {
   const t = useTranslations("tags.waiting");
-  const { data, waiting, refused, online, store } = useHive();
+  const { data, waiting, refused, photos, online, store } = useHive();
+  const pictures = data.photos ? photos.filter((p) => !p.sentAt) : [];
+  const stuck = pictures.filter((p) => p.refused);
   const text = useChangeText();
   const dates = useDates(data.group.timezone);
   const name = useAssetName();
@@ -43,8 +46,12 @@ export function WaitingScreen() {
           ))}
         </section>
       )}
+      {stuck.map((photo) => (
+        <RefusedPhoto key={photo.clientId} photo={photo} />
+      ))}
       <Card title={t("waiting")}>
-        {waiting.length === 0 ? (
+        {pictures.length > stuck.length && <p>{t("photos", { count: pictures.length - stuck.length })}</p>}
+        {waiting.length === 0 && pictures.length > stuck.length ? null : waiting.length === 0 ? (
           <p>{t("nothing")}</p>
         ) : (
           <>
@@ -164,6 +171,38 @@ function RefusedCard({ entry }: { entry: QueueItem }) {
       <button type="button" className={cn(action({ kind: "quiet" }), "min-h-12")} onClick={download}>
         {t("download")}
       </button>
+    </Card>
+  );
+}
+
+/** A photo the server refused. Its record is not affected. */
+function RefusedPhoto({ photo }: { photo: PhotoItem }) {
+  const t = useTranslations("tags.waiting");
+  const errors = useTranslations("hive.errors");
+  const { data, store } = useHive();
+  const dates = useDates(data.group.timezone);
+  const failed = () => toast.error(errors("generic"));
+  const reason = photo.refused ?? "";
+  return (
+    <Card title={t("photo")} tone="problem">
+      <p>
+        {t("recorded", { at: dates.dateTime(photo.takenAt) })}
+        <br />
+        <strong>{errors.has(reason as never) ? errors(reason as never) : t("unknownReason", { reason })}</strong>
+      </p>
+      <BlobPicture blob={photo.blob} alt={t("photo")} className="max-h-60 self-start rounded-[10px]" />
+      <div className="grid grid-cols-2 gap-2.5">
+        <button type="button" className={action({ kind: "plain" })} onClick={() => void store.retryPhoto(photo.clientId).catch(failed)}>
+          {t("retry")}
+        </button>
+        <ConfirmButton
+          label={t("discard")}
+          title={t("discardPhoto")}
+          body={t("discardPhotoBody")}
+          keep={t("keep")}
+          onConfirm={() => void store.deletePhoto(photo.clientId).catch(failed)}
+        />
+      </div>
     </Card>
   );
 }

@@ -68,7 +68,8 @@
     "back": "Home",
     "yourName": "Your name",
     "yourNamePlaceholder": "Sam",
-    "yourNameRequired": "Add your name."
+    "yourNameRequired": "Add your name.",
+    "importPhotosFailed": "The photos could not be stored on this phone. The records were imported."
   },
   "identity": {
     "title": "Who are you?",
@@ -232,7 +233,8 @@
     "activity": "Activity",
     "privacy": "Privacy",
     "importLink": "Import a group file",
-    "importLinkHint": "Makes a new group from a file."
+    "importLinkHint": "Makes a new group from a file.",
+    "exportPhotos": "Include the photos"
   },
   "notFound": {
     "title": "Group not found",

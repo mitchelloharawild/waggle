@@ -33,6 +33,7 @@ const RULES: Array<{ match: (pathname: string) => number; rule: RateLimitRule }>
     match: (p) => trpcProcedures(p).filter((x) => x === "groups.create").length,
     rule: { name: "create", limit: 10, windowMs: 10 * minute },
   },
+  { match: (p) => (p.startsWith("/api/photos") ? 1 : 0), rule: { name: "photos", limit: 300, windowMs: minute } },
   { match: (p) => (p.startsWith("/api/v1/") ? 1 : 0), rule: { name: "api", limit: 120, windowMs: minute } },
 ];
 
@@ -75,5 +76,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/t/:path*", "/api/offline/:path*", "/api/v1/:path*", "/api/trpc/:path*"],
+  matcher: ["/t/:path*", "/api/offline/:path*", "/api/photos/:path*", "/api/v1/:path*", "/api/trpc/:path*"],
 };
