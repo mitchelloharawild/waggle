@@ -51,6 +51,22 @@ export function useDraft(groupId: string, colonyId: string, tagId: string | null
     };
   }, [groupId, colonyId, start]);
 
+  // Another tab, such as one opened by scanning a box, may have changed, saved or discarded it.
+  useEffect(() => {
+    const again = async () => {
+      const before = current.current;
+      if (document.visibilityState !== "visible" || !stored || !before) return;
+      const found = await readDraft(groupId, colonyId);
+      if (current.current !== before) return;
+      if (!found) return start();
+      current.current = found;
+      setDraft(found);
+    };
+    const listener = () => void again().catch(() => {});
+    document.addEventListener("visibilitychange", listener);
+    return () => document.removeEventListener("visibilitychange", listener);
+  }, [groupId, colonyId, stored, start]);
+
   /** Change the draft and store it. */
   const change = useCallback(
     async (patch: Partial<InspectionDraft>) => {

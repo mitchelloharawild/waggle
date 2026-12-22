@@ -5,6 +5,7 @@ import {
   FINGERPRINT_LENGTH,
   groupFingerprint,
   matchGroupByFingerprint,
+  scannedToken,
   sha256Hex,
 } from "./tags";
 
@@ -43,5 +44,25 @@ describe("groupFingerprint", () => {
     expect(matchGroupByFingerprint(groupFingerprint(ids[1]), ids)).toBe(ids[1]);
     expect(matchGroupByFingerprint(groupFingerprint(newGroupId()), ids)).toBeNull();
     expect(matchGroupByFingerprint(groupFingerprint(ids[0]), [])).toBeNull();
+  });
+});
+
+describe("scannedToken", () => {
+  it("accepts only this server's tag addresses", () => {
+    const read = (text: string) => scannedToken(text, "https://bees.example");
+    expect(read("https://bees.example/t/abc123def456")).toBe("abc123def456");
+    expect(read(" https://bees.example/t/abc123def456/ ")).toBe("abc123def456");
+    for (const other of [
+      "https://bees.example.evil.test/t/abc123def456",
+      "https://bees.example@evil.test/t/abc123def456",
+      "http://bees.example/t/abc123def456",
+      "https://bees.example/groups/abc123def456",
+      "https://bees.example/t/abc/../../groups/x",
+      "javascript:alert(1)",
+      "/t/abc123def456",
+      "014",
+    ]) {
+      expect(read(other)).toBeNull();
+    }
   });
 });

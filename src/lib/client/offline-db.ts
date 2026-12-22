@@ -13,7 +13,7 @@ export interface QueueItem {
   queuedAt: string;
   /** Server time it was accepted. Kept until a newer snapshot includes it. */
   sentAt: string | null;
-  /** Why the server refused it. Kept until someone edits, retries or discards it. */
+  /** Why the server refused it. Kept until someone retries or discards it. */
   refused: string | null;
 }
 
@@ -39,6 +39,11 @@ export function offlineDb(): Promise<IDBPDatabase<OfflineDB>> {
       db.createObjectStore("snapshots", { keyPath: "group.id" });
       db.createObjectStore("queue", { keyPath: "seq", autoIncrement: true }).createIndex("groupId", "groupId");
       db.createObjectStore("drafts", { keyPath: "key" }).createIndex("groupId", "groupId");
+    },
+    // A newer version of the app needs the database: let go of it.
+    blocking() {
+      void opened?.then((db) => db.close());
+      opened = null;
     },
     terminated() {
       opened = null;
