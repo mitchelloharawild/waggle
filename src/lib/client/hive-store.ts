@@ -164,14 +164,16 @@ export function useHiveStore(groupId: string): HiveView {
     const stop = onAnnounce((id) => {
       if (id === groupId) void store.load();
     });
+    // A run that is failing for want of reception would not try again by itself.
+    const back = () => void store.refresh().catch(() => {});
     const lost = () => void store.load({ online: false });
-    window.addEventListener("online", sync);
+    window.addEventListener("online", back);
     window.addEventListener("offline", lost);
     document.addEventListener("visibilitychange", sync);
     return () => {
       clearInterval(timer);
       stop();
-      window.removeEventListener("online", sync);
+      window.removeEventListener("online", back);
       window.removeEventListener("offline", lost);
       document.removeEventListener("visibilitychange", sync);
     };
