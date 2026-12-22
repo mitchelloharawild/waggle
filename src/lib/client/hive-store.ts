@@ -68,6 +68,12 @@ export class HiveStore {
     return this.running;
   }
 
+  /** Fetch a snapshot that surely holds a change just made on the server. A run already going may be older. */
+  async refresh(): Promise<void> {
+    await this.running?.catch(() => {});
+    await this.sync();
+  }
+
   private async run() {
     const sent = await sendQueue();
     if (sent.groupIds.length) await this.load();
@@ -131,12 +137,15 @@ export function useHiveStore(groupId: string): HiveView {
     const stop = onAnnounce((id) => {
       if (id === groupId) void store.load().catch(() => {});
     });
+    const lost = () => void store.load({ online: false }).catch(() => {});
     window.addEventListener("online", sync);
+    window.addEventListener("offline", lost);
     document.addEventListener("visibilitychange", sync);
     return () => {
       clearInterval(timer);
       stop();
       window.removeEventListener("online", sync);
+      window.removeEventListener("offline", lost);
       document.removeEventListener("visibilitychange", sync);
     };
   }, [store, groupId]);

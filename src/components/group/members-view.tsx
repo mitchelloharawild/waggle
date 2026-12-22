@@ -43,7 +43,7 @@ export function MembersView() {
   const [name, setName] = useState("");
   const [editing, setEditing] = useState<GroupMember | null>(null);
 
-  const invalidate = () => store.sync();
+  const invalidate = () => store.refresh();
   const add = useMutation(trpc.groups.members.add.mutationOptions({ onSettled: invalidate }));
   const setArchived = useMutation(trpc.groups.members.setArchived.mutationOptions({ onSettled: invalidate }));
 
@@ -176,7 +176,7 @@ function EditMemberForm({ member, onClose }: { member: GroupMember; onClose: () 
   const [name, setName] = useState(member.name);
   const [colour, setColour] = useState<string | null>(member.colour);
   const update = useMutation(
-    trpc.groups.members.update.mutationOptions({ onSettled: () => store.sync() }),
+    trpc.groups.members.update.mutationOptions({ onSettled: () => store.refresh() }),
   );
 
   async function submit(e: React.FormEvent) {

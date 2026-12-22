@@ -3,12 +3,12 @@
 /** "Changes to the hive" in the inspection form. It collects events; the form submits them after its inspection. */
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
+import { useEventText } from "@/areas/inspect/event-text";
 import { action } from "@/components/hive/screen";
 import { useHive } from "@/lib/client/hive-store";
 import type { HiveEventInput } from "@/lib/hive/events";
 import { CHANGE_FORMS, changesFor, type ChangePath } from "./change-list";
 import { previewEvents, stillApplying, toEvents } from "./changes";
-import { useDescribeEvent } from "./describe";
 
 export function FormChanges({
   colonyId,
@@ -24,11 +24,12 @@ export function FormChanges({
   onChange: (events: HiveEventInput[]) => void;
 }) {
   const t = useTranslations("gear");
-  const describe = useDescribeEvent();
   const { data } = useHive();
   const [open, setOpen] = useState<ChangePath | null>(null);
   // Later changes build on earlier ones, such as an excluder under a box added a moment ago.
   const after = useMemo(() => previewEvents(data, stillApplying(data, value)).data, [data, value]);
+
+  const describe = useEventText(after);
 
   // The time of the inspection may be corrected after changes were chosen.
   useEffect(() => {
@@ -43,7 +44,7 @@ export function FormChanges({
       {value.length > 0 && (
         <ul aria-label={t("form.recorded")} className="flex flex-col divide-y">
           {value.map((event) => {
-            const text = describe(after, event);
+            const text = describe(event);
             return (
               <li key={event.clientId} className="flex min-h-14 items-center gap-3">
                 <span className="flex-1 font-bold">{text}</span>

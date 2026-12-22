@@ -77,6 +77,7 @@ When two phones move the same box, the later change wins and a notice shows.
 | `events.ts` | What each change does |
 | `resolve.ts` | Where a scan leads |
 | `schedule.ts` | Season stages, due dates, good days |
+| `visits.ts` | The next visit of every colony, from a snapshot. Used by the screens, reminders and the API |
 | `lineage.ts` | Mothers, daughters, traits by line |
 | `defaults.ts` | Built-in hive types and questions |
 
@@ -108,7 +109,7 @@ Each area owns a folder, a router and a message file:
 |---|---|---|
 | (nothing) | manage | All colonies |
 | `timing`, `timing/:siteId` | manage | When to inspect, and its settings |
-| `sites/new`, `sites/:siteId`, `questions`, `questions/:questionId` | manage | Sites and questions |
+| `sites/new`, `sites/:siteId`, `questions`, `questions/new`, `questions/:questionId`, `types` | manage | Sites, questions and hive types |
 | `members`, `settings`, `integrations`, `activity` | manage | The group |
 | `start` | gear | First run: a site, a colony, its first inspection |
 | `colonies/new` | gear | New colony (`?asset=` starts it in a box) |
@@ -142,10 +143,24 @@ indexed. An optional PIN guards settings.
 ## 8. Weather
 
 The server fetches forecasts from Open-Meteo by rounded location and stores
-them by that rounded cell, so sites close together share one row. Phones only
-ever see the copy in their snapshot. Without a forecast, due dates still show.
+them by that rounded cell, so sites close together share one row
+(`src/lib/services/weather.ts`). A forecast is fetched when it is over 3 hours
+old: by the cron tick, or after a phone asks for its snapshot. A failure keeps
+the old copy and is tried again after 10 minutes. Phones only ever see the copy
+in their snapshot. Without a forecast, due dates still show.
 
-## 9. Databases
+`sites.suggestStages` turns ten years of daily highs into suggested seasons.
+
+## 9. Reminders
+
+`sendSiteReminders()` runs with every cron tick. From 18:00 at a site it looks at
+tomorrow as if it were that day. If colonies are recommended for it, it sends
+the webhook event `visit.recommended`, Web Push, and ntfy or Apprise when set. A
+`SiteReminder` row per site and day makes sure it is sent once. The same colonies
+are not brought up again within 3 days. If no tick ran in the evening, the first
+one before 9:00 sends it.
+
+## 10. Databases
 
 One Prisma schema, Postgres or SQLite, with a migration history for each. See
 [Deployment](DEPLOYMENT.md#sqlite-how-it-works-and-trade-offs).

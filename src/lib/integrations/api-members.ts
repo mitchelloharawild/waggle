@@ -1,4 +1,4 @@
-/** Member lookup for REST/hook requests. OWNED BY: Agent C. */
+/** Member lookup for REST requests. */
 import { prisma } from "@/lib/db";
 import { DomainError } from "@/lib/errors";
 import { matchMember } from "@/lib/integrations/member-match";

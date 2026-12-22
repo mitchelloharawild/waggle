@@ -342,33 +342,6 @@
       "amountExample": "2"
     }
   },
-  "did": {
-    "added": "Added {part}",
-    "removed": "Took out {part}",
-    "moved": "Moved to {parts}",
-    "excluder": "Queen excluder below {part}",
-    "noExcluder": "Queen excluder removed",
-    "split": "Split off {name}",
-    "combined": "Combined into {name}",
-    "swarmed": "Swarmed",
-    "swarmCaught": "Swarmed. Caught as {name}",
-    "ended": {
-      "died": "Colony died",
-      "swarmed": "Every bee left",
-      "sold": "Colony sold"
-    },
-    "updated": "Name or type changed",
-    "site": "Moved to {name}",
-    "noSite": "Moved away from its site",
-    "queen": "New queen, {name}",
-    "queenEnded": "The queen is gone",
-    "treated": "Treated with {product}",
-    "treatmentRemoved": "Took out {product}",
-    "fed": "{detail, select, none {Fed} other {Fed: {detail}}}",
-    "harvested": "{detail, select, none {Harvested} other {Harvested: {detail}}}",
-    "trap": "{detail, select, none {Set a trap} other {Set a trap: {detail}}}",
-    "other": "Changed the hive"
-  },
   "form": {
     "recorded": "Changes in this inspection",
     "undo": "Undo",

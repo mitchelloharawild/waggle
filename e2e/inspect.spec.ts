@@ -1,0 +1,229 @@
+import { expect, test, type Page } from "@playwright/test";
+import { join, seedGroup, type Seeded } from "./seed";
+
+const colonyPath = (seeded: Seeded, name: string) => `/groups/${seeded.groupId}/colonies/${seeded.colonies[name]}`;
+const row = (page: Page, name: string) => page.getByRole("group", { name, exact: true });
+const section = (page: Page, name: string) => page.getByRole("button", { name: new RegExp(`^${name}`), expanded: false });
+
+interface Saved {
+  inspectedAt: string;
+  answers: { label: string; value: unknown; origin: string; observedAt: string | null }[];
+  events: { type: string }[];
+}
+
+/** The inspection on screen, as the server stored it. */
+async function onServer(page: Page, seeded: Seeded): Promise<Saved> {
+  const inspectionId = /inspections\/([^/?]+)/.exec(page.url())![1];
+  const input = encodeURIComponent(JSON.stringify({ json: { groupId: seeded.groupId, inspectionId } }));
+  const response = await page.request.get(`/api/trpc/inspections.get?input=${input}`);
+  expect(response.status()).toBe(200);
+  return (await response.json()).result.data.json;
+}
+
+test("the colony screen shows what to check, and no empty sensor areas", async ({ page }) => {
+  const seeded = await seedGroup();
+  await join(page, seeded);
+  await page.goto(`/t/${seeded.tags["014"]}`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Banksia");
+  await expect(page.getByText("Scanned Deep 014")).toBeVisible();
+  const check = page.getByRole("region", { name: "Check today" });
+  await expect(check).toContainText("Small hive beetle: medium");
+  await expect(check).toContainText("Up from low. First seen");
+  await expect(check).toContainText("Varroa test 8 days overdue");
+  await expect(check).toContainText("Bring a beetle trap for the top box");
+  await expect(page.getByText("Good day to inspect.")).toBeVisible();
+  await expect(page.getByText(/Inspection due today\.|Inspection .* overdue\./)).toBeVisible();
+  await expect(page.getByText("Best day: today.")).toBeVisible();
+  const sensors = page.getByRole("region", { name: "Sensors" });
+  await expect(sensors).toContainText("41.2 kg");
+  await expect(sensors).toContainText("61%");
+  await expect(sensors).toContainText("Weight up 3.4 kg since the last inspection");
+  for (const link of ["add", "move", "split", "combine", "requeen", "treat", "end"]) {
+    if (link === "add") await section(page, "Change the hive").click();
+    await expect(page.locator(`a[href="${colonyPath(seeded, "banksia")}/${link}"]`)).toBeVisible();
+  }
+
+  await page.goto(colonyPath(seeded, "wattle"));
+  await expect(sensors).toContainText("34.9 °C");
+  await expect(sensors.getByRole("listitem")).toHaveCount(1);
+  await page.goto(colonyPath(seeded, "grevillea"));
+  await expect(page.getByText("Room to grow: crowded")).toBeVisible();
+  await expect(sensors).toHaveCount(0);
+});
+
+test("only the quick checklist is open, and a routine visit saves from it", async ({ page }) => {
+  const seeded = await seedGroup();
+  await join(page, seeded);
+  await page.goto(colonyPath(seeded, "banksia"));
+  await page.getByRole("link", { name: "Start inspection" }).click();
+
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Inspect Banksia");
+  await expect(page.getByRole("region", { name: "Quick checklist" })).toBeVisible();
+  for (const name of ["Changes to the hive", "Pests and diseases", "Brood and food", "Queen and genetics"]) await expect(section(page, name)).toBeVisible();
+  await expect(page.getByRole("group")).toHaveCount(4);
+  await expect(section(page, "Pests and diseases")).toContainText("Small hive beetle medium. Chalkbrood low. Ants low. Varroa test overdue.");
+
+  // Every answer fits on one line, so the buttons keep their height.
+  for (const button of await page.getByRole("group").getByRole("button").all()) {
+    expect(await button.evaluate((el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getClientRects().length; })).toBe(1);
+  }
+
+  await row(page, "Eggs and larvae").getByRole("button", { name: "Yes" }).click();
+  await row(page, "Queen cells").getByRole("button", { name: "None" }).click();
+  await row(page, "Honey").getByRole("button", { name: "Medium, last time" }).click();
+  await expect(row(page, "Honey").getByRole("img", { name: "checked" })).toBeVisible();
+  await page.getByLabel("Note for next time").last().fill("Check the lid");
+  await page.getByRole("button", { name: "Save inspection" }).click();
+
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Banksia inspected");
+  await expect(page.getByText("Saved and uploaded.")).toBeVisible();
+  await expect(page.getByText("2 of 3 colonies done at Home site")).toBeVisible();
+
+  // The flagged pest was never touched, so it is carried and stays open.
+  const saved = await onServer(page, seeded);
+  const answer = (label: string) => saved.answers.find((a) => a.label === label);
+  expect(answer("Small hive beetle")).toMatchObject({ value: "medium", origin: "carried", observedAt: expect.any(String) });
+  expect(answer("Honey")).toMatchObject({ value: "medium", origin: "observed" });
+  expect(answer("Room to grow")).toMatchObject({ value: "filling", origin: "carried" });
+  expect(answer("Wax moth")).toMatchObject({ value: "none", origin: "default" });
+  expect(answer("Varroa")).toMatchObject({ value: null, origin: "unchecked" });
+  await page.goto(colonyPath(seeded, "banksia"));
+  const check = page.getByRole("region", { name: "Check today" });
+  await expect(check).toContainText("Small hive beetle: medium");
+  await expect(check).toContainText("Check the lid");
+});
+
+test("lists the pests found last time and keeps the others behind the button", async ({ page }) => {
+  const seeded = await seedGroup();
+  await join(page, seeded);
+  await page.goto(`${colonyPath(seeded, "banksia")}/inspect`);
+  await section(page, "Pests and diseases").click();
+  await expect(row(page, "Small hive beetle").getByRole("button", { name: "Medium, last time" })).toBeVisible();
+  await expect(row(page, "Ants").getByRole("button", { name: "Low, last time" })).toBeVisible();
+  await expect(page.getByText("Test 8 days overdue")).toBeVisible();
+  await expect(row(page, "Wax moth")).toHaveCount(0);
+  const more = page.getByRole("button", { name: /Found something else/ });
+  await expect(more).toContainText("9 more");
+  await more.click();
+  await expect(row(page, "Wax moth")).toBeVisible();
+  await expect(row(page, "Braula fly")).toBeVisible();
+
+  await row(page, "American foulbrood").getByRole("button", { name: "Suspect" }).click();
+  await expect(page.getByText("Contact your state apiary authority about this.")).toBeVisible();
+
+  // A test needs its count, and then offers what else a wash finds.
+  await page.getByRole("button", { name: "Wash", exact: true }).click();
+  await expect(page.getByText("Without a count, the test is not saved.")).toBeVisible();
+  for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "More: Mites counted" }).click();
+  await expect(page.getByText("1 mite per 100 bees")).toBeVisible();
+  await expect(row(page, "Tropilaelaps")).toBeVisible();
+
+  // Nothing was found in this one and its test is recent, so the full list shows at once.
+  await page.goto(`${colonyPath(seeded, "waratah")}/inspect`);
+  await section(page, "Pests and diseases").click();
+  await expect(row(page, "Wax moth")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Found something else/ })).toHaveCount(0);
+});
+
+test("a draft survives a reload, saves out of reception with the time of the visit, and is then gone", async ({ page, context }) => {
+  const seeded = await seedGroup();
+  await join(page, seeded);
+  const visit = new Date();
+  await page.clock.install({ time: visit });
+  await page.goto(`${colonyPath(seeded, "banksia")}/inspect`);
+  await context.setOffline(true);
+  await row(page, "Room to grow").getByRole("button", { name: "Crowded" }).click();
+  await page.getByLabel("Note for next time").last().fill("Bring a box");
+  await expect(page.getByText(/Draft saved/)).toBeVisible();
+  await page.clock.fastForward("02:00:00");
+  await page.reload();
+  await expect(row(page, "Room to grow").getByRole("button", { name: "Crowded", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByLabel("Note for next time").last()).toHaveValue("Bring a box");
+  await page.goto(colonyPath(seeded, "banksia"));
+  await page.getByRole("link", { name: "Continue inspection" }).click();
+  await page.getByRole("button", { name: "Save inspection" }).click();
+  await expect(page.getByText("Saved on this phone. It will upload when you have reception.")).toBeVisible();
+  await expect(page.getByText("Filling to crowded")).toBeVisible();
+  const savedAt = page.url();
+
+  await page.goto(`${colonyPath(seeded, "banksia")}/history`);
+  await expect(page.getByText("Room to grow crowded.")).toBeVisible();
+  await expect(page.getByText("Older records need reception.")).toBeVisible();
+  await page.goto(colonyPath(seeded, "banksia"));
+  await expect(page.getByRole("link", { name: "Start inspection" })).toBeVisible();
+
+  await context.setOffline(false);
+  await page.goto(savedAt);
+  await expect(page.getByText("Saved and uploaded.")).toBeVisible();
+  const { inspectedAt } = await onServer(page, seeded);
+  expect(Math.abs(Date.parse(inspectedAt) - visit.getTime())).toBeLessThan(5 * 60_000);
+});
+
+test("an edit keeps the original wording, and history reaches back to the start", async ({ page }) => {
+  const seeded = await seedGroup();
+  await join(page, seeded);
+  await page.goto(`${colonyPath(seeded, "banksia")}/history`);
+  await expect(page.getByText("Colony started")).toBeVisible();
+  await expect(page.getByText("Changed Deep 007 for Deep 014")).toBeVisible();
+  await section(page, "Trends").click();
+  await expect(page.getByRole("figure").filter({ hasText: "Frames of brood" })).toBeVisible();
+
+  // The questions are renamed after the inspection was made.
+  await page.route("**/api/offline/snapshot", async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    for (const q of body.questions) if (q.key === "honey") Object.assign(q, { label: "Stores", options: q.options.map((o: object) => ({ ...o, label: "New" })) });
+    await route.fulfill({ response, json: body });
+  });
+  await page.goto(colonyPath(seeded, "banksia"));
+  await page.getByRole("link", { name: "Details" }).click();
+  await page.getByRole("link", { name: "Edit" }).click();
+  await expect(row(page, "Honey").getByRole("button", { name: "Medium", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(row(page, "Stores")).toHaveCount(0);
+  await row(page, "Honey").getByRole("button", { name: "Full" }).click();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Banksia inspection");
+  await expect(page.locator("dl > div").filter({ hasText: "Honey" })).toContainText("Full");
+  await page.goto(`${colonyPath(seeded, "banksia")}/inspect`);
+  await expect(row(page, "Stores")).toBeVisible();
+});
+
+test("changes chosen in the form are kept in the draft and saved with the inspection", async ({ page }) => {
+  const seeded = await seedGroup();
+  await join(page, seeded);
+  await page.goto(`${colonyPath(seeded, "banksia")}/inspect`);
+  await row(page, "Honey").getByRole("button", { name: "Low" }).click();
+  await expect(page.getByText(/Draft saved/)).toBeVisible();
+  // Put a change in the stored draft, as the section "Changes to the hive" does.
+  await page.evaluate(
+    (colonyId) =>
+      new Promise<void>((resolve) => {
+        const open = indexedDB.open("beekeep");
+        open.onsuccess = () => {
+          const tx = open.result.transaction(["drafts", "snapshots"], "readwrite");
+          const snapshots = tx.objectStore("snapshots").getAll();
+          const drafts = tx.objectStore("drafts").getAll();
+          drafts.onsuccess = () => {
+            const [draft] = drafts.result;
+            const asset = snapshots.result[0].hive.assets.find((a: { code: string }) => a.code === "033");
+            const { startedAt, inspectionId } = draft.data;
+            draft.data.events = [{ clientId: "e2e-box-added-" + inspectionId, type: "box.added", at: startedAt, colonyId, inspectionId, data: { part: { assetId: asset.id } } }];
+            tx.objectStore("drafts").put(draft);
+          };
+          tx.oncomplete = () => {
+            open.result.close();
+            resolve();
+          };
+        };
+      }),
+    seeded.colonies.banksia,
+  );
+  await page.reload();
+  await expect(section(page, "Changes to the hive")).toContainText("1 change");
+  await page.getByRole("button", { name: "Save inspection" }).click();
+  await expect(page.locator("dl > div").filter({ hasText: "Added" })).toContainText("Ideal 033");
+  await expect(page.getByText("Saved and uploaded.")).toBeVisible();
+  expect((await onServer(page, seeded)).events).toMatchObject([{ type: "box.added" }]);
+  await page.goto(page.url().split("?")[0]);
+  await expect(page.getByText("Added Ideal 033")).toBeVisible();
+});

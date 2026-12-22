@@ -10,22 +10,31 @@ import { HomeView } from "@/components/group/home-view";
 import { MembersView } from "@/components/group/members-view";
 import { SettingsView } from "@/components/group/settings-view";
 import { Screen } from "@/components/hive/screen";
+import { useLocalGroups } from "@/lib/client/local-groups";
 import { IntegrationsView } from "@/components/integrations/integrations-view";
+
+/** Makes the smaller standard buttons and fields big enough for gloves. */
+const roomy = "flex flex-col [&_[data-slot=button]]:min-h-12 [&_[data-slot=button]]:min-w-12 [&_[data-slot=input]]:min-h-12 [&_[data-slot=select-trigger]]:min-h-12 [&_select]:min-h-12 [&_summary]:min-h-12 [&_summary]:py-3";
 
 function GroupPage({ title, children }: { title: string; children: React.ReactNode }) {
   const t = useTranslations("manage");
   return (
     <Screen title={title} link={{ href: `/groups/${useGroupId()}`, label: t("allColonies") }}>
-      <Suspense fallback={<p>{t("loading")}</p>}>{children}</Suspense>
+      <div className={roomy}>
+        <Suspense fallback={<p>{t("loading")}</p>}>{children}</Suspense>
+      </div>
     </Screen>
   );
 }
 
 export function HomeScreen() {
   const t = useTranslations("group.home");
+  const returning = useLocalGroups().length > 0;
   return (
-    <Screen title={t("yourGroups")} link={{ href: "/docs", label: t("docs") }}>
-      <HomeView />
+    <Screen title={t(returning ? "yourGroups" : "title")} eyebrow={!returning && t("eyebrow")} link={{ href: "/docs", label: t("docs") }}>
+      <div className={roomy}>
+        <HomeView />
+      </div>
     </Screen>
   );
 }
@@ -34,7 +43,9 @@ export function CreateGroupScreen() {
   const t = useTranslations("group.create");
   return (
     <Screen title={t("title")} link={{ href: "/", label: t("back") }}>
-      <CreateGroupForm />
+      <div className={roomy}>
+        <CreateGroupForm />
+      </div>
     </Screen>
   );
 }

@@ -12,7 +12,7 @@ export function isRetryable(err: unknown): boolean {
 /** Run a serializable transaction, starting again when a concurrent one conflicts. */
 export async function serializable<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
   let last: unknown;
-  for (let attempt = 0; attempt < 6; attempt++) {
+  for (let attempt = 0; attempt < 10; attempt++) {
     try {
       return await prisma.$transaction(fn, {
         isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
@@ -22,7 +22,7 @@ export async function serializable<T>(fn: (tx: Prisma.TransactionClient) => Prom
     } catch (err) {
       if (!isRetryable(err)) throw err;
       last = err;
-      await new Promise((resolve) => setTimeout(resolve, 15 * 2 ** attempt * (0.5 + Math.random())));
+      await new Promise((resolve) => setTimeout(resolve, Math.min(15 * 2 ** attempt, 500) * (0.5 + Math.random())));
     }
   }
   if (last instanceof Prisma.PrismaClientKnownRequestError && last.code === "P2002") throw new DomainError("CONFLICT", "ID_TAKEN");

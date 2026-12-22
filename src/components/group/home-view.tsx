@@ -61,12 +61,8 @@ export function HomeView() {
   if (returning) {
     return (
       <div className="flex flex-col gap-8 pb-8">
-        <section className="flex flex-col gap-4 pt-4 sm:pt-8">
-          <div className="flex flex-col gap-1">
-            <span className="text-xs font-semibold tracking-widest text-primary uppercase">{t("welcomeBack")}</span>
-            <h1 className="font-heading text-3xl font-bold tracking-tight sm:text-4xl">{t("yourGroups")}</h1>
-            <p className="text-muted-foreground">{t("yourGroupsHint", { count: groups.length })}</p>
-          </div>
+        <section className="flex flex-col gap-4">
+          <p className="text-muted-foreground">{t("yourGroupsHint", { count: groups.length })}</p>
           <GroupList groups={groups} />
         </section>
 
@@ -88,15 +84,18 @@ export function HomeView() {
         </section>
 
         {features}
+        <PrivacyLink />
       </div>
     );
   }
 
   return (
     <div className="flex flex-col gap-8 pb-8">
-      <section className="flex flex-col gap-4 pt-4 sm:pt-8">
-        <span className="text-xs font-semibold tracking-widest text-primary uppercase">{t("eyebrow")}</span>
-        <h1 className="font-heading text-4xl font-bold tracking-tight sm:text-5xl">{t("title")}</h1>
+      <section className="flex flex-col gap-4 pt-2">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/brand/wordmark.svg" alt="" className="w-full max-w-sm dark:hidden" />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/brand/wordmark-dark.svg" alt="" className="hidden w-full max-w-sm dark:block" />
         <p className="max-w-prose text-lg text-muted-foreground">{t("pitch")}</p>
         <div>
           <Button asChild size="lg" className="h-12 rounded-full px-6 text-base">
@@ -117,9 +116,6 @@ export function HomeView() {
           </div>
         ) : (
           <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed px-6 py-10 text-center">
-            <span className="text-4xl" aria-hidden>
-              🏠
-            </span>
             <p className="font-medium">{t("emptyTitle")}</p>
             <p className="max-w-sm text-sm text-muted-foreground">{t("emptyBody")}</p>
           </div>
@@ -129,7 +125,17 @@ export function HomeView() {
       <InstallPrompt />
 
       {features}
+      <PrivacyLink />
     </div>
+  );
+}
+
+function PrivacyLink() {
+  const t = useTranslations("group.home");
+  return (
+    <AppLink href="/docs/privacy" className="flex min-h-12 items-center self-start text-sm underline">
+      {t("privacy")}
+    </AppLink>
   );
 }
 

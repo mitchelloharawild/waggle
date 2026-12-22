@@ -207,3 +207,26 @@ test("the hive picker draws every built-in type", async ({ page }, info) => {
   }
   await picker.screenshot({ path: info.outputPath("hive-types.png") });
 });
+
+test("a change made in the inspection form can be undone, and is saved after the inspection", async ({ page, context }) => {
+  const seeded = await seedGroup();
+  await join(page, seeded);
+  await context.setOffline(true);
+  await open(page, seeded, `colonies/${seeded.colonies.banksia}/inspect`);
+  await page.getByRole("button", { name: /Changes to the hive/ }).click();
+  const recorded = page.getByRole("list", { name: "Changes in this inspection" });
+  for (const code of ["033", "031"]) {
+    await page.getByRole("button", { name: "Add box", exact: true }).click();
+    await page.getByRole("button", { name: new RegExp(code) }).click();
+    await page.getByRole("region", { name: "Add box" }).getByRole("button", { name: "Add it" }).click();
+    await expect(recorded).toContainText(code);
+  }
+  await recorded.getByRole("button", { name: /Undo.*031/ }).click();
+  await expect(recorded).not.toContainText("031");
+  await page.getByRole("button", { name: "Save inspection" }).click();
+  await context.setOffline(false);
+  await expect.poll(async () => hiveOf(await snapshot(page, seeded.groupId), "Banksia")).toEqual(["018", "014", "027", "033", "041"]);
+  const { inspections, hive } = await snapshot(page, seeded.groupId);
+  expect(inspections[seeded.colonies.banksia]).toBeTruthy();
+  expect(hive.placements.filter((p) => p.colonyId === seeded.colonies.banksia && hive.assets.find((a) => a.id === p.assetId)?.code === "031")).toEqual([]);
+});
