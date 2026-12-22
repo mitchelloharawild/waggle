@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { getDeviceId, touchGroup, useHydrated } from "@/lib/client/local-groups";
+import { getDeviceId, setIdentity, touchGroup, useHydrated } from "@/lib/client/local-groups";
 import { useTRPC } from "@/trpc/client";
 import { useErrorMessage } from "./group-context";
 import { MEMBER_COLOURS } from "./member-avatar";
@@ -21,10 +21,11 @@ export function CreateGroupForm() {
   const errorMessage = useErrorMessage();
   const hydrated = useHydrated();
   const [name, setName] = useState("");
+  const [me, setMe] = useState("");
   // null = the browser's timezone (only known after hydration).
   const [tzChoice, setTzChoice] = useState<string | null>(null);
   const timezone = tzChoice ?? (hydrated ? browserTimezone() : "UTC");
-  const [members, setMembers] = useState<string[]>(["", ""]);
+  const [members, setMembers] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
 
   const createGroup = useMutation(trpc.groups.create.mutationOptions());
@@ -35,21 +36,25 @@ export function CreateGroupForm() {
       toast.error(t("nameRequired"));
       return;
     }
+    if (!me.trim()) {
+      toast.error(t("yourNameRequired"));
+      return;
+    }
     setBusy(true);
     try {
       const deviceId = getDeviceId();
       const group = await createGroup.mutateAsync({
         name: name.trim(),
         timezone,
-        members: members
+        members: [me, ...members]
           .map((m) => m.trim())
           .filter(Boolean)
           .map((m, i) => ({ name: m, colour: MEMBER_COLOURS[(i * 5) % MEMBER_COLOURS.length] })),
         actor: { deviceId },
       });
-      touchGroup({ id: group.id, name: group.name });
+      setIdentity(group.id, group.members[0].id, group.name);
       toast.success(t("created"));
-      navigate(`/groups/${group.id}`);
+      navigate(`/groups/${group.id}/start`);
     } catch (err) {
       toast.error(errorMessage(err));
       setBusy(false);
@@ -60,10 +65,7 @@ export function CreateGroupForm() {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-6 pb-10">
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-3xl font-bold tracking-tight">{t("title")}</h1>
-        <p className="text-muted-foreground">{t("subtitle")}</p>
-      </div>
+      <p className="text-muted-foreground">{t("subtitle")}</p>
 
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="name">{t("name")}</Label>
@@ -75,6 +77,19 @@ export function CreateGroupForm() {
           maxLength={80}
           required
           autoFocus
+          className="h-12 text-base"
+        />
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="me">{t("yourName")}</Label>
+        <Input
+          id="me"
+          value={me}
+          onChange={(e) => setMe(e.target.value)}
+          placeholder={t("yourNamePlaceholder")}
+          maxLength={50}
+          required
           className="h-12 text-base"
         />
       </div>
@@ -96,16 +111,15 @@ export function CreateGroupForm() {
               placeholder={t("memberPlaceholder")}
               aria-label={t("memberPlaceholder")}
               maxLength={50}
-              className="h-11 text-base"
+              className="h-12 text-base"
             />
             <Button
               type="button"
               variant="ghost"
               size="icon-lg"
-              className="size-11"
+              className="size-12"
               aria-label={t("removeMember", { name: m || String(i + 1) })}
               onClick={() => setMembers((ms) => ms.filter((_, j) => j !== i))}
-              disabled={members.length <= 1}
             >
               <XIcon />
             </Button>
@@ -114,15 +128,15 @@ export function CreateGroupForm() {
         <Button
           type="button"
           variant="outline"
-          className="h-10 self-start"
+          className="h-12 self-start"
           onClick={() => setMembers((ms) => [...ms, ""])}
-          disabled={members.length >= 50}
+          disabled={members.length >= 49}
         >
           <PlusIcon /> {t("addMember")}
         </Button>
       </fieldset>
 
-      <Button type="submit" size="lg" className="h-12 rounded-full text-base" disabled={busy || !name.trim()}>
+      <Button type="submit" size="lg" className="h-12 rounded-full text-base" disabled={busy || !name.trim() || !me.trim()}>
         {busy && <Loader2Icon className="animate-spin" />}
         {busy ? t("creating") : t("submit")}
       </Button>

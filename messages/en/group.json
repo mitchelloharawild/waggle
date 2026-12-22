@@ -50,8 +50,8 @@
     "namePlaceholder": "Smith family bees",
     "timezone": "Timezone",
     "timezoneHint": "Used for dates, and for new sites.",
-    "members": "Who's in?",
-    "membersHint": "Just names. Everyone picks who they are when they open the link.",
+    "members": "Anyone else?",
+    "membersHint": "Just names. They pick who they are when they open the group's link.",
     "memberPlaceholder": "Name",
     "addMember": "Add person",
     "removeMember": "Remove {name}",
@@ -65,7 +65,10 @@
     "importing": "Importing…",
     "imported": "Group imported",
     "importedReissued": "{count, plural, one {# tag got a new code. Reprint its label.} other {# tags got new codes. Reprint their labels.}}",
-    "back": "Home"
+    "back": "Home",
+    "yourName": "Your name",
+    "yourNamePlaceholder": "Sam",
+    "yourNameRequired": "Add your name."
   },
   "identity": {
     "title": "Who are you?",
