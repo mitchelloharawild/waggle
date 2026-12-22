@@ -44,6 +44,7 @@ export function FirstRunScreen() {
       </Screen>
     );
   }
+  const placeless = sites.find((s) => s.lat === null);
   const colony = colonies.at(-1);
   if (!colony) {
     return (
@@ -59,6 +60,14 @@ export function FirstRunScreen() {
       <AppLink href={`${base}/colonies/${colony.id}/inspect`} className={action()}>
         {t("inspect")}
       </AppLink>
+      {placeless && (
+        <Card title={t("placeTitle", { site: placeless.name })}>
+          <p>{t("placeBody")}</p>
+          <AppLink href={`${base}/sites/${placeless.id}`} className={action({ kind: "plain" })}>
+            {t("place")}
+          </AppLink>
+        </Card>
+      )}
       <Card title={t("tagsTitle")}>
         <p>{t("tagsBody")}</p>
         <AppLink href={`${base}/tags`} className={action({ kind: "plain" })}>

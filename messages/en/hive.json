@@ -14,7 +14,8 @@
     "lastTime": "{answer}, last time",
     "notChecked": "Not checked",
     "fewer": "Fewer: {label}",
-    "more": "More: {label}"
+    "more": "More: {label}",
+    "usual": "{answer}, nothing reported"
   },
   "kinds": {
     "box": "Box",

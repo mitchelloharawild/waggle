@@ -186,6 +186,7 @@ test("an edit keeps the original wording, and history reaches back to the start"
   await expect(page.locator("dl > div").filter({ hasText: "Honey" })).toContainText("Full");
   await page.goto(`${colonyPath(seeded, "banksia")}/inspect`);
   await expect(row(page, "Stores")).toBeVisible();
+  await page.unrouteAll({ behavior: "ignoreErrors" });
 });
 
 test("changes chosen in the form are kept in the draft and saved with the inspection", async ({ page }) => {

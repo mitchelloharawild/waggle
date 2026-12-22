@@ -393,7 +393,10 @@
     "another": "Add another colony",
     "laterTitle": "Add a colony when you are ready",
     "laterDetail": "Inspections start from a colony.",
-    "addColony": "Add a colony"
+    "addColony": "Add a colony",
+    "placeTitle": "When to inspect at {site}",
+    "placeBody": "With its location, you see good days to visit and the right season.",
+    "place": "Set the location"
   },
   "assets": {
     "title": "Boxes and parts",
