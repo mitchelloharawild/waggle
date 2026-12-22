@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 /** How an answer button looks: chosen today, carried from last time, or neither. */
 const look = (state: "chosen" | "last" | "off") =>
   cn(
-    "min-w-0 flex-1 cursor-pointer rounded-[10px] px-0.5 text-[15px] leading-tight font-bold break-words",
+    "min-w-0 flex-1 cursor-pointer rounded-[10px] px-0.5 text-sm leading-tight break-words",
     state === "chosen" && "border-2 border-foreground bg-foreground text-background",
     state === "last" && "border-2 border-dashed border-last-border bg-last text-foreground",
     state === "off" && "border border-input bg-card text-foreground",

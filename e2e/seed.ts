@@ -13,8 +13,15 @@ export interface Seeded {
 
 /** Make a new demo group in the database of the server under test. */
 export async function seedGroup(): Promise<Seeded> {
-  const { stdout } = await promisify(execFile)("npx", ["tsx", "prisma/seed.ts", "--json"], { env: process.env });
-  return JSON.parse(stdout.trim().split("\n").at(-1)!) as Seeded;
+  // Seeds running side by side can conflict in Postgres, so start again a few times.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const { stdout } = await promisify(execFile)("npx", ["tsx", "prisma/seed.ts", "--json"], { env: process.env });
+      return JSON.parse(stdout.trim().split("\n").at(-1)!) as Seeded;
+    } catch (e) {
+      if (attempt === 3 || !/P2034|TransactionWriteConflict/.test(String(e))) throw e;
+    }
+  }
 }
 
 /** Open a group as a member and wait until the app is ready for use without reception. */
