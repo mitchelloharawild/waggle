@@ -48,11 +48,26 @@ than the installed app.
 | `WEBHOOK_ALLOW_PRIVATE_NETWORKS` | `true`; **`false` on Vercel** | Outbound webhooks to LAN/loopback addresses. Set `false` on any instance strangers can use ([API.md](API.md#allowed-urls-ssrf)) |
 | `NTFY_URL` / `NTFY_TOKEN` | | **Single-group servers only.** Sends every group's reminders (group name, site, group link) to one ntfy topic. Off unless set |
 | `APPRISE_URL` | | Same, to an Apprise API notify URL. **Single-group servers only** |
+| `WEATHER_ENABLED` | `true` | Forecasts and yearly averages. `false`: due dates only. See [Weather](#weather) |
+| `WEATHER_FORECAST_URL` / `WEATHER_CLIMATE_URL` | Open-Meteo's free service | Your own Open-Meteo server, or a paid plan's addresses |
+| `WEATHER_API_KEY` | | For a paid plan |
 | `RATE_LIMIT_ENABLED` | `true` | |
 | `RATE_LIMIT_IP_HEADER` | `x-forwarded-for` (Vercel: `x-vercel-forwarded-for`) | Which header holds the client IP: `x-forwarded-for`, `x-real-ip`, `cf-connecting-ip`, `x-vercel-forwarded-for` or `none`. See [Rate limiting](#rate-limiting) |
 | `RATE_LIMIT_PROXY_HOPS` | `1` | With `x-forwarded-for`: trusted proxies that append to it |
 | `SKIP_MIGRATIONS` | `false` | Docker only: skip `prisma migrate deploy` on start |
 | `PORT` / `HOSTNAME` | `3000` / `0.0.0.0` | Docker only |
+
+### Weather
+
+The server asks [Open-Meteo](https://open-meteo.com/) for a 7 day forecast of
+each site every 3 hours, and once a year for ten years of daily highs. It sends
+the location rounded to 0.1 degrees, and sites in the same 0.1 degree cell share
+one answer. Phones never contact the service.
+
+The free service is for non-commercial use, up to 10,000 calls a day. One tick
+of the cron job refreshes at most 30 cells, which stays below that. For more, use
+a paid plan or [run your own server](https://github.com/open-meteo/open-meteo).
+A client can add 20 places an hour that were not looked up before.
 
 ### VAPID keys
 

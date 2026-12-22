@@ -3,6 +3,7 @@
 import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
 import {
   BellIcon,
+  ChevronRightIcon,
   CopyIcon,
   DownloadIcon,
   FileJsonIcon,
@@ -14,7 +15,7 @@ import {
   Trash2Icon,
   UploadIcon,
 } from "lucide-react";
-import { navigate } from "@/components/app/navigation";
+import { AppLink, navigate } from "@/components/app/navigation";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
@@ -91,6 +92,7 @@ export function SettingsView() {
   const onPinRejected = () => setPin(null);
   return (
     <div className="flex flex-col gap-4 pb-8">
+      <ManageLinks />
       {locked && <UnlockCard onUnlock={setPin} />}
       <GeneralSettings key={`${group.name}|${group.timezone}|${group.joinFromTag}`} pin={pin} locked={locked} onPinRejected={onPinRejected} />
       <PinSettings pin={pin} locked={locked} onPinChange={setPin} />
@@ -99,8 +101,55 @@ export function SettingsView() {
       <TransferSettings />
       <ExportGroup pin={pin} locked={locked} onPinRejected={onPinRejected} />
       <LocalDataSettings />
+      <MoreLinks />
       <DeleteGroup pin={pin} locked={locked} />
     </div>
+  );
+}
+
+/** One line of a list of screens. */
+function LinkRow({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <li>
+      <AppLink href={href} className="flex min-h-12 items-center justify-between gap-3 py-2 font-medium">
+        {children}
+        <ChevronRightIcon aria-hidden className="size-5 text-muted-foreground" />
+      </AppLink>
+    </li>
+  );
+}
+
+function ManageLinks() {
+  const t = useTranslations("group.settings");
+  const { data } = useHive();
+  const root = `/groups/${data.group.id}`;
+  return (
+    <Section title={t("manage")}>
+      <ul className="-my-2 flex flex-col divide-y">
+        {data.sites.map((site) => (
+          <LinkRow key={site.id} href={`${root}/sites/${site.id}`}>
+            {site.archivedAt ? t("archivedSite", { name: site.name }) : site.name}
+          </LinkRow>
+        ))}
+        <LinkRow href={`${root}/sites/new`}>{t("addSite")}</LinkRow>
+        <LinkRow href={`${root}/types`}>{t("hiveTypes")}</LinkRow>
+        <LinkRow href={`${root}/questions`}>{t("questions")}</LinkRow>
+      </ul>
+    </Section>
+  );
+}
+
+function MoreLinks() {
+  const t = useTranslations("group.settings");
+  const root = `/groups/${useGroup().id}`;
+  return (
+    <Section title={t("moreSection")}>
+      <ul className="-my-2 flex flex-col divide-y">
+        <LinkRow href={`${root}/integrations`}>{t("integrations")}</LinkRow>
+        <LinkRow href={`${root}/activity`}>{t("activity")}</LinkRow>
+        <LinkRow href="/docs/privacy">{t("privacy")}</LinkRow>
+      </ul>
+    </Section>
   );
 }
 
@@ -473,6 +522,13 @@ function ExportGroup({
         {exportM.isPending ? <Loader2Icon className="animate-spin" /> : <DownloadIcon />}
         {t("exportGroupButton")}
       </Button>
+      <AppLink href="/groups/create" className="flex min-h-12 items-center justify-between gap-3 border-t pt-2 text-sm">
+        <span>
+          <span className="block font-medium">{t("importLink")}</span>
+          <span className="text-muted-foreground">{t("importLinkHint")}</span>
+        </span>
+        <ChevronRightIcon aria-hidden className="size-5 flex-none text-muted-foreground" />
+      </AppLink>
     </Section>
   );
 }

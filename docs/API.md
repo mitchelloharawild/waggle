@@ -30,6 +30,105 @@ one, 403 a token for another group, 404 an unknown id, 429 too many requests.
 `{ "members": [{ "id", "name", "colour", "archived" }] }`, oldest first.
 `?archived=true` includes archived members.
 
+### `GET /colonies`
+
+Living colonies by name. `?ended=true` includes ended ones.
+
+```jsonc
+{
+  "colonies": [
+    {
+      "id": "V1StGXR8_Z5jdHi6B-myT",
+      "name": "Grevillea",
+      "type": { "key": "nuc", "name": "Nuc" },
+      "site": { "id": "cm…", "name": "Creek site" },   // or null
+      "startedAt": "2026-10-02T03:10:00.000Z",
+      "endedAt": null,
+      "endReason": null,                                // died, swarmed, sold, combined
+      "lastInspectedAt": "2026-11-28T03:10:00.000Z",
+      "due": { "date": "2026-12-05", "reason": "followUp", "overdueDays": 17 },
+      "recommendedDay": "2026-12-23",                   // null when no day is recommended
+      "varroaTest": { "dueDate": "2027-02-26", "overdueDays": 0 },
+      "issues": [{ "key": "room", "question": "Room to grow", "value": "crowded", "since": "2026-11-28T03:10:00.000Z" }],
+      "queen": { "id": "…", "name": "Grevillea 2026", "year": 2026, "mark": "white", "line": null, "since": "2026-10-23T03:10:00.000Z" }
+    }
+  ]
+}
+```
+
+Days are local to the site. `due.reason` is `never` (not inspected yet),
+`interval`, `followUp` or `varroa`. `due` is null for an ended colony, and when
+every season is set to leave shut. `varroaTest` is null for stingless bees and
+ended colonies; its `dueDate` is null when none was ever done, which means the
+next visit.
+
+### `GET /colonies/{colonyId}`
+
+`{ "colony": { … } }`: the same fields, and
+
+| Field | Holds |
+|---|---|
+| `note` | The note left for next time |
+| `parts` | `{ id, code, kind, role, frames, depth, since }`, from the bottom up |
+| `answers` | The latest observed answer to each question: `{ key, question, value, observedAt }` |
+| `treatments` | Those still in the hive: `{ id, product, amount, startedAt, removeBy }` |
+| `sensors` | `{ metric, label, unit, value, at }` |
+
+### `GET /inspections`
+
+Newest first. `?colony=` limits it to one colony, `?since=` to inspections from
+that time on (ISO 8601 with a zone), and `?limit=` sets the page size (1 to 100,
+default 20). Pass `nextCursor` as `?cursor=` for the next page.
+
+```jsonc
+{
+  "inspections": [
+    {
+      "id": "…",
+      "colony": { "id": "…", "name": "Banksia" },
+      "inspectedAt": "2026-12-01T03:10:00.000Z",
+      "member": { "id": "…", "name": "Alex" },          // or null
+      "note": "Bring a beetle trap for the top box",
+      "answers": [
+        { "key": "honey", "question": "Honey", "value": "medium", "origin": "observed", "observedAt": "2026-12-01T03:10:00.000Z" }
+      ]
+    }
+  ],
+  "nextCursor": null
+}
+```
+
+`question` is the wording at the time. `origin` says how sure the answer is:
+`observed` that day, `carried` over from `observedAt`, or `default` when nobody
+reported anything. Unanswered questions are left out.
+
+### `POST /inspections`
+
+Records an inspection. Only `colonyId` is required.
+
+```sh
+curl https://bees.example/api/v1/groups/$GID/inspections \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{
+    "id": "scale-2026-12-22",
+    "colonyId": "V1StGXR8_Z5jdHi6B-myT",
+    "inspectedAt": "2026-12-22T09:30:00+11:00",
+    "member": "Alex",
+    "note": "Add a super next time",
+    "answers": { "honey": "full", "brood_frames": 5, "varroa": { "test": { "method": "wash", "count": 2, "sampled": 300 } } }
+  }'
+```
+
+- `id`: 8 to 64 letters, digits, `-` or `_`. Sending the same one again changes
+  nothing, so a script can safely try again.
+- `inspectedAt`: now when left out, and at most a year back.
+- `member`: an id, or a name in any case.
+- `answers`: by question key, as `GET /inspections` lists them. A choice takes the
+  value of one of its answers. `varroa` takes `seen` (`yes` or `no`), a `test`
+  (`wash`, `sugar` or `drone`), or both. They all count as observed.
+
+Answers 201 with `{ "inspection": { … } }`, or 200 when the id was already there.
+
 ### `GET /export`
 
 The whole group as one JSON file, so a scheduled call makes a backup. Import it
@@ -83,9 +182,45 @@ access secret. Use the event `id` to deduplicate (retries resend the same
 `id`). The `data` field depends on the event type:
 
 ```jsonc
+// inspection.created
+{
+  "colony": { "id", "name" },
+  "inspection": {
+    "id", "inspectedAt", "nextNote",
+    "answers": [{ "questionId", "key", "question", "value", "origin" }]   // value null = not checked
+  }
+}
+
+// hive.changed
+{
+  "colony": { "id", "name" },            // null for a part or queen outside any colony
+  "event": { "id", "type", "at", "data" }
+}
+
+// visit.recommended
+{
+  "site": { "id", "name" },
+  "day": "2026-12-23",                   // local to the site
+  "forecast": { "high": 26, "wind": 12 },   // °C and km/h
+  "colonies": [{ "id", "name", "due", "reason", "varroaTest" }]
+}
+
 // ping (test button)
 { "message": "Test delivery", "webhook": { "id", "name" } }
 ```
+
+`event.type` is one of:
+
+- colonies: `colony.started`, `colony.updated`, `colony.split`,
+  `colony.combined`, `colony.swarmed`, `colony.ended`, `site.moved`
+- parts: `box.added`, `box.removed`, `gear.moved`, `excluder.set`,
+  `asset.registered`, `asset.updated`, `asset.status`, `asset.cleaned`,
+  `tag.assigned`
+- queens: `queen.changed`, `queen.recorded`, `queen.updated`, `queen.ended`
+- work: `treated`, `treatment.removed`, `harvested`, `fed`, `trap.set`
+
+Its `data` is what the phone sent, described in `src/lib/hive/events.ts`. A tag's
+token is never included.
 
 ### Verifying signatures
 
@@ -198,6 +333,6 @@ Redirects are never followed.
 ## Cron
 
 `GET` or `POST /api/cron/tick` with `Authorization: Bearer $CRON_SECRET` runs the
-timed jobs: reminders, webhook retries, and removing groups deleted more than
+timed jobs: forecasts, reminders, webhook retries, and removing groups deleted more than
 30 days ago. Without `CRON_SECRET` it answers 503. The Docker image runs them
 itself every 5 minutes. On Vercel, `vercel.json` schedules them.

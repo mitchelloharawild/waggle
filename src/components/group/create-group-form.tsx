@@ -60,10 +60,7 @@ export function CreateGroupForm() {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-6 pb-10">
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-3xl font-bold tracking-tight">{t("title")}</h1>
-        <p className="text-muted-foreground">{t("subtitle")}</p>
-      </div>
+      <p className="text-muted-foreground">{t("subtitle")}</p>
 
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="name">{t("name")}</Label>
