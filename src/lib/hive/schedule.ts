@@ -26,9 +26,9 @@ export interface GoodDay {
 }
 export const DEFAULT_GOOD_DAY: GoodDay = { minHigh: 15, maxHigh: 35, maxWind: 25, maxRainChance: 30 };
 /** Hives are opened from this long after sunrise, once the bees are flying. */
-export const AFTER_SUNRISE_HOURS = 3;
+export const AFTER_SUNRISE_HOURS = 2;
 /** And closed this long before sunset, so the bees settle before dark. */
-export const BEFORE_SUNSET_HOURS = 2;
+export const BEFORE_SUNSET_HOURS = 1.5;
 /** A good day has this many suitable hours in a row. */
 export const GOOD_HOURS = 3;
 /** An hour with this much rain is wet, however small its chance. */

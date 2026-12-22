@@ -49,7 +49,7 @@ test("shows a varroa test that is due where no mites were found, and asks nobody
   await page.getByRole("link", { name: "When to inspect" }).click();
   await expect(colony(page, "Banksia")).toContainText(/Varroa test \d+ days overdue/);
   await expect(page.getByRole("list", { name: "Forecast for Home site" }).getByRole("listitem")).toHaveCount(7);
-  await expect(page.getByRole("list", { name: "Forecast for Home site" }).getByRole("listitem").last()).toContainText("9–14");
+  await expect(page.getByRole("list", { name: "Forecast for Home site" }).getByRole("listitem").last()).toContainText("8–14");
   await expect(page.getByRole("link", { name: "Open-Meteo.com" })).toHaveAttribute("href", "https://open-meteo.com/");
   expect(elsewhere).toEqual([]);
 });

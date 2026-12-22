@@ -186,7 +186,7 @@ old: by the cron tick, or after a phone asks for its snapshot. A failure keeps
 the old copy and is tried again after 10 minutes. Phones only ever see the copy
 in their snapshot. Without a forecast, due dates still show.
 
-The hours from 3 after sunrise to 2 before sunset are kept (`inspectHours`), or the
+The hours from 2 after sunrise to 1.5 before sunset are kept (`inspectHours`), or the
 middle 3 of a short day, not a daily total. `judgeDay` calls a day
 good when 3 hours in a row suit, so a shower at one end of the day or an overcast
 sky does not rule it out. An hour is wet above the site's chance of rain, or from

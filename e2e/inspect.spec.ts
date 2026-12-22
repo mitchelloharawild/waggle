@@ -33,7 +33,7 @@ test("the colony screen shows what to check, and no empty sensor areas", async (
   await expect(check).toContainText("Bring a beetle trap for the top box");
   await expect(page.getByText("Good day to inspect.")).toBeVisible();
   await expect(page.getByText(/Inspection due today\.|Inspection .* overdue\./)).toBeVisible();
-  await expect(page.getByText("Best day: today, 9:00 to 18:00.")).toBeVisible();
+  await expect(page.getByText("Best day: today, 8:00 to 19:00.")).toBeVisible();
   const sensors = page.getByRole("region", { name: "Sensors" });
   await expect(sensors).toContainText("41.2 kg");
   await expect(sensors).toContainText("61%");

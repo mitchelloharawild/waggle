@@ -139,15 +139,15 @@ describe("recommended days", () => {
     judgeDay(day(TODAY, all, byHour), { ...DEFAULT_GOOD_DAY, ...limits });
   const wet = { rain: 2, chance: 90 };
 
-  it("opens hives from 3 hours after sunrise until 2 before sunset", () => {
-    expect(inspectHours(5.9, 20.7)).toEqual({ from: 9, to: 18 }); // Melbourne, December
-    expect(inspectHours(7.6, 17.15)).toEqual({ from: 11, to: 15 }); // Melbourne, June
+  it("opens hives from 2 hours after sunrise until 1.5 before sunset", () => {
+    expect(inspectHours(5.9, 20.7)).toEqual({ from: 8, to: 19 }); // Melbourne, December
+    expect(inspectHours(7.6, 17.15)).toEqual({ from: 10, to: 15 }); // Melbourne, June
   });
 
   it("uses the middle 3 hours of a short day, or about noon when the sun does not rise or set", () => {
-    expect(inspectHours(8.1, 15.9)).toEqual({ from: 11, to: 14 }); // London, December
+    expect(inspectHours(9.1, 15)).toEqual({ from: 11, to: 14 }); // Shetland, December
     expect(inspectHours(0, 0)).toEqual({ from: 11, to: 14 });
-    expect(inspectHours(2.7, 24.5)).toEqual({ from: 6, to: 22 });
+    expect(inspectHours(2.7, 24.5)).toEqual({ from: 5, to: 23 });
   });
 
   it("accepts an overcast day with a low chance of rain or a trace of it", () => {

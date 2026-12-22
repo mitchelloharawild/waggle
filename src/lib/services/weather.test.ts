@@ -61,12 +61,12 @@ describe("reading the service's answers", () => {
   it("keeps the hours between the sunrise and sunset offsets, with rain counted in the hour it falls", () => {
     const days = parseForecast(forecast);
     expect(days.map((d) => d.date)).toEqual(["2026-12-22", "2026-12-23"]);
-    expect(days[0].hours.map((h) => h.hour)).toEqual([9, 10, 11, 12, 13, 14, 15, 16, 17]);
-    expect(days[1].hours.map((h) => h.hour)).toEqual([10, 11, 12, 13, 14, 15, 16]);
+    expect(days[0].hours.map((h) => h.hour)).toEqual([8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]);
+    expect(days[1].hours.map((h) => h.hour)).toEqual([9, 10, 11, 12, 13, 14, 15, 16, 17]);
     expect(days[0].hours.every((h) => h.rain === 0 && h.chance === 5)).toBe(true);
     expect(days[1].hours.filter((h) => h.rain > 0)).toEqual([{ hour: 12, temp: 18, rain: 2.5, chance: 85, wind: 5 }]);
-    expect(days[0].hours.map((h) => h.temp)).toEqual([18, 18, 18, 18, 26, 26, 18, 18, 18]);
-    expect(days[0].hours.map((h) => h.wind)).toEqual([5, 5, 5, 5, 5, 22, 22, 5, 5]);
+    expect(days[0].hours.map((h) => h.temp)).toEqual([18, 18, 18, 18, 18, 26, 26, 18, 18, 18, 18]);
+    expect(days[0].hours.map((h) => h.wind)).toEqual([5, 5, 5, 5, 5, 5, 22, 22, 5, 5, 5]);
   });
   it("reads a service that gives no chance of rain", () => {
     expect(parseForecast({ ...forecast, hourly: { ...forecast.hourly, precipitation_probability: undefined } })[0].hours[0].chance).toBeNull();
