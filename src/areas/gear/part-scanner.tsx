@@ -1,7 +1,28 @@
-/**
- * The place for a scanner when choosing a part (area D). Set it to a component
- * and it appears above every list of parts; it calls onAsset with the scanned part's id.
- */
-import type { ComponentType } from "react";
+"use client";
 
-export const PartScanner: ComponentType<{ onAsset: (assetId: string) => void }> | null = null as ComponentType<{ onAsset: (assetId: string) => void }> | null;
+/** A button above a list of parts that opens the scanner, so the camera starts only when asked for. */
+import { useTranslations } from "next-intl";
+import { useState } from "react";
+import { TagScanner } from "@/areas/tags/tag-scanner";
+import { action } from "@/components/hive/screen";
+
+export function PartScanner({ onAsset }: { onAsset: (assetId: string) => void }) {
+  const t = useTranslations("tags.scanner");
+  const [open, setOpen] = useState(false);
+  if (!open) {
+    return (
+      <button type="button" className={action({ kind: "plain" })} onClick={() => setOpen(true)}>
+        {t("part")}
+      </button>
+    );
+  }
+  return (
+    <TagScanner
+      onAsset={(assetId) => {
+        setOpen(false);
+        onAsset(assetId);
+      }}
+      onCancel={() => setOpen(false)}
+    />
+  );
+}

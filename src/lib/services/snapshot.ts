@@ -1,6 +1,7 @@
 /** Build the snapshot a phone keeps for use without reception. */
 import { prisma } from "@/lib/db";
 import type { AnswerState } from "@/lib/hive/answers";
+import { NOTICE_DAYS } from "@/lib/hive/notices";
 import { foldInspection } from "@/lib/hive/pending";
 import { SNAPSHOT_VERSION, type InspectionSummary, type QuestionRow, type SiteRow, type Snapshot } from "@/lib/hive/types";
 import { requireGroup } from "@/lib/services/groups";
@@ -10,8 +11,6 @@ import { weatherCell } from "@/lib/weather";
 /** Readings sent for the small charts. */
 const READING_DAYS = 30;
 const MAX_POINTS = 40;
-/** Placement conflicts stay on show this long. */
-const NOTICE_DAYS = 14;
 
 /** Keep at most `max` evenly spaced items, always including the last. */
 function thin<T>(items: T[], max: number): T[] {

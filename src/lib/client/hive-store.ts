@@ -9,7 +9,7 @@ import { applyPending } from "@/lib/hive/pending";
 import type { Submission } from "@/lib/hive/submission";
 import { SNAPSHOT_VERSION, type Snapshot } from "@/lib/hive/types";
 import { offlineDb, type QueueItem } from "./offline-db";
-import { announce, enqueue, onAnnounce, refreshSnapshot, requestSync, sendQueue } from "./sync";
+import { announce, enqueue, fetchSnapshot, onAnnounce, requestSync, sendDirectly, sendQueue, storeSnapshot } from "./sync";
 
 export interface HiveView {
   /** loading: reading this phone. missing: nothing stored and the server is out of reach. gone: no such group. */
@@ -33,6 +33,9 @@ export class HiveStore {
   private base: Snapshot | null = null;
   private listeners = new Set<() => void>();
   private running: Promise<void> | null = null;
+  /** The latest snapshot, when the browser would not store it. */
+  private unstored: Snapshot | null = null;
+  private outdated = false;
 
   constructor(readonly groupId: string) {}
 
@@ -43,21 +46,33 @@ export class HiveStore {
     return () => void this.listeners.delete(listener);
   };
 
-  /** Read this phone's copy again. */
+  /** Read this phone's copy again. Never throws: a browser that refuses storage leaves the copy in memory. */
   async load(change: Partial<Pick<HiveView, "online" | "status">> = {}): Promise<void> {
-    const db = await offlineDb();
-    const [stored, queue] = await Promise.all([db.get("snapshots", this.groupId), db.getAllFromIndex("queue", "groupId", this.groupId)]);
-    this.base = stored?.version === SNAPSHOT_VERSION ? stored : null;
-    const active = queue.filter((q) => !q.refused);
+    const [stored, queue] = await offlineDb()
+      .then((db) => Promise.all([db.get("snapshots", this.groupId), db.getAllFromIndex("queue", "groupId", this.groupId)]))
+      .catch((): [undefined, QueueItem[]] => [undefined, []]);
+    if (stored && stored.version !== SNAPSHOT_VERSION && this.base) this.reloadOnMove();
+    else this.base = stored?.version === SNAPSHOT_VERSION ? stored : null;
+    if (this.unstored && (!this.base || this.base.generatedAt < this.unstored.generatedAt)) this.base = this.unstored;
+    const { base } = this;
+    const active = queue.filter((q) => !q.refused && !(base && q.sentAt && q.sentAt < base.generatedAt));
     this.view = {
-      status: this.base ? "ready" : (change.status ?? this.view.status),
-      data: this.base && applyPending(this.base, active.map((q) => q.item)),
+      status: base ? "ready" : (change.status ?? this.view.status),
+      data: base && applyPending(base, active.map((q) => q.item)),
       waiting: active.filter((q) => !q.sentAt),
       refused: queue.filter((q) => q.refused),
       online: change.online ?? this.view.online,
     };
     if (change.status === "gone") this.view = { ...this.view, status: "gone" };
     for (const l of this.listeners) l();
+  }
+
+  /** The stored copy is for a newer version of the app: keep the one in memory, and load that version at the next screen. */
+  private reloadOnMove() {
+    if (this.outdated) return;
+    this.outdated = true;
+    // The event of navigate() in src/components/app/navigation.tsx.
+    for (const event of ["beekeep:navigate", "popstate"]) window.addEventListener(event, () => window.location.reload(), { once: true });
   }
 
   /** Send what is waiting, then fetch the latest snapshot. */
@@ -75,39 +90,54 @@ export class HiveStore {
   }
 
   private async run() {
-    const sent = await sendQueue();
-    if (sent.groupIds.length) await this.load();
-    const result = await refreshSnapshot(this.groupId);
+    const sent = await sendQueue().catch(() => null);
+    if (sent?.groupIds.length) await this.load();
+    const fetched = await fetchSnapshot(this.groupId);
+    if (typeof fetched === "object") {
+      this.unstored = await storeSnapshot(fetched).then(
+        () => null,
+        () => fetched,
+      );
+    }
+    if (fetched === "outdated") void navigator.serviceWorker?.getRegistration().then((r) => r?.update()).catch(() => {});
     await this.load({
-      online: result !== "offline" && navigator.onLine !== false,
-      status: result === "gone" ? "gone" : result === "offline" && !this.base ? "missing" : undefined,
+      online: fetched !== "offline" && navigator.onLine !== false,
+      status: fetched === "gone" ? "gone" : typeof fetched === "string" && !this.base ? "missing" : undefined,
     });
     announce(this.groupId);
   }
 
-  /** Save changes. They show at once and are sent when there is reception. */
+  /** Save changes. They show at once and are sent when there is reception. Throws when they are stored nowhere. */
   async submit(items: Submission[]): Promise<void> {
-    await enqueue(items);
+    try {
+      await enqueue(items);
+    } catch {
+      await sendQueue().catch(() => {});
+      await sendDirectly(items);
+      return this.refresh();
+    }
     await this.load();
     announce(this.groupId);
     void requestSync();
-    // A run that is already going may have read the queue before these were added.
-    void (this.running ?? Promise.resolve()).then(() => this.sync()).catch(() => {});
+    void this.refresh().catch(() => {});
   }
 
-  /** Try a refused change again, optionally corrected. */
-  async retry(seq: number, item?: Submission): Promise<void> {
-    const db = await offlineDb();
-    const entry = await db.get("queue", seq);
-    if (!entry) return;
-    await db.put("queue", { ...entry, item: item ?? entry.item, refused: null });
+  /** Try a refused change again. */
+  async retry(seq: number): Promise<void> {
+    const tx = (await offlineDb()).transaction("queue", "readwrite");
+    const entry = await tx.store.get(seq);
+    if (entry?.refused) await tx.store.put({ ...entry, refused: null });
+    await tx.done;
     await this.load();
-    await this.sync();
+    announce(this.groupId);
+    await this.refresh();
   }
 
   /** Throw away a refused change. */
   async discard(seq: number): Promise<void> {
-    await (await offlineDb()).delete("queue", seq);
+    const tx = (await offlineDb()).transaction("queue", "readwrite");
+    if ((await tx.store.get(seq))?.refused) await tx.store.delete(seq);
+    await tx.done;
     await this.load();
     announce(this.groupId);
   }
@@ -129,22 +159,21 @@ export function useHiveStore(groupId: string): HiveView {
     const sync = () => {
       if (document.visibilityState === "visible") store.sync().catch(() => {});
     };
-    void store
-      .load()
-      .catch(() => {})
-      .then(sync);
+    void store.load().then(sync);
     const timer = setInterval(sync, REFRESH_MS);
     const stop = onAnnounce((id) => {
-      if (id === groupId) void store.load().catch(() => {});
+      if (id === groupId) void store.load();
     });
-    const lost = () => void store.load({ online: false }).catch(() => {});
-    window.addEventListener("online", sync);
+    // A run that is failing for want of reception would not try again by itself.
+    const back = () => void store.refresh().catch(() => {});
+    const lost = () => void store.load({ online: false });
+    window.addEventListener("online", back);
     window.addEventListener("offline", lost);
     document.addEventListener("visibilitychange", sync);
     return () => {
       clearInterval(timer);
       stop();
-      window.removeEventListener("online", sync);
+      window.removeEventListener("online", back);
       window.removeEventListener("offline", lost);
       document.removeEventListener("visibilitychange", sync);
     };

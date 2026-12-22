@@ -53,7 +53,7 @@
     "generic": "Something went wrong. Try again.",
     "COLONY_NOT_FOUND": "That colony no longer exists.",
     "COLONY_ENDED": "That colony has ended.",
-    "TIME_OUT_OF_RANGE": "The date must be within the last year.",
+    "TIME_OUT_OF_RANGE": "The date must be within the last year, and not ahead. Check this phone's clock.",
     "INVALID_ITEM": "The server could not read this record.",
     "ID_TAKEN": "This record clashes with another one.",
     "ASSET_NOT_FOUND": "That part no longer exists.",

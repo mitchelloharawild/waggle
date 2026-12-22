@@ -2,6 +2,7 @@
 
 /** The group's home: every colony by site, and the ways to everything else. */
 import { useTranslations } from "next-intl";
+import { WaitingNotice } from "@/areas/tags/waiting-notice";
 import { AppLink } from "@/components/app/navigation";
 import { useGroup } from "@/components/group/group-context";
 import { HiveDrawing } from "@/components/hive/hive-drawing";
@@ -39,6 +40,7 @@ export function ColoniesScreen() {
       link={{ href: `${root}/settings`, label: t("settings") }}
       detail={sites.length > 0 && t("summary", { sites: sites.length, colonies: visits.length, attention: attention.length })}
     >
+      <WaitingNotice />
       <AppLink href={`${root}/scan`} className={action()}>
         {t("scan")}
       </AppLink>
@@ -88,6 +90,9 @@ export function ColoniesScreen() {
         </AppLink>
         <AppLink href={`${root}/assets`} className={cn(action({ kind: "plain" }), "order-3")}>
           {t("assets")}
+        </AppLink>
+        <AppLink href={`${root}/tags`} className={cn(action({ kind: "plain" }), "order-3")}>
+          {t("tags")}
         </AppLink>
         <AppLink href={`${root}/queens`} className={cn(action({ kind: "plain" }), "order-3")}>
           {t("queens")}

@@ -8,6 +8,12 @@ export type ScanResult =
   | { kind: "revoked" }
   | { kind: "unknown" };
 
+/** The colony a part is in now. */
+export function colonyOf(state: Pick<HiveState, "placements" | "colonies">, assetId: string): ColonyRow | undefined {
+  const placement = state.placements.find((p) => p.assetId === assetId && !p.toAt);
+  return placement && state.colonies.find((c) => c.id === placement.colonyId);
+}
+
 /** Follow a tag to its asset, then to the asset's open placement. */
 export function resolveScan(state: HiveState, token: string): ScanResult {
   const tag = state.tags.find((t) => t.token === token);
@@ -15,8 +21,7 @@ export function resolveScan(state: HiveState, token: string): ScanResult {
   if (tag.revokedAt) return { kind: "revoked" };
   const asset = tag.assetId ? state.assets.find((a) => a.id === tag.assetId) : undefined;
   if (!asset) return { kind: "blank", tag };
-  const placement = state.placements.find((p) => p.assetId === asset.id && !p.toAt);
-  const colony = placement && state.colonies.find((c) => c.id === placement.colonyId);
+  const colony = colonyOf(state, asset.id);
   return colony ? { kind: "colony", tag, asset, colony } : { kind: "asset", tag, asset };
 }
 

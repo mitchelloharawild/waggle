@@ -155,7 +155,7 @@ export function PartPicker({
   };
   return (
     <div className="flex flex-col gap-3">
-      {PartScanner && <PartScanner onAsset={scanned} />}
+      <PartScanner onAsset={scanned} />
       {scanProblem && (
         <p role="alert" className="text-sm font-bold text-problem">
           {t("cannotUse")}

@@ -9,6 +9,7 @@ import { hiveStore } from "@/lib/client/hive-store";
 import { getLocalGroups, touchGroup } from "@/lib/client/local-groups";
 import { resolveScan } from "@/lib/hive/resolve";
 import { matchGroupByFingerprint } from "@/lib/tags";
+import { partHref } from "./open-drafts";
 import { useTRPCClient } from "@/trpc/client";
 
 type Outcome = "searching" | "join" | "revoked" | "unknown" | "offline";
@@ -23,9 +24,8 @@ async function findIn(groupId: string, token: string): Promise<string | "revoked
   const base = `/groups/${groupId}`;
   switch (result.kind) {
     case "colony":
-      return `${base}/colonies/${result.colony.id}?scanned=${result.asset.id}`;
     case "asset":
-      return `${base}/assets/${result.asset.id}`;
+      return partHref(data, result.asset.id);
     case "blank":
       return `${base}/tags/assign/${token}`;
     case "revoked":
@@ -66,7 +66,7 @@ export function TagScreen({ token }: { token: string }) {
       }
       // A tag made since this phone last fetched, or a group that lets a tag join it.
       if (!groups.includes(groupId)) touchGroup({ id: groupId, name: "" });
-      await hiveStore(groupId).sync();
+      await hiveStore(groupId).refresh();
       if (!finish(await findIn(groupId, token)) && alive) setOutcome("unknown");
     }
     run().catch(() => alive && setOutcome("offline"));

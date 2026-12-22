@@ -13,7 +13,7 @@ import type { PrecacheEntry, RouteMatchCallbackOptions, SerwistGlobalConfig } fr
 import { CacheFirst, ExpirationPlugin, NetworkFirst, NetworkOnly, Serwist, StaleWhileRevalidate } from "serwist";
 import { isAppPath } from "@/lib/app-path";
 import { APP_NAME } from "@/lib/app-name";
-import { announce, refreshSnapshot, sendQueue, SYNC_TAG } from "@/lib/client/sync";
+import { announce, refreshSnapshot, renewSnapshots, sendQueue, SYNC_TAG } from "@/lib/client/sync";
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -78,6 +78,9 @@ const serwist: Serwist = new Serwist({
 });
 
 serwist.addEventListeners();
+
+// A new version is not installed before it has a copy of each group it can read.
+self.addEventListener("install", (event) => event.waitUntil(renewSnapshots()));
 
 // Web Push --------------------------------------------------------------------
 

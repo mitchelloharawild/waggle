@@ -95,3 +95,14 @@ export function matchGroupByFingerprint(fingerprint: string, candidates: Iterabl
 export function tagPath(token: string): string {
   return `/t/${token}`;
 }
+
+/** The token in a scanned text, or null unless it is a tag address of this server. */
+export function scannedToken(text: string, origin: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(text.trim());
+  } catch {
+    return null;
+  }
+  return url.origin === origin ? (/^\/t\/([0-9A-Za-z_-]{1,64})\/?$/.exec(url.pathname)?.[1] ?? null) : null;
+}
