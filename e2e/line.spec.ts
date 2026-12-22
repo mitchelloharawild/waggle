@@ -12,6 +12,8 @@ test("a queen reared after a split keeps her mother when the first colony ends, 
   await page.getByRole("checkbox", { name: /Box 027/ }).check();
   await page.getByRole("button", { name: "Banksia" }).click();
   await page.getByRole("button", { name: "Split the colony" }).click();
+  // The screen moves on once the split is stored on the phone.
+  await expect(page).not.toHaveURL(/\/split$/);
 
   await page.goto(base);
   await page.getByRole("link", { name: /Hakea/ }).click();
