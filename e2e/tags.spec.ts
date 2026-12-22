@@ -191,6 +191,8 @@ test("inspections kept for 30 days arrive, and a refused one stays with its reas
   await context.setOffline(false);
   await page.reload();
   await expect(page.getByRole("heading", { name: "1 change refused" })).toBeVisible();
+  await page.goto(`/groups/${seeded.groupId}/tags`);
+  await page.getByRole("link", { name: "1 change was refused" }).click();
   const card = page.getByRole("region", { name: "Inspection of Grevillea" });
   await expect(card).toContainText("That colony has ended.");
   await expect(page.getByText("Nothing is waiting. Everything is uploaded.")).toBeVisible();
@@ -218,9 +220,10 @@ test("a reload while a change is being sent does not save it twice", async ({ pa
   // The server gets the request, but its answer never reaches the phone.
   let sent = 0;
   await context.route("**/api/offline/replay", async (route) => {
-    sent++;
     await route.fetch();
-    await route.abort();
+    sent++;
+    // The page may be gone by now.
+    await route.abort().catch(() => {});
   });
   await page.getByRole("button", { name: "Save inspection" }).click();
   await expect.poll(() => sent).toBeGreaterThan(0);
@@ -230,6 +233,41 @@ test("a reload while a change is being sent does not save it twice", async ({ pa
   await Promise.all([page.reload(), second.goto(`/groups/${seeded.groupId}`)]);
   await expect.poll(() => stored(page, "queue").then((q) => q.length), { timeout: 20_000 }).toBe(0);
   expect(await inspections(page.request, seeded, "waratah")).toHaveLength(before + 1);
+});
+
+test("a page left open while the app is updated keeps its copy, and loads the new version at the next screen", async ({ page, context }) => {
+  const seeded = await seedGroup();
+  await join(page, seeded);
+  // The new version stored a copy that this page cannot read.
+  await context.route("**/api/offline/snapshot", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), version: 99 } });
+  });
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        Object.assign(window, { sameLoad: true });
+        const open = indexedDB.open("beekeep");
+        open.onsuccess = () => {
+          const tx = open.result.transaction("snapshots", "readwrite");
+          const all = tx.objectStore("snapshots").getAll();
+          all.onsuccess = () => tx.objectStore("snapshots").put({ ...all.result[0], version: 99 });
+          tx.oncomplete = () => {
+            open.result.close();
+            document.dispatchEvent(new Event("visibilitychange"));
+            resolve();
+          };
+        };
+      }),
+  );
+  await page.waitForResponse("**/api/offline/snapshot");
+  await expect(page.getByRole("link", { name: "Banksia" })).toBeVisible();
+  await context.unrouteAll({ behavior: "ignoreErrors" });
+  const loaded = page.waitForEvent("load");
+  await page.getByRole("link", { name: "Banksia" }).click();
+  await loaded;
+  await expect(title(page)).toHaveText("Banksia");
+  expect(await page.evaluate(() => "sameLoad" in window)).toBe(false);
 });
 
 test("the scanner reads tags with its own decoder, out of reception, and opens nothing else", async ({ page, context, baseURL }) => {

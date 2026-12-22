@@ -29,7 +29,9 @@ the snapshot follows. Nothing about a hive is written over tRPC.
 `version` (`SNAPSHOT_VERSION`), `generatedAt`, the group, members, sites with
 their forecast, hive types, sections, questions, recent inspections, sensors,
 and `hive`: the rows the rules work on. Raise `SNAPSHOT_VERSION` when its shape
-changes; a phone then fetches a new copy. Times are ISO strings.
+changes: an update is then installed only once the phone has fetched copies it
+can read, and a page still open keeps its own until the next screen. Times are
+ISO strings.
 
 The group's PIN hash, tokens and webhooks are never in it.
 
@@ -54,7 +56,11 @@ database. Sending it twice makes nothing new. Results, one per item:
 |---|---|---|
 | `created`, `duplicate` | It is stored | Dropped once a newer snapshot is stored |
 | `refused` with a `reason` | It never will be | Kept and shown with the reason; `store.retry` or `store.discard` |
-| `retry` | Not now | Stays in the queue, and later items wait behind it |
+| `retry` | Not now | Stays in the queue, and later items of its group wait behind it |
+
+Any other answer (an error, too many requests, the sign-in page of a public
+network) leaves the queue as it is. One page or worker sends at a time. A
+browser that refuses storage sends directly, and says so when that fails.
 
 Times may be up to a year old. Several items submitted together stay in order,
 such as an inspection and the box added during it (`inspectionId`).
@@ -117,8 +123,11 @@ Each area owns a folder, a router and a message file:
 | `colonies/:colonyId/move`, `add`, `split`, `combine`, `requeen`, `treat`, `end` | gear | Changes to a hive |
 | `assets`, `assets/new`, `assets/:assetId` | gear | Boxes and other parts |
 | `queens`, `queens/:queenId` | gear | Queens and their lines |
-| `scan`, `tags`, `tags/print`, `tags/assign/:token` | tags | Scanner and tags |
+| `scan` | tags | Scanner (`?asset=` offers a spare part to an open inspection) |
+| `tags`, `tags/print`, `tags/assign/:token` | tags | Tags (`tags/print?asset=` starts with one part, `?tags=` shows labels) |
+| `waiting` | tags | Changes waiting or refused, and boxes two phones moved |
 
+Other areas can use `TagScanner` and `WaitingNotice` from `src/areas/tags`.
 Shared parts are in `src/components/hive`: `screen.tsx` (frame, cards, buttons,
 closed sections), `answer-row.tsx` (answer rows, with the last-time style) and
 `hive-drawing.tsx`.

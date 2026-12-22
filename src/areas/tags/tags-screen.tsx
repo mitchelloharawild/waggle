@@ -16,6 +16,7 @@ import { ConfirmButton } from "./confirm-button";
 import { activeTags, untagged, type TaggedPart } from "./parts";
 import { PinField } from "./pin-field";
 import { usePlace } from "./place";
+import { WaitingNotice } from "./waiting-notice";
 
 export function TagsScreen() {
   const t = useTranslations("tags.list");
@@ -32,6 +33,7 @@ export function TagsScreen() {
       <AppLink href={`${base}/scan`} className={action({ kind: "plain" })}>
         {t("scan")}
       </AppLink>
+      <WaitingNotice />
       {!online && <p>{t("offline")}</p>}
       <PinField value={pin} onChange={setPin} />
       {tags.length === 0 ? (
