@@ -1,0 +1,70 @@
+{
+  "app": {
+    "loading": "Loading…",
+    "home": "Home",
+    "notFound": "Page not found",
+    "noCopy": "No copy on this phone",
+    "noCopyHint": "This group has not been opened on this phone with reception yet. Open it once online, and it works offline after that.",
+    "retry": "Try again"
+  },
+  "answers": {
+    "key": "Last time",
+    "keyHint": "Tap to confirm, or pick another answer",
+    "checked": "checked",
+    "lastTime": "{answer}, last time",
+    "notChecked": "Not checked",
+    "fewer": "Fewer: {label}",
+    "more": "More: {label}"
+  },
+  "kinds": {
+    "box": "Box",
+    "base": "Base",
+    "lid": "Lid",
+    "flowSuper": "Flow super",
+    "other": "Other"
+  },
+  "depths": {
+    "deep": "Deep",
+    "medium": "Medium",
+    "ideal": "Ideal",
+    "shallow": "Shallow",
+    "custom": "Custom"
+  },
+  "roles": {
+    "brood": "Brood",
+    "honey": "Honey"
+  },
+  "statuses": {
+    "use": "In use",
+    "storage": "In storage",
+    "cleaning": "Being cleaned",
+    "retired": "Retired"
+  },
+  "stages": {
+    "winter": "Winter rest",
+    "buildup": "Build-up",
+    "swarm": "Swarm season",
+    "flow": "Honey flow",
+    "autumn": "Autumn"
+  },
+  "excluder": "Queen excluder",
+  "errors": {
+    "generic": "Something went wrong. Try again.",
+    "COLONY_NOT_FOUND": "That colony no longer exists.",
+    "COLONY_ENDED": "That colony has ended.",
+    "TIME_OUT_OF_RANGE": "The date must be within the last year.",
+    "INVALID_ITEM": "The server could not read this record.",
+    "ID_TAKEN": "This record clashes with another one.",
+    "ASSET_NOT_FOUND": "That part no longer exists.",
+    "QUESTION_NOT_FOUND": "A question in this inspection no longer exists.",
+    "ANSWER_INVALID": "An answer does not fit its question.",
+    "INSPECTION_NOT_FOUND": "That inspection no longer exists.",
+    "LINEAGE_LOOP": "A queen cannot be her own mother or grandmother.",
+    "MOTHER_NOT_FOUND": "That mother queen no longer exists.",
+    "MOTHER_YOUNGER": "A mother cannot be younger than her daughter.",
+    "TAG_TAKEN": "That tag is already on another part.",
+    "TAG_REVOKED": "That tag has been replaced.",
+    "TAG_NOT_FOUND": "That tag does not belong to this group.",
+    "GROUP_NOT_FOUND": "This group no longer exists."
+  }
+}

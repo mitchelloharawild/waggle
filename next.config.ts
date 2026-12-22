@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
+import appConfig from "./app.config.json";
 
 const nextConfig: NextConfig = {
+  // The display name is fixed at build time (src/lib/app-name.ts).
+  env: { APP_NAME: process.env.APP_NAME || appConfig.name },
   // Self-contained server in .next/standalone for the Docker image (Agent D).
   // Opt-in, because `next start` refuses to run a standalone build.
   output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
@@ -15,8 +18,25 @@ const nextConfig: NextConfig = {
   // must never be served stale, and may control the whole origin. The route
   // sets these too; this also covers platforms that serve the prerendered
   // body without the handler's headers.
+  // One static page draws every group and tag address (src/components/app).
+  async rewrites() {
+    return {
+      beforeFiles: [
+        { source: "/groups/:path*", destination: "/shell" },
+        { source: "/t/:token", destination: "/shell" },
+      ],
+      afterFiles: [],
+      fallback: [],
+    };
+  },
   async headers() {
+    const secret = [
+      { key: "Referrer-Policy", value: "no-referrer" },
+      { key: "X-Robots-Tag", value: "noindex, nofollow" },
+    ];
     return [
+      { source: "/groups/:path*", headers: secret },
+      { source: "/t/:token", headers: secret },
       {
         source: "/sw.js",
         headers: [

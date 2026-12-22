@@ -26,7 +26,7 @@ const dev = process.argv.includes("--dev");
 const outfile = path.join(root, ".sw/sw.js");
 
 /** Replaced with the precache manifest (a JSON array) by src/app/sw.js/route.ts. */
-const PLACEHOLDER = "__YAKKA_PRECACHE_MANIFEST__";
+const PLACEHOLDER = "__BEEKEEP_PRECACHE_MANIFEST__";
 
 await build({
   entryPoints: [path.join(root, "src/app/sw.ts")],
@@ -42,6 +42,7 @@ await build({
   define: {
     // An unbound global identifier survives minification unchanged.
     "self.__SW_MANIFEST": PLACEHOLDER,
+    "process.env.APP_NAME": JSON.stringify(process.env.APP_NAME ?? ""),
     "process.env.NODE_ENV": JSON.stringify(dev ? "development" : "production"),
   },
   logLevel: "warning",

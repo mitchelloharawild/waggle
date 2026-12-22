@@ -47,7 +47,7 @@ export function NfcWriteDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const t = useTranslations("tag.manage");
+  const t = useTranslations("tags.nfc");
   const supported = useHasWebNfc();
   const [state, setState] = useState<State>({ kind: "idle" });
   const abort = useRef<AbortController | null>(null);

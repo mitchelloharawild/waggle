@@ -11,12 +11,7 @@
  *     onCreate={async (name) => { const m = await addMember(name); setIdentity(groupId, m.id); }}
  *   />
  *
- * One tap on a chip calls `onPick` straight away (the tag page completes the
- * chore in that same tap: iOS asks again in Safari after a PWA install, so
- * it must stay one tap). Archived members are hidden. `onCreate` may return
- * a promise; the input stays disabled until it settles and is cleared on
- * success. `size="lg"` gives bigger chips for the tag page, and `labels`
- * overrides the default (group) wording.
+ * One tap on a chip calls `onPick` straight away.
  */
 import { CheckIcon, Loader2Icon, PlusIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -55,7 +50,7 @@ export interface IdentityPickerProps {
   disabled?: boolean;
   /** "lg": taller chips, for the tag page. */
   size?: "md" | "lg";
-  /** Override the default wording (e.g. "Join and tick off" on a tag). */
+  /** Override the default wording. */
   labels?: Partial<Record<"imNew" | "newName" | "join" | "noMembers" | "back", string>>;
   className?: string;
 }

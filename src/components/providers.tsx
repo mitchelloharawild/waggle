@@ -9,7 +9,7 @@ import { TRPCReactProvider } from "@/trpc/client";
 /** All client-side providers, mounted once in the root layout. */
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
-    <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+    <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
       <TRPCReactProvider>
         <TooltipProvider>
           {children}

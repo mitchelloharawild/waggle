@@ -1,0 +1,234 @@
+/**
+ * Hives drawn from their assets. Width follows the frame count, height follows
+ * the depth and one line stands for each frame. 140 units wide.
+ */
+import type { AssetRow, Depth, HiveDrawing as DrawingName, Role } from "@/lib/hive/types";
+
+export interface DrawnPart {
+  id: string;
+  asset: Pick<AssetRow, "kind" | "frames" | "depth">;
+  role: Role | null;
+  /** The hive type of this part; mixed stacks are fine. */
+  drawing: DrawingName;
+}
+
+/** One piece of the picture, bottom edge flush with the next piece. */
+export interface Piece {
+  /** The part's id, or "excluder". */
+  id: string;
+  height: number;
+  node: React.ReactNode;
+}
+
+const DEPTH: Record<Depth, number> = { deep: 58, medium: 48, ideal: 42, shallow: 36, custom: 48 };
+const DEFAULT_FRAMES: Record<DrawingName, number> = { nuc: 5, langstroth: 8, flow: 8, warre: 0, topbar: 9, long: 10, sugarbag: 0, custom: 8 };
+const line = { stroke: "var(--drawing-line)", strokeWidth: 2 } as const;
+const thin = { stroke: "var(--drawing-line)", strokeWidth: 1.5 } as const;
+
+const fill = (role: Role | null) => (role === "brood" ? "var(--drawing-brood)" : "var(--drawing-box)");
+
+/** Outer width of a part in drawing units. */
+function widthOf(part: DrawnPart): number {
+  if (part.drawing === "warre") return 70;
+  if (part.drawing === "sugarbag") return 68;
+  if (part.drawing === "topbar" || part.drawing === "long") return 124;
+  return Math.min(124, 11 * (part.asset.frames || DEFAULT_FRAMES[part.drawing]) + 14);
+}
+
+function Frames({ x, width, count, top, bottom }: { x: number; width: number; count: number; top: number; bottom: number }) {
+  if (count < 1) return null;
+  const inset = Math.min(12.5, width / 4);
+  const gap = count > 1 ? (width - 2 * inset) / (count - 1) : 0;
+  return Array.from({ length: count }, (_, i) => {
+    const at = count > 1 ? x + inset + i * gap : 70;
+    return <line key={i} x1={at} x2={at} y1={top} y2={bottom} {...thin} />;
+  });
+}
+
+function box(part: DrawnPart, scale: number): Piece {
+  const { asset, drawing, role } = part;
+  const width = widthOf(part);
+  const x = 70 - width / 2;
+  const frames = asset.frames ?? DEFAULT_FRAMES[drawing];
+  if (asset.kind === "flowSuper") {
+    return {
+      id: part.id,
+      height: 44,
+      node: (
+        <>
+          <rect x={x} y={0} width={width} height={44} rx={1} fill="var(--drawing-box)" {...line} />
+          <rect x={x + 10} y={7} width={width - 20} height={30} rx={1} fill="var(--drawing-brood)" {...line} />
+          {Array.from({ length: Math.max(0, (asset.frames ?? 6) - 1) }, (_, i) => {
+            const at = x + 10 + ((width - 20) / (asset.frames ?? 6)) * (i + 1);
+            return <line key={i} x1={at} x2={at} y1={7} y2={37} {...thin} />;
+          })}
+        </>
+      ),
+    };
+  }
+  if (drawing === "topbar") {
+    return {
+      id: part.id,
+      height: 41,
+      node: (
+        <>
+          <polygon points="14,0 126,0 104,41 36,41" fill={fill(role)} {...line} strokeLinejoin="round" />
+          <Frames x={13.5} width={113} count={frames} top={0} bottom={7} />
+          <line x1={58} x2={82} y1={33} y2={33} stroke="var(--drawing-line)" strokeWidth={4} />
+        </>
+      ),
+    };
+  }
+  if (drawing === "sugarbag") {
+    return {
+      id: part.id,
+      height: 32,
+      node: (
+        <>
+          <rect x={x} y={0} width={width} height={32} rx={1} fill="var(--drawing-box)" {...line} />
+          {role === "brood" && (
+            <>
+              <circle cx={70} cy={16} r={12} fill="var(--drawing-brood)" {...line} />
+              <path d="M70 16c3.500 5 0 5-5.600 0-5.600-9 0-9 8.500 0 8.500 13.400 0 13.400" fill="none" {...thin} />
+            </>
+          )}
+        </>
+      ),
+    };
+  }
+  if (drawing === "warre") {
+    return {
+      id: part.id,
+      height: 30,
+      node: (
+        <>
+          <rect x={x} y={0} width={width} height={30} rx={1} fill={fill(role)} {...line} />
+          <line x1={60} x2={80} y1={15} y2={15} stroke="var(--drawing-line)" strokeWidth={3} />
+        </>
+      ),
+    };
+  }
+  const height = drawing === "long" ? 42 : DEPTH[asset.depth ?? "deep"] * scale;
+  return {
+    id: part.id,
+    height,
+    node: (
+      <>
+        <rect x={x} y={0} width={width} height={height} rx={1} fill={fill(role)} {...line} />
+        <Frames x={x} width={width} count={frames} top={6} bottom={height - 6} />
+      </>
+    ),
+  };
+}
+
+function lid(part: DrawnPart, below: number): Piece {
+  const width = below + 6;
+  const x = 70 - width / 2;
+  if (part.drawing === "flow" || part.drawing === "warre") {
+    return {
+      id: part.id,
+      height: 27,
+      node: <polygon points={`${x - 3},27 70,1 ${x + width + 3},27`} fill="var(--drawing-lid)" {...line} strokeLinejoin="round" />,
+    };
+  }
+  return { id: part.id, height: 11, node: <rect x={x} y={1} width={width} height={10} rx={1} fill="var(--drawing-lid)" {...line} /> };
+}
+
+function base(part: DrawnPart, above: number): Piece {
+  if (part.drawing === "topbar") {
+    return {
+      id: part.id,
+      height: 29,
+      node: (
+        <>
+          <line x1={38} y1={0} x2={28} y2={28} {...line} />
+          <line x1={102} y1={0} x2={112} y2={28} {...line} />
+        </>
+      ),
+    };
+  }
+  const width = above + 6;
+  const x = 70 - width / 2;
+  const entrance = width * 0.236;
+  return {
+    id: part.id,
+    height: 20,
+    node: (
+      <>
+        <rect x={x} y={1} width={width} height={8} rx={1} fill="var(--drawing-box)" {...line} />
+        <line x1={70 - entrance} x2={70 + entrance} y1={5} y2={5} stroke="var(--drawing-line)" strokeWidth={4} />
+        {part.drawing === "sugarbag" ? (
+          <line x1={70} x2={70} y1={9} y2={20} stroke="var(--drawing-line)" strokeWidth={5} />
+        ) : (
+          <>
+            <line x1={x + 9} x2={x + 9} y1={9} y2={19} {...line} />
+            <line x1={x + width - 9} x2={x + width - 9} y1={9} y2={19} {...line} />
+          </>
+        )}
+      </>
+    ),
+  };
+}
+
+/** The pieces of a hive from the top down. `parts` count up from the bottom; the excluder sits under one of them. */
+export function hivePieces(parts: DrawnPart[], excluderBelow: string | null = null, scale = 1): Piece[] {
+  const boxes = parts.filter((p) => p.asset.kind !== "base" && p.asset.kind !== "lid" && p.asset.kind !== "other");
+  const widest = boxes.length ? widthOf(boxes[0]) : 102;
+  const top = boxes.length ? widthOf(boxes[boxes.length - 1]) : 102;
+  const out: Piece[] = [];
+  for (const part of parts) {
+    if (part.id === excluderBelow) {
+      const half = widthOf(part) / 2 + 1;
+      out.push({ id: "excluder", height: 10, node: <line x1={70 - half} x2={70 + half} y1={5} y2={5} stroke="var(--drawing-line)" strokeWidth={3} /> });
+    }
+    if (part.asset.kind === "lid") out.push(lid(part, top));
+    else if (part.asset.kind === "base") out.push(base(part, widest));
+    else if (part.asset.kind !== "other") out.push(box(part, scale));
+  }
+  return out.reverse();
+}
+
+/** One piece on its own, to set beside a label. */
+export function PieceDrawing({ piece, width = 140 }: { piece: Piece; width?: number }) {
+  return (
+    <svg aria-hidden viewBox={`0 0 140 ${piece.height}`} width={width} height={(piece.height * width) / 140} className="block flex-none overflow-visible">
+      {piece.node}
+    </svg>
+  );
+}
+
+/** A whole hive. `label` describes it for screen readers; leave it out beside text that says the same. */
+export function HiveDrawing({
+  parts,
+  excluderBelow = null,
+  width = 120,
+  scale = 1,
+  label,
+}: {
+  parts: DrawnPart[];
+  excluderBelow?: string | null;
+  width?: number;
+  scale?: number;
+  label?: string;
+}) {
+  const pieces = hivePieces(parts, excluderBelow, scale);
+  const height = pieces.reduce((sum, p) => sum + p.height, 0) + 2;
+  const tops = pieces.map((_, i) => 1 + pieces.slice(0, i).reduce((sum, p) => sum + p.height, 0));
+  return (
+    <svg
+      role={label ? "img" : undefined}
+      aria-label={label}
+      aria-hidden={label ? undefined : true}
+      viewBox={`0 0 140 ${height}`}
+      width={width}
+      height={(height * width) / 140}
+      className="block flex-none"
+    >
+      {pieces.map((p, i) => (
+        <g key={p.id} transform={`translate(0 ${tops[i]})`}>
+          {p.node}
+        </g>
+      ))}
+    </svg>
+  );
+}

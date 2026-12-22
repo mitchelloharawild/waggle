@@ -22,13 +22,12 @@ import {
   useMutationBase,
 } from "@/components/integrations/shared";
 
-const ALL_EVENTS: EventType[] = ["chore.completed", "chore.undone", "chore.due", "chore.overdue"];
+const ALL_EVENTS: EventType[] = ["inspection.created", "hive.changed", "visit.recommended"];
 // next-intl keys can't contain ".".
 const EVENT_KEYS = {
-  "chore.completed": "completed",
-  "chore.undone": "undone",
-  "chore.due": "due",
-  "chore.overdue": "overdue",
+  "inspection.created": "inspection",
+  "hive.changed": "hive",
+  "visit.recommended": "visit",
 } as const satisfies Record<EventType, string>;
 
 /** Outbound webhooks: create, list with recent deliveries, test, enable/disable, secrets, delete. */
@@ -41,7 +40,7 @@ export function WebhooksSection() {
   const onError = useErrorToast();
   const [url, setUrl] = useState("");
   const [name, setName] = useState("");
-  const [events, setEvents] = useState<EventType[]>(["chore.completed"]);
+  const [events, setEvents] = useState<EventType[]>(["inspection.created"]);
   const [secret, setSecret] = useState<{ title: string; value: string } | null>(null);
 
   const listOpts = trpc.integrations.webhooks.list.queryOptions({ groupId });
@@ -53,7 +52,7 @@ export function WebhooksSection() {
       onSuccess: (res) => {
         setUrl("");
         setName("");
-        setEvents(["chore.completed"]);
+        setEvents(["inspection.created"]);
         setSecret({ title: t("webhooks.createdTitle"), value: res.secret });
         void invalidate();
       },

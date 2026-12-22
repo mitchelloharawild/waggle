@@ -1,0 +1,29 @@
+{
+  "scan": {
+    "join": {
+      "title": "Join the group first",
+      "body": "This tag belongs to a group this phone has not joined. Ask a member for the group link and open it here, then scan again."
+    },
+    "revoked": {
+      "title": "This tag was replaced",
+      "body": "The part has a newer tag. Scan that one, or find the part in the app."
+    },
+    "unknown": {
+      "title": "Tag not found",
+      "body": "This code does not match a tag here. If it is new, open the app with reception and scan again."
+    },
+    "offline": {
+      "title": "Not on this phone yet",
+      "body": "This tag is not in the copy on this phone, and the server cannot be reached. Try again with reception."
+    }
+  },
+  "nfc": {
+    "nfcTitle": "Write NFC tag",
+    "nfcReady": "Hold an NFC tag to the back of your phone…",
+    "nfcWritten": "Tag written. Give it a tap to test.",
+    "nfcFailed": "Couldn't write the tag: {error}",
+    "nfcUnsupportedTitle": "Write the tag with an app",
+    "nfcUnsupported": "Writing NFC tags from the browser only works in Chrome on Android. On iPhone, use an app such as NFC Tools: choose Write → Add a record → URL, paste the link below, then hold the tag to the top of your phone.",
+    "nfcStart": "Start writing"
+  }
+}

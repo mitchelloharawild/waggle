@@ -1,12 +1,13 @@
 import { getRequestConfig } from "next-intl/server";
 import { defaultLocale, LOCALE_COOKIE, locales, namespaces, resolveLocale, type Locale } from "@/i18n/config";
+import { withAppName } from "@/lib/app-name";
 
 /** Load and merge all namespace files for a locale: messages/<locale>/<ns>.json -> { [ns]: ... }. */
 export async function loadMessages(locale: Locale) {
   const entries = await Promise.all(
     namespaces.map(async (ns) => [ns, (await import(`../../messages/${locale}/${ns}.json`)).default] as const),
   );
-  return Object.fromEntries(entries);
+  return withAppName(Object.fromEntries(entries));
 }
 
 export default getRequestConfig(async () => {

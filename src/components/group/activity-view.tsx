@@ -5,10 +5,9 @@ import { Loader2Icon, SmartphoneIcon } from "lucide-react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
-import { toWallClock } from "@/lib/schedule";
+import { localDay } from "@/lib/time";
 import { useTRPC } from "@/trpc/client";
 import { useGroup } from "./group-context";
-import { ACTIVITY_PAGE_SIZE } from "./constants";
 import { MemberAvatar } from "./member-avatar";
 import { shortDeviceId } from "./time";
 
@@ -23,7 +22,7 @@ export function ActivityView() {
   const now = useNow({ updateInterval: 60_000 });
   const q = useSuspenseInfiniteQuery(
     trpc.groups.activity.list.infiniteQueryOptions(
-      { groupId: group.id, limit: ACTIVITY_PAGE_SIZE },
+      { groupId: group.id, limit: 50 },
       { getNextPageParam: (last) => last.nextCursor },
     ),
   );
@@ -46,7 +45,7 @@ export function ActivityView() {
   }
 
   const members = new Map(group.members.map((m) => [m.id, m]));
-  const dayKey = (d: Date) => toWallClock(d, group.timezone).toISOString().slice(0, 10);
+  const dayKey = (d: Date) => localDay(d, group.timezone);
 
   function message(type: string, data: Data, actorId: string | null) {
     const args = {
@@ -73,7 +72,7 @@ export function ActivityView() {
             i === 0 || dayKey(items[i - 1].createdAt) !== day ? (
               <li
                 key={`d-${day}`}
-                className="sticky top-[7.75rem] z-10 -mx-1 bg-background/95 px-1 pt-4 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase backdrop-blur"
+                className="sticky top-0 z-10 -mx-1 bg-background/95 px-1 pt-4 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase backdrop-blur"
               >
                 {format.dateTime(a.createdAt, { timeZone: group.timezone, weekday: "long", day: "numeric", month: "long" })}
               </li>

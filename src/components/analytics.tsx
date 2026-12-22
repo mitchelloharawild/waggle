@@ -6,6 +6,7 @@
  * so group ids, tag tokens and the query string (`?as=`) never leave the
  * browser. Secret pages also set `referrer: no-referrer`.
  */
+import { APP_NAME } from "@/lib/app-name";
 import { usePathname } from "next/navigation";
 import Script from "next/script";
 import { useCallback, useEffect } from "react";
@@ -25,7 +26,7 @@ export function Analytics({ provider, siteId, scriptUrl }: AnalyticsConfig) {
   const track = useCallback(() => {
     const path = stripIdsFromPath(pathname ?? "/");
     if (provider === "plausible") window.plausible?.("pageview", { u: `${location.origin}${path}` });
-    else window.umami?.track((props) => ({ ...props, url: path, referrer: "", title: "Yakka" }));
+    else window.umami?.track((props) => ({ ...props, url: path, referrer: "", title: APP_NAME }));
   }, [pathname, provider]);
 
   useEffect(() => {

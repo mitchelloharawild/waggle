@@ -1,15 +1,11 @@
 "use client";
 
-/**
- * Group context for everything under /groups/[groupId]. The layout puts the
- * group id here once, so pages and components don't need to read params.
- */
-import { useSuspenseQuery } from "@tanstack/react-query";
+/** The current group, for everything under /groups/{groupId}. */
 import { TRPCClientError } from "@trpc/client";
 import { useTranslations } from "next-intl";
-import { createContext, useCallback, useContext } from "react";
+import { createContext, useCallback, useContext, useMemo } from "react";
+import { useHive } from "@/lib/client/hive-store";
 import { getActor } from "@/lib/client/local-groups";
-import { useTRPC } from "@/trpc/client";
 import type { AppRouter } from "@/trpc/routers/_app";
 
 const GroupIdContext = createContext<string | null>(null);
@@ -26,11 +22,10 @@ export function useGroupId(): string {
   return id;
 }
 
-/** The current group with its members (prefetched by the layout). */
+/** The current group with its members. */
 export function useGroup() {
-  const trpc = useTRPC();
-  const groupId = useGroupId();
-  return useSuspenseQuery(trpc.groups.get.queryOptions({ groupId })).data;
+  const { data } = useHive();
+  return useMemo(() => ({ ...data.group, members: data.members }), [data]);
 }
 
 /** A group member as returned by groups.get. */

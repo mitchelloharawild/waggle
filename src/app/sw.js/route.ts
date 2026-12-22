@@ -12,7 +12,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { buildPrecacheManifest } from "@/lib/sw-manifest";
 
-const PLACEHOLDER = "__YAKKA_PRECACHE_MANIFEST__";
+const PLACEHOLDER = "__BEEKEEP_PRECACHE_MANIFEST__";
 
 export function GET() {
   let source: string;

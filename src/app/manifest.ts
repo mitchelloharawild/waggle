@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { APP_NAME } from "@/lib/app-name";
 
 /**
  * Web app manifest, served at /manifest.webmanifest.
@@ -10,15 +11,15 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "Yakka",
-    short_name: "Yakka",
-    description: "Share the yakka: account-less household chores, ticked off with a tap.",
+    name: APP_NAME,
+    short_name: APP_NAME,
+    description: "Beehive inspections that start with a scan, and work out of reception.",
     start_url: "/",
     scope: "/",
     display: "standalone",
     orientation: "portrait",
-    background_color: "#ffffff",
-    theme_color: "#15803d",
+    background_color: "#FFF9E8",
+    theme_color: "#F6B417",
     categories: ["lifestyle", "productivity", "utilities"],
     launch_handler: { client_mode: ["navigate-existing", "auto"] },
     icons: [

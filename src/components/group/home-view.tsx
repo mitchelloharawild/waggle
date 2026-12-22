@@ -12,8 +12,7 @@ import {
   StarIcon,
   XIcon,
 } from "lucide-react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { AppLink, navigate } from "@/components/app/navigation";
 import { useNow, useTranslations, useFormatter } from "next-intl";
 import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
@@ -80,9 +79,9 @@ export function HomeView() {
           </div>
           <div>
             <Button asChild variant="outline" className="rounded-full">
-              <Link href="/groups/create">
+              <AppLink href="/groups/create">
                 <PlusIcon /> {t("createAnother")}
-              </Link>
+              </AppLink>
             </Button>
           </div>
           <JoinGroupForm />
@@ -101,9 +100,9 @@ export function HomeView() {
         <p className="max-w-prose text-lg text-muted-foreground">{t("pitch")}</p>
         <div>
           <Button asChild size="lg" className="h-12 rounded-full px-6 text-base">
-            <Link href="/groups/create">
+            <AppLink href="/groups/create">
               <PlusIcon className="size-5" /> {t("createGroup")}
-            </Link>
+            </AppLink>
           </Button>
         </div>
         <JoinGroupForm />
@@ -141,7 +140,6 @@ export function HomeView() {
  */
 function JoinGroupForm() {
   const t = useTranslations("group.home.join");
-  const router = useRouter();
   const hydrated = useHydrated();
   const id = useId();
   const [value, setValue] = useState("");
@@ -160,7 +158,7 @@ function JoinGroupForm() {
     // Transfer links (`?as=`) are read from window.location while the group
     // shell first renders; a full load guarantees it's already updated.
     if (link.transfer) window.location.assign(link.path);
-    else router.push(link.path);
+    else navigate(link.path);
   }
 
   async function paste() {
@@ -275,7 +273,7 @@ function GroupList({ groups }: { groups: LocalGroup[] }) {
         const unavailable = byId !== null && !byId.has(g.id);
         return (
           <li key={g.id} className={cn("flex items-center gap-1 rounded-2xl border bg-card pr-2 shadow-xs", unavailable && "opacity-60")}>
-            <Link href={`/groups/${g.id}`} className="flex min-w-0 flex-1 items-center gap-4 rounded-2xl p-4 hover:bg-muted/40 sm:p-5">
+            <AppLink href={`/groups/${g.id}`} className="flex min-w-0 flex-1 items-center gap-4 rounded-2xl p-4 hover:bg-muted/40 sm:p-5">
               <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-primary/10 font-heading text-2xl font-semibold text-primary">
                 {(g.name || "?").slice(0, 1).toUpperCase()}
               </span>
@@ -290,7 +288,7 @@ function GroupList({ groups }: { groups: LocalGroup[] }) {
                 </span>
               </span>
               <ChevronRightIcon className="size-5 text-muted-foreground" />
-            </Link>
+            </AppLink>
             <Button
               variant="ghost"
               size="icon-lg"

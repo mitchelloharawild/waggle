@@ -20,7 +20,7 @@ import {
 } from "@/components/integrations/shared";
 
 /** API tokens: create (shown once), list, revoke. */
-export function ApiTokensSection({ apiBase, exampleChoreId }: { apiBase: string; exampleChoreId?: string }) {
+export function ApiTokensSection({ apiBase }: { apiBase: string }) {
   const t = useTranslations("integrations");
   const trpc = useTRPC();
   const qc = useQueryClient();
@@ -49,10 +49,8 @@ export function ApiTokensSection({ apiBase, exampleChoreId }: { apiBase: string;
   const active = all.filter((x) => !x.revokedAt);
   const revoked = all.filter((x) => x.revokedAt);
   const visible = showRevoked ? all : active;
-  const curl = `curl -X POST ${apiBase}/chores/${exampleChoreId ?? "<choreId>"}/complete \\
-  -H "Authorization: Bearer ${created ?? "<token>"}" \\
-  -H "Content-Type: application/json" \\
-  -d '{"member": "Alex"}'`;
+  const curl = `curl ${apiBase}/colonies \\
+  -H "Authorization: Bearer ${created ?? "<token>"}"`;
 
   return (
     <Card>

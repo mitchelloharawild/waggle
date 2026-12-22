@@ -11,15 +11,8 @@ export const defaultLocale: Locale = "en";
 /** Cookie that stores an explicit locale choice. */
 export const LOCALE_COOKIE = "NEXT_LOCALE";
 
-/**
- * Message namespaces: one JSON file each in messages/<locale>/<namespace>.json,
- * exposed as `useTranslations("<namespace>")`. Each file is owned by one
- * area so parallel work doesn't collide:
- *  - common: shared UI (app shell, buttons, errors)   - group: group UI (A)
- *  - tag: tags + tap-to-complete (B)                    - integrations: API/webhooks (C)
- *  - pwa: install, offline, push (D)
- */
-export const namespaces = ["common", "group", "tag", "integrations", "pwa"] as const;
+/** One file each in messages/<locale>/. `hive` is shared; inspect, gear, manage and tags belong to one area each. */
+export const namespaces = ["common", "hive", "inspect", "gear", "manage", "tags", "group", "integrations", "pwa"] as const;
 export type Namespace = (typeof namespaces)[number];
 
 /** Whether `value` is a supported locale. */

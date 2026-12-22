@@ -47,8 +47,6 @@ const KNOWN_ERRORS = {
   URL_INVALID: true,
   URL_SCHEME_NOT_ALLOWED: true,
   URL_CREDENTIALS_NOT_ALLOWED: true,
-  CHORE_ARCHIVED: true,
-  MEMBER_ARCHIVED: true,
 } as const;
 
 /** Toast a tRPC error, translating known reasons. */

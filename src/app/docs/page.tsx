@@ -1,7 +1,7 @@
 import { ChevronRightIcon } from "lucide-react";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { DOCS, REPO_URL } from "@/lib/docs";
+import { DOCS } from "@/lib/docs";
 
 export async function generateMetadata() {
   const t = await getTranslations("common.docs");
@@ -15,13 +15,7 @@ export default async function DocsIndexPage() {
       <section className="flex flex-col gap-3">
         <h1 className="font-heading text-3xl font-bold tracking-tight sm:text-4xl">{t("title")}</h1>
         <p className="max-w-prose text-lg text-muted-foreground">
-          {t.rich("intro", {
-            github: (chunks) => (
-              <a href={REPO_URL} className="font-medium text-primary underline underline-offset-4">
-                {chunks}
-              </a>
-            ),
-          })}
+          {t("intro")}
         </p>
       </section>
       <ul className="flex flex-col gap-2">

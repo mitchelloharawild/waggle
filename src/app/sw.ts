@@ -1,26 +1,19 @@
 /// <reference lib="webworker" />
 /**
- * Service worker source, bundled to .sw/sw.js by scripts/build-sw.mjs
- * (esbuild) before `next build`, and served (with the precache manifest
- * injected) by the prerendered route src/app/sw.js/route.ts. Not a route
- * itself: Next ignores this file.
+ * Service worker source, bundled to .sw/sw.js by scripts/build-sw.mjs and
+ * served by src/app/sw.js/route.ts. Not a route itself.
  *
- * Caching (GET only; the Cache API never stores POSTs, so tRPC mutations,
- * completions and replays always hit the network):
- * - precache: hashed /_next/static assets, icons and the /offline fallback;
- * - pages and RSC payloads: network-first, falling back to cache, then to
- *   /offline for documents;
- * - /t/{token}: network-first too. The page is side-effect free (completion
- *   is a separate POST from client JS), so a cached shell is safe: offline,
- *   it renders and queues the completion in IndexedDB;
- * - tRPC queries: network-first, so the dashboard shows the last known data
- *   offline;
- * - every other /api/* route: network-only;
- * - other same-origin static files: stale-while-revalidate.
+ * - All built files, icons and the app shell are precached, with no expiry.
+ * - Every app address (/, /groups/**, /t/**) gets the shell from that cache, so
+ *   a hive never opened on this phone still opens out of reception. Its data
+ *   comes from IndexedDB, never from a cache here.
+ * - Docs are network first; everything under /api goes to the network only.
  */
 import type { PrecacheEntry, RouteMatchCallbackOptions, SerwistGlobalConfig } from "serwist";
 import { CacheFirst, ExpirationPlugin, NetworkFirst, NetworkOnly, Serwist, StaleWhileRevalidate } from "serwist";
-import { OFFLINE_SYNC_TAG, replayQueue } from "@/lib/client/offline-queue";
+import { isAppPath } from "@/lib/app-path";
+import { APP_NAME } from "@/lib/app-name";
+import { announce, refreshSnapshot, sendQueue, SYNC_TAG } from "@/lib/client/sync";
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -49,30 +42,24 @@ const expire = (maxEntries: number, maxAgeSeconds: number) =>
 
 const isRsc = (request: Request) => request.headers.get("RSC") === "1";
 
-const serwist = new Serwist({
+const serwist: Serwist = new Serwist({
   precacheEntries: self.__SW_MANIFEST,
   precacheOptions: { cleanupOutdatedCaches: true },
   skipWaiting: true,
   clientsClaim: true,
-  navigationPreload: true,
   runtimeCaching: [
     {
-      // tRPC queries (GET). Mutations are POSTs and never reach a cache.
-      matcher: ({ url }: RouteMatchCallbackOptions) => sameOrigin(url) && url.pathname.startsWith("/api/trpc/"),
-      handler: new NetworkFirst({ cacheName: "trpc-queries", networkTimeoutSeconds: 5, plugins: [expire(64, day)] }),
+      matcher: ({ request, url }: RouteMatchCallbackOptions) =>
+        sameOrigin(url) && request.mode === "navigate" && isAppPath(url.pathname),
+      handler: async ({ event }) => (await serwist.matchPrecache("/shell")) ?? fetch((event as FetchEvent).request),
     },
     {
-      // Health, cron, REST, hooks, offline replay, ...: never cached.
       matcher: ({ url }: RouteMatchCallbackOptions) => sameOrigin(url) && url.pathname.startsWith("/api/"),
       handler: new NetworkOnly(),
     },
     {
       matcher: ({ url }: RouteMatchCallbackOptions) => sameOrigin(url) && url.pathname.startsWith("/_next/static/"),
       handler: new CacheFirst({ cacheName: "next-static", plugins: [expire(256, 30 * day)] }),
-    },
-    {
-      matcher: ({ url }: RouteMatchCallbackOptions) => sameOrigin(url) && url.pathname.startsWith("/t/"),
-      handler: new NetworkFirst({ cacheName: "tag-pages", networkTimeoutSeconds: 4, plugins: [expire(32, 14 * day)] }),
     },
     {
       matcher: ({ request, url }: RouteMatchCallbackOptions) => sameOrigin(url) && isRsc(request),
@@ -88,9 +75,6 @@ const serwist = new Serwist({
       handler: new StaleWhileRevalidate({ cacheName: "static", plugins: [expire(128, 30 * day)] }),
     },
   ],
-  fallbacks: {
-    entries: [{ url: "/offline", matcher: ({ request }) => request.destination === "document" }],
-  },
 });
 
 serwist.addEventListeners();
@@ -98,7 +82,7 @@ serwist.addEventListeners();
 // Web Push --------------------------------------------------------------------
 
 function parsePush(event: PushEvent): PushPayload {
-  const fallback: PushPayload = { title: "Yakka", body: "", url: "/" };
+  const fallback: PushPayload = { title: APP_NAME, body: "", url: "/" };
   if (!event.data) return fallback;
   try {
     const data = event.data.json() as Partial<PushPayload>;
@@ -148,7 +132,7 @@ self.addEventListener("notificationclick", (event) => {
   );
 });
 
-// Background Sync: replay the offline completion queue -------------------------
+// Background Sync: send the queue when reception returns ----------------------
 
 interface SyncEvent extends ExtendableEvent {
   readonly tag: string;
@@ -156,11 +140,15 @@ interface SyncEvent extends ExtendableEvent {
 }
 
 self.addEventListener("sync", ((event: SyncEvent) => {
-  if (event.tag !== OFFLINE_SYNC_TAG) return;
+  if (event.tag !== SYNC_TAG) return;
   event.waitUntil(
-    replayQueue().then((summary) => {
-      // Rejecting asks the browser to retry the sync later (with backoff).
-      if (summary.remaining > 0 && !event.lastChance) throw new Error(`${summary.remaining} completions still queued`);
+    sendQueue().then(async (result) => {
+      for (const groupId of result.groupIds) {
+        await refreshSnapshot(groupId);
+        announce(groupId);
+      }
+      // Rejecting asks the browser to try again later.
+      if (!result.reached && !event.lastChance) throw new Error("Changes are still waiting");
     }),
   );
 }) as EventListener);

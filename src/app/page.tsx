@@ -1,5 +1,5 @@
-import { HomeView } from "@/components/group/home-view";
+import { HiveApp } from "@/components/app/hive-app";
 
 export default function Home() {
-  return <HomeView />;
+  return <HiveApp />;
 }

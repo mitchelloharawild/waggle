@@ -1,42 +1,37 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale } from "next-intl/server";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Analytics } from "@/components/analytics";
-import { AppHeader } from "@/components/app-header";
 import { Providers } from "@/components/providers";
-import { OfflineQueueIndicator } from "@/components/pwa/offline-queue-indicator";
 import { ServiceWorkerRegistration } from "@/components/pwa/service-worker-registration";
 import { analyticsConfig } from "@/lib/analytics";
+import { APP_NAME } from "@/lib/app-name";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+const atkinson = localFont({
+  src: [
+    { path: "../fonts/atkinson-400.woff2", weight: "400" },
+    { path: "../fonts/atkinson-700.woff2", weight: "700" },
+  ],
+  variable: "--font-atkinson",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: { default: "Yakka", template: "%s · Yakka" },
-  description: "Share the yakka: account-less household chores, ticked off with a tap.",
-  applicationName: "Yakka",
-  // PWA (Agent D): iOS home-screen app; the manifest link comes from app/manifest.ts.
-  appleWebApp: { capable: true, title: "Yakka", statusBarStyle: "default" },
+  title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
+  description: "Beehive inspections that start with a scan, and work out of reception.",
+  applicationName: APP_NAME,
+  appleWebApp: { capable: true, title: APP_NAME, statusBarStyle: "default" },
   icons: { icon: "/icons/icon.svg", apple: "/apple-touch-icon.png" },
   other: { "apple-mobile-web-app-capable": "yes" }, // iOS < 16.4 ignores the manifest
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
-  ],
+  themeColor: "#F6B417",
+  viewportFit: "cover",
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
@@ -44,16 +39,14 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang={locale}
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${atkinson.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <body className="flex min-h-full flex-col">
         <NextIntlClientProvider>
           <Providers>
-            <AppHeader />
-            <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-6">{children}</main>
+            <main className="flex w-full flex-1 flex-col">{children}</main>
             <ServiceWorkerRegistration />
-            <OfflineQueueIndicator variant="floating" announce />
             <Suspense fallback={null}>
               <AnalyticsSlot />
             </Suspense>

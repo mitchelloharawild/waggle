@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation, useSuspenseQuery } from "@tanstack/react-query";
 import {
   BellIcon,
   CopyIcon,
@@ -14,7 +14,7 @@ import {
   Trash2Icon,
   UploadIcon,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { navigate } from "@/components/app/navigation";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
@@ -37,6 +37,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { useHive } from "@/lib/client/hive-store";
 import { exportLocalData, importLocalData, removeLocalGroup, useHydrated } from "@/lib/client/local-groups";
 import { cn } from "@/lib/utils";
 import { useTRPC } from "@/trpc/client";
@@ -91,7 +92,7 @@ export function SettingsView() {
   return (
     <div className="flex flex-col gap-4 pb-8">
       {locked && <UnlockCard onUnlock={setPin} />}
-      <GeneralSettings key={group.updatedAt.getTime()} pin={pin} locked={locked} onPinRejected={onPinRejected} />
+      <GeneralSettings key={`${group.name}|${group.timezone}|${group.joinFromTag}`} pin={pin} locked={locked} onPinRejected={onPinRejected} />
       <PinSettings pin={pin} locked={locked} onPinChange={setPin} />
       <NotificationSettings />
       <ShareSettings />
@@ -155,7 +156,7 @@ function GeneralSettings({
 }) {
   const t = useTranslations("group.settings");
   const trpc = useTRPC();
-  const qc = useQueryClient();
+  const { store } = useHive();
   const group = useGroup();
   const actor = useActor();
   const errorMessage = useErrorMessage();
@@ -163,21 +164,17 @@ function GeneralSettings({
     name: group.name,
     timezone: group.timezone,
     joinFromTag: group.joinFromTag,
-    undoSeconds: String(group.undoSeconds),
-    debounceMinutes: String(group.debounceMinutes),
   });
   const update = useMutation(trpc.groups.update.mutationOptions());
   const dirty =
     f.name.trim() !== group.name ||
     f.timezone !== group.timezone ||
-    f.joinFromTag !== group.joinFromTag ||
-    Number(f.undoSeconds) !== group.undoSeconds ||
-    Number(f.debounceMinutes) !== group.debounceMinutes;
+    f.joinFromTag !== group.joinFromTag;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     try {
-      const updated = await update.mutateAsync({
+      await update.mutateAsync({
         groupId: group.id,
         pin,
         actor: actor(),
@@ -185,12 +182,9 @@ function GeneralSettings({
           name: f.name.trim(),
           timezone: f.timezone,
           joinFromTag: f.joinFromTag,
-          undoSeconds: Math.round(Number(f.undoSeconds)),
-          debounceMinutes: Math.round(Number(f.debounceMinutes)),
         },
       });
-      qc.setQueryData(trpc.groups.get.queryKey({ groupId: group.id }), (old) => (old ? { ...old, ...updated } : old));
-      await qc.invalidateQueries(trpc.groups.pathFilter());
+      await store.sync();
       toast.success(t("saved"));
     } catch (err) {
       const reason = errorReason(err);
@@ -231,34 +225,6 @@ function GeneralSettings({
               disabled={locked}
             />
           </label>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="undo-seconds">{t("undoSeconds")}</Label>
-              <Input
-                id="undo-seconds"
-                type="number"
-                inputMode="numeric"
-                min={0}
-                max={600}
-                value={f.undoSeconds}
-                onChange={(e) => setF({ ...f, undoSeconds: e.target.value })}
-                className="h-10"
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="debounce-minutes">{t("debounceMinutes")}</Label>
-              <Input
-                id="debounce-minutes"
-                type="number"
-                inputMode="numeric"
-                min={0}
-                max={1440}
-                value={f.debounceMinutes}
-                onChange={(e) => setF({ ...f, debounceMinutes: e.target.value })}
-                className="h-10"
-              />
-            </div>
-          </div>
           <Button type="submit" size="lg" className="h-11" disabled={locked || !dirty || update.isPending}>
             {update.isPending && <Loader2Icon className="animate-spin" />}
             {t("save")}
@@ -280,7 +246,7 @@ function PinSettings({
 }) {
   const t = useTranslations("group.settings");
   const trpc = useTRPC();
-  const qc = useQueryClient();
+  const { store } = useHive();
   const group = useGroup();
   const actor = useActor();
   const errorMessage = useErrorMessage();
@@ -292,8 +258,8 @@ function PinSettings({
 
   async function save(newPin: string | null) {
     try {
-      const updated = await setPinM.mutateAsync({ groupId: group.id, currentPin: pin, newPin, actor: actor() });
-      qc.setQueryData(trpc.groups.get.queryKey({ groupId: group.id }), (old) => (old ? { ...old, ...updated } : old));
+      await setPinM.mutateAsync({ groupId: group.id, currentPin: pin, newPin, actor: actor() });
+      await store.sync();
       onPinChange(newPin);
       setNext("");
       setConfirm("");
@@ -492,7 +458,7 @@ function ExportGroup({
     try {
       const doc = await exportM.mutateAsync({ groupId: group.id, pin, actor: actor() });
       const slug = group.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "group";
-      downloadFile(JSON.stringify(doc, null, 2), `yakka-${slug}-${new Date().toISOString().slice(0, 10)}.json`);
+      downloadFile(JSON.stringify(doc, null, 2), `beekeep-${slug}-${new Date().toISOString().slice(0, 10)}.json`);
       toast.success(t("exportGroupDone"));
     } catch (err) {
       const reason = errorReason(err);
@@ -518,7 +484,7 @@ function LocalDataSettings() {
   const file = useRef<HTMLInputElement>(null);
 
   function download() {
-    downloadFile(exportLocalData(), `yakka-${new Date().toISOString().slice(0, 10)}.json`);
+    downloadFile(exportLocalData(), `beekeep-${new Date().toISOString().slice(0, 10)}.json`);
   }
 
   function doImport(json: string) {
@@ -592,7 +558,6 @@ function DeleteGroup({ pin, locked }: { pin: string | null; locked: boolean }) {
   const t = useTranslations("group.settings");
   const tc = useTranslations("common.actions");
   const trpc = useTRPC();
-  const router = useRouter();
   const group = useGroup();
   const actor = useActor();
   const errorMessage = useErrorMessage();
@@ -605,7 +570,7 @@ function DeleteGroup({ pin, locked }: { pin: string | null; locked: boolean }) {
       await del.mutateAsync({ groupId: group.id, pin, actor: actor() });
       removeLocalGroup(group.id);
       toast.success(t("deleted"));
-      router.replace("/");
+      navigate("/");
     } catch (err) {
       toast.error(errorMessage(err));
     }

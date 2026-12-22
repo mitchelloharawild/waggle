@@ -7,17 +7,8 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-geist-sans);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
+  --font-sans: var(--font-atkinson);
+  --font-heading: var(--font-atkinson);
   --color-chart-5: var(--chart-5);
   --color-chart-4: var(--chart-4);
   --color-chart-3: var(--chart-3);
@@ -39,6 +30,16 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-honey: var(--honey);
+  --color-ink: var(--ink);
+  --color-action: var(--action);
+  --color-action-foreground: var(--action-foreground);
+  --color-last: var(--last);
+  --color-last-border: var(--last-border);
+  --color-brood: var(--drawing-brood);
+  --color-problem: var(--problem);
+  --color-problem-soft: var(--problem-soft);
+  --color-ok: var(--ok);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -49,72 +50,80 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
+  --background: #fff9e8;
+  --foreground: #231a10;
+  --card: #ffffff;
+  --card-foreground: #231a10;
+  --popover: #ffffff;
+  --popover-foreground: #231a10;
+  --primary: #231a10;
+  --primary-foreground: #ffc93c;
+  --secondary: #fff1c7;
+  --secondary-foreground: #231a10;
+  --muted: #fff1c7;
+  --muted-foreground: #6b5b3e;
+  --accent: #fff1c7;
+  --accent-foreground: #231a10;
+  --destructive: #a8330b;
+  --border: #eaddb8;
+  --input: #94835f;
+  --ring: #8a6100;
+  --chart-1: #f6b417;
+  --chart-2: #231a10;
+  --chart-3: #8a6100;
+  --chart-4: #a8330b;
+  --chart-5: #6b5b3e;
+  --honey: #f6b417;
+  --ink: #231a10;
+  --action: #231a10;
+  --action-foreground: #ffc93c;
+  --last: #fff1c7;
+  --last-border: #8a6100;
+  --problem: #a8330b;
+  --problem-soft: #ffe7da;
+  --ok: #1b6b3a;
+  --drawing-line: #231a10;
+  --drawing-box: #ffffff;
+  --drawing-brood: #ffe9ae;
+  --drawing-lid: #f6b417;
   --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --background: #1a130b;
+  --foreground: #fff5dc;
+  --card: #2a2015;
+  --card-foreground: #fff5dc;
+  --popover: #2a2015;
+  --popover-foreground: #fff5dc;
+  --primary: #ffc93c;
+  --primary-foreground: #231a10;
+  --secondary: #3b2e1c;
+  --secondary-foreground: #fff5dc;
+  --muted: #3b2e1c;
+  --muted-foreground: #d3c19a;
+  --accent: #3b2e1c;
+  --accent-foreground: #fff5dc;
+  --destructive: #ff9d73;
+  --border: #4a3b25;
+  --input: #a8946b;
+  --ring: #ffc93c;
+  --chart-1: #f6b417;
+  --chart-2: #fff5dc;
+  --chart-3: #d3a13a;
+  --chart-4: #ff9d73;
+  --chart-5: #d3c19a;
+  --action: #ffc93c;
+  --action-foreground: #231a10;
+  --last: #3f2f12;
+  --last-border: #e0a92e;
+  --problem: #ff9d73;
+  --problem-soft: #43210f;
+  --ok: #7bd49b;
+  --drawing-line: #fff5dc;
+  --drawing-box: #2a2015;
+  --drawing-brood: #6b4e12;
+  --drawing-lid: #c98f0c;
 }
 
 @layer base {
@@ -129,25 +138,5 @@
   }
   html {
     @apply font-sans;
-  }
-}
-/* Tap-to-complete tick (src/components/tag/big-check.tsx). Fully drawn at
-   rest; the draw-in starts a third of the way along with no delay, so the
-   tick is visible from the first frame. */
-.yakka-check-path {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 0;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .yakka-check-path {
-    animation: yakka-check-draw 350ms ease-out;
-  }
-}
-@keyframes yakka-check-draw {
-  from {
-    stroke-dashoffset: 0.65;
-  }
-  to {
-    stroke-dashoffset: 0;
   }
 }

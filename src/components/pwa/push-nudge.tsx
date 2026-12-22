@@ -9,7 +9,7 @@ import { useTRPC } from "@/trpc/client";
 import { getServiceWorkerRegistration, isIos, isPushSupported, isStandalone } from "./platform";
 import { requestPushSubscription, subscriptionInput } from "./push-subscribe";
 
-const SNOOZE_KEY = "yakka.pushNudgeSnoozedUntil";
+const SNOOZE_KEY = "beekeep.pushNudgeSnoozedUntil";
 const DAY = 24 * 60 * 60 * 1000;
 /** Explicit "Not now" or swipe away. */
 const SNOOZE_DISMISSED = 30 * DAY;

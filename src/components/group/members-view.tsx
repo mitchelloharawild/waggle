@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { ArchiveIcon, ArchiveRestoreIcon, CheckIcon, Loader2Icon, MoreVerticalIcon, PencilIcon, PlusIcon, UserCheckIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useHive } from "@/lib/client/hive-store";
 import { setIdentity } from "@/lib/client/local-groups";
 import { cn } from "@/lib/utils";
 import { useTRPC } from "@/trpc/client";
@@ -34,25 +35,20 @@ export function MembersView() {
   const t = useTranslations("group.members");
   const ti = useTranslations("group.identity");
   const trpc = useTRPC();
-  const qc = useQueryClient();
+  const { store } = useHive();
   const group = useGroup();
   const actor = useActor();
   const errorMessage = useErrorMessage();
   const { me } = useGroupIdentity();
   const [name, setName] = useState("");
   const [editing, setEditing] = useState<GroupMember | null>(null);
-  // Suspense query: it is prefetched, and a plain useQuery could render "no
-  // tallies" during SSR (still streaming) but tallies on the client.
-  const tallies = useSuspenseQuery(trpc.groups.members.tallies.queryOptions({ groupId: group.id })).data;
-  const tally = new Map(tallies?.tallies.map((x) => [x.memberId, x]) ?? []);
 
-  const invalidate = () => qc.invalidateQueries(trpc.groups.pathFilter());
+  const invalidate = () => store.sync();
   const add = useMutation(trpc.groups.members.add.mutationOptions({ onSettled: invalidate }));
   const setArchived = useMutation(trpc.groups.members.setArchived.mutationOptions({ onSettled: invalidate }));
 
   const active = group.members.filter((m) => !m.archivedAt);
   const archived = group.members.filter((m) => m.archivedAt);
-  const automation = tally.get(null);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -79,7 +75,6 @@ export function MembersView() {
   }
 
   const row = (m: GroupMember) => {
-    const tl = tally.get(m.id);
     const isMe = m.id === me?.id;
     return (
       <li key={m.id} className={cn("flex items-center gap-3 px-3 py-3", m.archivedAt && "opacity-60")}>
@@ -92,9 +87,6 @@ export function MembersView() {
                 {t("you")}
               </span>
             )}
-          </span>
-          <span className="text-sm text-muted-foreground tabular-nums">
-            {t("tallyWeek", { count: tl?.week ?? 0 })} · {t("tallyMonth", { count: tl?.month ?? 0 })}
           </span>
         </div>
         <DropdownMenu>
@@ -152,13 +144,6 @@ export function MembersView() {
 
       <ul className="flex flex-col divide-y rounded-2xl border bg-card">{active.map(row)}</ul>
 
-      {automation && automation.month > 0 && (
-        <p className="px-1 text-sm text-muted-foreground">
-          {t("automations")}: {t("tallyWeek", { count: automation.week })} ·{" "}
-          {t("tallyMonth", { count: automation.month })}
-        </p>
-      )}
-
       {archived.length > 0 && (
         <section className="flex flex-col gap-2">
           <h2 className="px-1 text-sm font-medium text-muted-foreground">{t("archivedSection")}</h2>
@@ -184,14 +169,14 @@ function EditMemberForm({ member, onClose }: { member: GroupMember; onClose: () 
   const t = useTranslations("group.members");
   const tc = useTranslations("common.actions");
   const trpc = useTRPC();
-  const qc = useQueryClient();
+  const { store } = useHive();
   const group = useGroup();
   const actor = useActor();
   const errorMessage = useErrorMessage();
   const [name, setName] = useState(member.name);
   const [colour, setColour] = useState<string | null>(member.colour);
   const update = useMutation(
-    trpc.groups.members.update.mutationOptions({ onSettled: () => qc.invalidateQueries(trpc.groups.pathFilter()) }),
+    trpc.groups.members.update.mutationOptions({ onSettled: () => store.sync() }),
   );
 
   async function submit(e: React.FormEvent) {

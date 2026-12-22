@@ -13,7 +13,7 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
-const DISMISS_KEY = "yakka.installPromptDismissed";
+const DISMISS_KEY = "beekeep.installPromptDismissed";
 
 function dismissed(): boolean {
   try {
