@@ -83,6 +83,8 @@ kept. A file is only sent to a phone that knows the group.
   `/data` volume, which both compose files keep. Leave them off on Vercel and
   similar hosts.
 - Several replicas have to share the folder.
+- A proxy in front has to let bodies of `PHOTO_MAX_MB` through. nginx stops at
+  1 MB unless `client_max_body_size` is raised.
 - Back up the folder with the database. A group's export file can hold up to
   100 MB of photos.
 - Deleting a photo removes its files. A deleted group's folder goes with the

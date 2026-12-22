@@ -4,13 +4,14 @@
 import { useNow, useTranslations } from "next-intl";
 import { AppLink } from "@/components/app/navigation";
 import { useHive } from "@/lib/client/hive-store";
+import { draftOf } from "@/lib/client/photos";
 import { currentNotices } from "@/lib/hive/notices";
 import { cn } from "@/lib/utils";
 
 export function WaitingNotice() {
   const t = useTranslations("tags.notice");
-  const { data, waiting, refused, photos } = useHive();
-  const pictures = data.photos ? photos.filter((p) => !p.sentAt) : [];
+  const { data, waiting, refused, photos, drafts } = useHive();
+  const pictures = data.photos ? photos.filter((p) => !p.sentAt && !drafts.some((d) => draftOf(d) === p.target.id)) : [];
   const stuck = pictures.filter((p) => p.refused).length;
   const moved = currentNotices(data.notices, useNow({ updateInterval: 60_000 })).length;
   if (waiting.length + refused.length + moved + pictures.length === 0) return null;

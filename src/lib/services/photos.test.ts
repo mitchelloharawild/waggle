@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/test/db";
 import { resetEnvCache } from "@/lib/env";
 import type { PhotoTarget } from "@/lib/photos";
@@ -112,11 +112,30 @@ describe("photos on the server", () => {
     expect([answer.status, (await answer.json()).error.code]).toEqual([400, "PHOTO_INVALID"]);
   });
 
+  it("keeps the files when the row was stored but the answer was lost", async () => {
+    const one = meta({ kind: "asset", id: (await buildSnapshot(demo.groupId)).hive.assets[3].id });
+    const { $transaction } = prisma;
+    const lost = vi.spyOn(prisma, "$transaction").mockImplementationOnce(async (...args) => {
+      await ($transaction as (...a: unknown[]) => Promise<unknown>).apply(prisma, args);
+      throw new Error("connection lost");
+    });
+    expect(await addPhoto(demo.groupId, one, located)).toMatchObject({ duplicate: true });
+    lost.mockRestore();
+    expect((await readPhoto(demo.groupId, one.clientId, false)).length).toBeGreaterThan(0);
+  });
+
+  it("stays with its inspection when its answer was taken back", async () => {
+    const { photo } = await addPhoto(demo.groupId, meta({ kind: "answer", id: inspection, questionId: "gone" }), located);
+    expect(photo).toMatchObject({ inspectionId: inspection, answerId: null });
+  });
+
   it("shows nothing and takes nothing when turned off", async () => {
     set({ PHOTOS_ENABLED: "false" });
     expect((await buildSnapshot(demo.groupId)).photos).toBeUndefined();
     await expect(addPhoto(demo.groupId, meta({ kind: "inspection", id: inspection }), located)).rejects.toMatchObject({ reason: "PHOTOS_OFF" });
     expect(await exportGroup(demo.groupId, { photos: true })).not.toHaveProperty("photos");
+    const refused = await POST(new Request("http://x/api/photos", { method: "POST", headers: { "content-length": "5" }, body: "hello" }));
+    expect((await refused.json()).error.code).toBe("PHOTOS_OFF");
   });
 
   it("travels in an export when asked, and goes with its group", async () => {

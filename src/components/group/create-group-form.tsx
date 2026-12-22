@@ -176,9 +176,14 @@ function ImportGroup() {
       touchGroup({ id: group.id, name: group.name });
       const sent = (data as { photos?: { takenAt: string }[] }).photos ?? [];
       const queue = group.photoTargets.flatMap((target, i) => {
-        const bytes = target && pictures[i] ? Uint8Array.from(atob(pictures[i]), (c) => c.charCodeAt(0)) : null;
-        return target && bytes ? [{ target, takenAt: sent[i].takenAt, blob: new Blob([bytes], { type: "image/webp" }) }] : [];
+        try {
+          const bytes = Uint8Array.from(atob(pictures[i]), (c) => c.charCodeAt(0));
+          return target && bytes.length ? [{ target, takenAt: sent[i].takenAt, blob: new Blob([bytes], { type: "image/webp" }) }] : [];
+        } catch {
+          return [];
+        }
       });
+      if (queue.length < pictures.length) toast.warning(t("importPhotosLeftOut", { count: pictures.length - queue.length }));
       if (queue.length > 0) await enqueuePhotos(group.id, queue).catch(() => toast.error(t("importPhotosFailed")));
       toast.success(t("imported"));
       if (group.reissuedTags > 0) toast.warning(t("importedReissued", { count: group.reissuedTags }));

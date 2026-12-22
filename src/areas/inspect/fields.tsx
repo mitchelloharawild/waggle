@@ -154,6 +154,14 @@ function PestsSection(props: FieldsProps & { title: string; open: boolean; onTog
     (q) => SEEN_IN_TEST.has(q.key) && !list.foundLastTime.includes(q) && (tested || (q.key === TROPILAELAPS_KEY && isFound(q, shown(q).value))),
   );
   const others = list.others.filter((q) => !inTest.includes(q));
+  const photosOf = (q: QuestionRow) => (
+    <Photos
+      target={{ kind: "answer", id: props.inspectionId, questionId: q.id }}
+      of={q.label}
+      offer={isFound(q, entered(q, shown(q).value)) && shown(q).checked}
+      before={props.beforePhoto}
+    />
+  );
   const varroaRow = (q: QuestionRow) => (
     <VarroaRow
       key={q.id}
@@ -166,7 +174,10 @@ function PestsSection(props: FieldsProps & { title: string; open: boolean; onTog
         <div>
           <p className="pb-2 text-[15px] font-bold">{t("inTest")}</p>
           {inTest.map((x) => (
-            <AnswerRow key={x.id} {...props} question={x} compact />
+            <Fragment key={x.id}>
+              <AnswerRow {...props} question={x} compact />
+              {photosOf(x)}
+            </Fragment>
           ))}
         </div>
       )}
@@ -176,12 +187,7 @@ function PestsSection(props: FieldsProps & { title: string; open: boolean; onTog
     items.map((q) => (
       <Fragment key={q.id}>
         {q.kind === "varroa" ? varroaRow(q) : <AnswerRow {...props} question={q} compact />}
-        <Photos
-          target={{ kind: "answer", id: props.inspectionId, questionId: q.id }}
-          of={q.label}
-          offer={isFound(q, entered(q, shown(q).value)) && shown(q).checked}
-          before={props.beforePhoto}
-        />
+        {photosOf(q)}
       </Fragment>
     ));
 

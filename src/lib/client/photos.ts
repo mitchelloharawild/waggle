@@ -5,7 +5,7 @@
  */
 import { nanoid } from "nanoid";
 import { PHOTO_SIDE, sameTarget, type PhotoMeta, type PhotoTarget } from "@/lib/photos";
-import { offlineDb, type PhotoItem } from "./offline-db";
+import { offlineDb, type Draft, type PhotoItem } from "./offline-db";
 
 const LOCK = "beekeep-photos";
 const TIMEOUT_MS = 120_000;
@@ -38,6 +38,15 @@ export async function enqueuePhotos(groupId: string, photos: { target: PhotoTarg
   await tx.done;
 }
 
+/** Take a photo away here, and on the server at the next chance. It may have arrived there without this phone hearing of it. */
+export async function removePhoto(groupId: string, id: string): Promise<void> {
+  const tx = (await offlineDb()).transaction("photos", "readwrite");
+  const none: PhotoTarget = { kind: "inspection", id: "" };
+  const before = (await tx.store.get(id)) ?? { clientId: id, groupId, target: none, takenAt: new Date().toISOString() };
+  await tx.store.put({ ...before, blob: new Blob(), sentAt: null, refused: null, removed: true });
+  await tx.done;
+}
+
 /** Drop the waiting photos of records that will never be sent. */
 export async function dropPhotosOf(groupId: string, recordIds: string[]): Promise<void> {
   const tx = (await offlineDb()).transaction("photos", "readwrite");
@@ -45,17 +54,6 @@ export async function dropPhotosOf(groupId: string, recordIds: string[]): Promis
     if (!p.sentAt && recordIds.includes(p.target.id)) await tx.store.delete(p.clientId);
   }
   await tx.done;
-}
-
-/** Delete a photo from the server. Throws unless it is gone. */
-export async function deleteFromServer(groupId: string, photoId: string): Promise<void> {
-  const res = await fetch(`/api/photos/${encodeURIComponent(photoId)}`, {
-    method: "DELETE",
-    headers: { "X-Group": groupId },
-    cache: "no-store",
-    signal: AbortSignal.timeout(30_000),
-  });
-  if (res.status !== 204) throw new Error(`HTTP ${res.status}`);
 }
 
 /** Fetch a stored picture. */
@@ -76,61 +74,89 @@ export interface PhotoResult {
   groupIds: string[];
 }
 
-type Answer = { sentAt: string } | { refused: string } | "later" | "offline";
+type Answer = { sentAt: string } | { refused: string } | "later" | "off" | "offline";
 
-async function upload({ clientId, groupId, target, takenAt, blob }: PhotoItem): Promise<Answer> {
-  const meta: PhotoMeta = { clientId, target, takenAt };
+async function ask(url: string, init: RequestInit): Promise<Answer> {
+  let res: Response;
   try {
-    const res = await fetch("/api/photos", {
-      method: "POST",
-      headers: { "Content-Type": blob.type, "X-Group": groupId, "X-Photo": JSON.stringify(meta) },
-      body: blob,
-      cache: "no-store",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-    const body = (await res.json()) as { at?: string; error?: { code?: string } };
-    if (res.ok && body.at) return { sentAt: body.at };
-    const code = body.error?.code;
-    // Turned off for now, too many requests, or a fault of the server: not the photo's fault.
-    if (!code || code === "PHOTOS_OFF" || res.status === 429 || res.status >= 500) return "later";
-    return { refused: code };
-  } catch {
-    return "offline";
+    res = await fetch(url, { ...init, cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS) });
+  } catch (e) {
+    // Too slow for this one. A smaller one may still get through.
+    return (e as Error).name === "TimeoutError" ? "later" : "offline";
   }
+  const body = (await res.json().catch(() => null)) as { at?: string; error?: { code?: string } } | null;
+  if (res.ok) return body?.at ? { sentAt: body.at } : "offline";
+  // A proxy in front of the server may have a lower limit, and its own page to say so.
+  if (res.status === 413) return { refused: "PHOTO_TOO_LARGE" };
+  const code = body?.error?.code;
+  if (code === "PHOTOS_OFF") return "off";
+  return !code || res.status === 429 || res.status >= 500 ? "later" : { refused: code };
 }
 
 async function sendAll(): Promise<PhotoResult> {
   const db = await offlineDb();
   const result: PhotoResult = { reached: true, groupIds: [] };
   const groups = new Set<string>();
-  const waiting = (await db.getAll("photos")).filter((p) => !p.sentAt && !p.refused);
-  for (const { clientId } of waiting.sort((a, b) => a.takenAt.localeCompare(b.takenAt))) {
+  /** Groups on a server that takes no photos now. Theirs wait without being sent. */
+  const off = new Set((await db.getAll("snapshots")).filter((s) => !s.photos).map((s) => s.group.id));
+  const settle = async (clientId: string, answer: { sentAt: string } | { refused: string }, removed: boolean) => {
+    const tx = db.transaction("photos", "readwrite");
+    const current = await tx.store.get(clientId);
+    // Deleted while it was being sent: the deletion is still to go.
+    if (current && Boolean(current.removed) === removed) await tx.store.put({ ...current, ...answer });
+    await tx.done;
+  };
+  const waiting = async (removed: boolean) =>
+    (await db.getAll("photos")).filter((p) => Boolean(p.removed) === removed && !p.sentAt && !p.refused).sort((a, b) => a.takenAt.localeCompare(b.takenAt));
+
+  for (const { clientId } of await waiting(false)) {
     // Read again for each photo: an upload takes a while.
     const photo = await db.get("photos", clientId);
-    if (!photo || photo.sentAt || photo.refused) continue;
-    const queue = (await db.getAllFromIndex("queue", "groupId", photo.groupId)).filter((q) => !q.sentAt);
-    const drafts = await db.getAllFromIndex("drafts", "groupId", photo.groupId);
-    if (queue.some((q) => q.clientId === photo.target.id)) continue;
-    if (drafts.some((d) => (d.data as { inspectionId?: string }).inspectionId === photo.target.id)) continue;
-    const answer = await upload(photo);
-    if (answer === "later" || answer === "offline") {
+    if (!photo || photo.removed || photo.sentAt || photo.refused || off.has(photo.groupId)) continue;
+    const { groupId, target, takenAt, blob } = photo;
+    // Drafts first: a saved one is in the queue before it stops being a draft.
+    const drafts = await db.getAllFromIndex("drafts", "groupId", groupId);
+    const queue = (await db.getAllFromIndex("queue", "groupId", groupId)).filter((q) => !q.sentAt);
+    if (drafts.some((d) => draftOf(d) === target.id) || queue.some((q) => q.clientId === target.id)) continue;
+    const meta: PhotoMeta = { clientId, target, takenAt };
+    const answer = await ask("/api/photos", {
+      method: "POST",
+      headers: { "Content-Type": blob.type, "X-Group": groupId, "X-Photo": JSON.stringify(meta) },
+      body: blob,
+    });
+    if (answer === "off") {
+      off.add(groupId);
+      continue;
+    }
+    if (typeof answer === "string") {
       result.reached = false;
-      if (answer === "offline") break;
+      if (answer === "offline") return { ...result, groupIds: [...groups] };
       continue;
     }
     // The change that creates its queen or part may still be waiting.
     if ("refused" in answer && answer.refused === "RECORD_MISSING" && queue.length > 0) continue;
-    const tx = db.transaction("photos", "readwrite");
-    const current = await tx.store.get(clientId);
-    if (current) await tx.store.put({ ...current, ...answer });
-    await tx.done;
-    // Deleted while it was being sent.
-    if (!current && "sentAt" in answer) await deleteFromServer(photo.groupId, clientId).catch(() => {});
-    groups.add(photo.groupId);
+    await settle(clientId, answer, false);
+    groups.add(groupId);
+  }
+
+  for (const { clientId, groupId } of await waiting(true)) {
+    const answer = await ask(`/api/photos/${encodeURIComponent(clientId)}`, { method: "DELETE", headers: { "X-Group": groupId } });
+    if (typeof answer === "string") {
+      result.reached = false;
+      if (answer === "offline") break;
+      continue;
+    }
+    // A refusal means the whole group is gone.
+    if ("refused" in answer) await db.delete("photos", clientId);
+    else await settle(clientId, answer, true);
+    groups.add(groupId);
   }
   result.groupIds = [...groups];
   return result;
 }
+
+/** The inspection a draft will become. */
+export const draftOf = (draft: Draft) => (draft.data as { inspectionId?: string }).inspectionId;
 
 let sending: Promise<PhotoResult> | null = null;
 

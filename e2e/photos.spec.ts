@@ -68,14 +68,17 @@ test("two photos added out of reception arrive once each, after their inspection
   await expect.poll(() => page.getByRole("list", { name: "Photos" }).locator("img").evaluateAll((l) => (l as HTMLImageElement[]).map((i) => i.naturalWidth))).toEqual([240, 240]);
   await context.setOffline(false);
 
-  // Deleting one removes its file.
+  // Deleting one out of reception removes its file later.
   await page.reload();
   await page.getByRole("button", { name: "Photo 1" }).click();
   await expect.poll(() => page.getByRole("dialog").locator("img").evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(1600);
+  await context.setOffline(true);
   await page.getByRole("button", { name: "Delete photo" }).click();
   await page.getByRole("button", { name: "Yes, delete it" }).click();
   await expect(page.getByRole("list", { name: "Photos" }).getByRole("img")).toHaveCount(1);
-  await expect.poll(() => files(seeded.groupId).length).toBe(1);
+  expect(files(seeded.groupId)).toHaveLength(2);
+  await context.setOffline(false);
+  await expect.poll(() => files(seeded.groupId).length, { timeout: 30_000 }).toBe(1);
 });
 
 test("an inspection arrives when its photo is refused, and the photo stays with its reason", async ({ page, context }) => {
@@ -117,4 +120,32 @@ test("nothing about photos shows when they are turned off", async ({ page }) => 
     await page.waitForTimeout(500);
     await expect(page.locator("body")).not.toContainText(/photo/i);
   }
+});
+
+test("an unfinished inspection of a colony that ended can be discarded with its photos", async ({ page }) => {
+  const seeded = await seedGroup();
+  await join(page, seeded);
+  const base = `/groups/${seeded.groupId}`;
+  await page.goto(`${base}/colonies/${seeded.colonies.wattle}/inspect`);
+  await page.locator('input[type="file"]').last().setInputFiles(await picture("#c80"));
+  await expect(page.getByText("Not sent yet")).toBeVisible();
+  await page.goto(`${base}/waiting`);
+  await expect(page.getByText("Nothing is waiting")).toBeVisible();
+  // As if another phone had ended it.
+  await page.evaluate((id) => new Promise<void>((resolve) => {
+    const open = indexedDB.open("beekeep");
+    open.onsuccess = () => {
+      const tx = open.result.transaction("drafts", "readwrite");
+      const all = tx.objectStore("drafts").getAll();
+      all.onsuccess = () => tx.objectStore("drafts").put({ ...all.result[0], data: { ...all.result[0].data, colonyId: id } });
+      tx.oncomplete = () => { open.result.close(); resolve(); };
+    };
+  }), seeded.colonies.acacia);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: /Unfinished inspection of Acacia/ })).toBeVisible();
+  await page.getByRole("button", { name: "Discard" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Discard" }).click();
+  await expect(page.getByRole("heading", { name: /Unfinished inspection/ })).toHaveCount(0);
+  await page.goto(`${base}/colonies/${seeded.colonies.wattle}/inspect`);
+  await expect(page.getByText("Not sent yet")).toHaveCount(0);
 });

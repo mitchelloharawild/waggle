@@ -1,5 +1,5 @@
 /** GET and DELETE /api/photos/{id}. The group comes in the X-Group header, so the address alone opens nothing. */
-import { handle } from "@/lib/integrations/api";
+import { handle, json } from "@/lib/integrations/api";
 import { deletePhoto, readPhoto } from "@/lib/services/photos";
 
 type Context = RouteContext<"/api/photos/[photoId]">;
@@ -18,6 +18,6 @@ export async function DELETE(request: Request, ctx: Context) {
   return handle(async () => {
     const { photoId } = await ctx.params;
     await deletePhoto(request.headers.get("x-group") ?? "", photoId);
-    return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+    return json({ at: new Date().toISOString() });
   });
 }

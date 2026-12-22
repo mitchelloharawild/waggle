@@ -10,8 +10,8 @@ import { applyPending } from "@/lib/hive/pending";
 import type { Submission } from "@/lib/hive/submission";
 import { SNAPSHOT_VERSION, type Snapshot } from "@/lib/hive/types";
 import type { PhotoTarget } from "@/lib/photos";
-import { offlineDb, type PhotoItem, type QueueItem } from "./offline-db";
-import { deleteFromServer, dropPhotosOf, enqueuePhotos, sendPhotos } from "./photos";
+import { offlineDb, type Draft, type PhotoItem, type QueueItem } from "./offline-db";
+import { draftOf, dropPhotosOf, enqueuePhotos, removePhoto, sendPhotos } from "./photos";
 import { announce, enqueue, fetchSnapshot, onAnnounce, requestSync, sendDirectly, sendQueue, storeSnapshot } from "./sync";
 
 export interface HiveView {
@@ -25,11 +25,13 @@ export interface HiveView {
   refused: QueueItem[];
   /** Photos on this phone that the snapshot does not list yet, refused ones included. */
   photos: PhotoItem[];
+  /** Inspections begun on this phone and not saved. */
+  drafts: Draft[];
   /** Whether the server answered last time. */
   online: boolean;
 }
 
-const LOADING: HiveView = { status: "loading", data: null, waiting: [], refused: [], photos: [], online: true };
+const LOADING: HiveView = { status: "loading", data: null, waiting: [], refused: [], photos: [], drafts: [], online: true };
 const REFRESH_MS = 60_000;
 
 /** One group's data, shared by every component on the page. */
@@ -53,20 +55,23 @@ export class HiveStore {
 
   /** Read this phone's copy again. Never throws: a browser that refuses storage leaves the copy in memory. */
   async load(change: Partial<Pick<HiveView, "online" | "status">> = {}): Promise<void> {
-    const [stored, queue, photos] = await offlineDb()
-      .then((db) => Promise.all([db.get("snapshots", this.groupId), db.getAllFromIndex("queue", "groupId", this.groupId), db.getAllFromIndex("photos", "groupId", this.groupId)]))
-      .catch((): [undefined, QueueItem[], PhotoItem[]] => [undefined, [], []]);
+    const [stored, queue, pictures, drafts] = await offlineDb()
+      .then((db) => Promise.all([db.get("snapshots", this.groupId), db.getAllFromIndex("queue", "groupId", this.groupId), db.getAllFromIndex("photos", "groupId", this.groupId), db.getAllFromIndex("drafts", "groupId", this.groupId)]))
+      .catch((): [undefined, QueueItem[], PhotoItem[], Draft[]] => [undefined, [], [], []]);
     if (stored && stored.version !== SNAPSHOT_VERSION && this.base) this.reloadOnMove();
     else this.base = stored?.version === SNAPSHOT_VERSION ? stored : null;
     if (this.unstored && (!this.base || this.base.generatedAt < this.unstored.generatedAt)) this.base = this.unstored;
     const { base } = this;
     const active = queue.filter((q) => !q.refused && !(base && q.sentAt && q.sentAt < base.generatedAt));
+    const removed = new Set(pictures.filter((p) => p.removed).map((p) => p.clientId));
+    const shown = base && applyPending(base, active.map((q) => q.item));
     this.view = {
       status: base ? "ready" : (change.status ?? this.view.status),
-      data: base && applyPending(base, active.map((q) => q.item)),
+      data: shown?.photos && removed.size ? { ...shown, photos: { ...shown.photos, rows: shown.photos.rows.filter((r) => !removed.has(r.id)) } } : shown,
       waiting: active.filter((q) => !q.sentAt),
       refused: queue.filter((q) => q.refused),
-      photos,
+      photos: pictures.filter((p) => !p.removed),
+      drafts,
       online: change.online ?? this.view.online,
     };
     if (change.status === "gone") this.view = { ...this.view, status: "gone" };
@@ -125,15 +130,22 @@ export class HiveStore {
     void this.refresh().catch(() => {});
   }
 
-  /** Delete a photo here and on the server. Throws without reception, unless it was never sent. */
+  /** Delete a photo. It is gone here at once, and on the server when there is reception. */
   async deletePhoto(id: string): Promise<void> {
-    const db = await offlineDb();
-    const local = await db.get("photos", id);
-    if (!local || local.sentAt) await deleteFromServer(this.groupId, id);
-    await db.delete("photos", id);
+    await removePhoto(this.groupId, id);
     await this.load();
     announce(this.groupId);
-    if (!local || local.sentAt) await this.refresh();
+    void requestSync();
+    void this.refresh().catch(() => {});
+  }
+
+  /** Throw away an unsaved inspection with its photos. */
+  async discardDraft(draft: Draft): Promise<void> {
+    await (await offlineDb()).delete("drafts", draft.key);
+    const id = draftOf(draft);
+    if (id) await dropPhotosOf(this.groupId, [id]);
+    await this.load();
+    announce(this.groupId);
   }
 
   /** Try a refused photo again. */

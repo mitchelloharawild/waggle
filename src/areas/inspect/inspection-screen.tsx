@@ -130,7 +130,7 @@ function useGearChanges(inspection: InspectionView): { label: string; what: stri
 
 function SavedInspectionScreen({ inspection, colony, problems }: { inspection: InspectionView; colony: ColonyRow; problems: QueueItem[] }) {
   const t = useTranslations("inspect.saved");
-  const { data } = useHive();
+  const { data, photos } = useHive();
   const site = data.sites.find((s) => s.id === colony.siteId);
   const dates = useDates(site?.timezone ?? data.group.timezone);
   const eventText = useEventText();
@@ -148,6 +148,10 @@ function SavedInspectionScreen({ inspection, colony, problems }: { inspection: I
         }),
     }))
     .filter((s) => s.rows.length > 0);
+  // Photos of an answer that was taken back, or that this phone does not hold.
+  const listed = new Set(shown.flatMap((s) => s.rows.map((r) => r.question.id)));
+  const targets = [...(data.photos?.rows ?? []), ...photos].map((p) => p.target);
+  const others = [...new Set(targets.flatMap((x) => (x.kind === "answer" && x.id === inspection.id && !listed.has(x.questionId) ? [x.questionId] : [])))];
   return (
     <Screen
       title={t("inspectionOf", { name: colony.name })}
@@ -183,6 +187,14 @@ function SavedInspectionScreen({ inspection, colony, problems }: { inspection: I
           <p className="break-words whitespace-pre-line">{inspection.nextNote}</p>
         </Card>
       )}
+      {others.map((questionId) => (
+        <Photos
+          key={questionId}
+          target={{ kind: "answer", id: inspection.id, questionId }}
+          of={data.questions.find((q) => q.id === questionId)?.label}
+          offer={false}
+        />
+      ))}
       <Photos target={{ kind: "inspection", id: inspection.id }} />
       <AppLink href={`${base}/inspections/${inspection.id}/edit`} className={action()}>
         {t("edit")}

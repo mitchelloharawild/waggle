@@ -110,7 +110,6 @@
     "delete": "Delete photo",
     "deleteBody": "It is deleted for everyone in the group and cannot be brought back.",
     "deleteConfirm": "Yes, delete it",
-    "deleteOffline": "Deleting needs reception. Try again later.",
     "count": "{count, plural, one {# photo} other {# photos}}"
   }
 }

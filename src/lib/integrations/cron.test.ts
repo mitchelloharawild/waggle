@@ -4,19 +4,21 @@ const mocks = vi.hoisted(() => ({
   findUnique: vi.fn(),
   upsert: vi.fn(),
   sites: vi.fn(),
+  groups: vi.fn(async (): Promise<{ id: string }[]> => []),
+  deleteGroup: vi.fn(async () => ({ count: 1 })),
 }));
 
 vi.mock("@/lib/db", () => ({
   prisma: {
     systemState: { findUnique: mocks.findUnique, upsert: mocks.upsert },
     site: { findMany: mocks.sites },
-    group: { findMany: vi.fn(async () => []), deleteMany: vi.fn(async () => ({ count: 0 })) },
+    group: { findMany: mocks.groups, deleteMany: mocks.deleteGroup },
     webhookDelivery: { findMany: vi.fn(async () => []), deleteMany: vi.fn(async () => ({ count: 0 })) },
     siteReminder: { deleteMany: vi.fn(async () => ({ count: 0 })) },
   },
 }));
 
-const { LAST_TICK_KEY, lookbackSince, MAX_LOOKBACK_MS, MIN_LOOKBACK_MS, runCronTick } = await import("./cron");
+const { LAST_TICK_KEY, lookbackSince, MAX_LOOKBACK_MS, MIN_LOOKBACK_MS, purgeDeletedGroups, runCronTick } = await import("./cron");
 
 const now = new Date("2026-10-13T12:00:00Z");
 const ago = (ms: number) => new Date(now.getTime() - ms);
@@ -34,6 +36,17 @@ describe("lookbackSince", () => {
     expect(lookbackSince(now, ago(60_000))).toEqual(ago(MIN_LOOKBACK_MS));
     expect(lookbackSince(now, ago(3 * 24 * HOUR))).toEqual(ago(MAX_LOOKBACK_MS));
     expect(lookbackSince(now, null)).toEqual(ago(MIN_LOOKBACK_MS));
+  });
+});
+
+describe("purgeDeletedGroups", () => {
+  it("goes on to the next group when one fails", async () => {
+    mocks.groups.mockResolvedValueOnce([{ id: "one" }, { id: "two" }]);
+    mocks.deleteGroup.mockRejectedValueOnce(new Error("busy"));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await purgeDeletedGroups(now)).toBe(1);
+    expect(log).toHaveBeenCalledOnce();
+    log.mockRestore();
   });
 });
 

@@ -101,7 +101,8 @@ async function store(groupId: string, bytes: Buffer, { target, ...row }: PhotoMe
       return tx.photo.create({ data: { ...links, ...row, id: row.clientId, groupId, file, width, height, bytes: size } });
     });
   } catch (e) {
-    await removeFiles(file);
+    // The row may be there although its answer was lost. If that cannot be known, the files stay.
+    if ((await prisma.photo.count({ where: { file } }).catch(() => 1)) === 0) await removeFiles(file);
     throw e;
   }
 }
@@ -147,8 +148,9 @@ export async function deletePhoto(groupId: string, photoId: string): Promise<voi
   await requireGroup(groupId);
   const photo = await prisma.photo.findFirst({ where: { id: photoId, groupId } });
   if (!photo) return;
-  await prisma.photo.deleteMany({ where: { id: photo.id } });
+  // Files first: a failure leaves the row, so it can be tried again.
   await removeFiles(photo.file);
+  await prisma.photo.deleteMany({ where: { id: photo.id } });
 }
 
 /** Remove every file of a purged group. */

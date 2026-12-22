@@ -35,6 +35,8 @@ export interface PhotoItem {
   /** Server time it was stored. Kept until a newer snapshot lists it. */
   sentAt: string | null;
   refused: string | null;
+  /** Deleted here, and still to be deleted on the server. `sentAt` is then when that was done. */
+  removed?: true;
 }
 
 interface OfflineDB extends DBSchema {
@@ -46,7 +48,18 @@ interface OfflineDB extends DBSchema {
 
 let opened: Promise<IDBPDatabase<OfflineDB>> | null = null;
 
-/** Open the database, once per page. */
+const callbacks = {
+  // A newer version of the app needs the database: let go of it.
+  blocking() {
+    void opened?.then((db) => db.close());
+    opened = null;
+  },
+  terminated() {
+    opened = null;
+  },
+};
+
+/** Open the database, once per page. Later versions only add stores, so this one can go on using a newer database. */
 export function offlineDb(): Promise<IDBPDatabase<OfflineDB>> {
   opened ??= openDB<OfflineDB>("beekeep", 2, {
     upgrade(db, before) {
@@ -57,17 +70,15 @@ export function offlineDb(): Promise<IDBPDatabase<OfflineDB>> {
       }
       if (before < 2) db.createObjectStore("photos", { keyPath: "clientId" }).createIndex("groupId", "groupId");
     },
-    // A newer version of the app needs the database: let go of it.
-    blocking() {
-      void opened?.then((db) => db.close());
+    ...callbacks,
+  })
+    .catch((e) => {
+      if ((e as DOMException).name !== "VersionError") throw e;
+      return openDB<OfflineDB>("beekeep", undefined, callbacks);
+    })
+    .catch((e) => {
       opened = null;
-    },
-    terminated() {
-      opened = null;
-    },
-  }).catch((e) => {
-    opened = null;
-    throw e;
-  });
+      throw e;
+    });
   return opened;
 }

@@ -5,12 +5,14 @@ import { useNow, useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import { useAssetName, useDates } from "@/areas/inspect/text";
+import type { InspectionDraft } from "@/areas/inspect/form-model";
 import { AppLink } from "@/components/app/navigation";
 import { BlobPicture } from "@/components/hive/photos";
 import { action, Card, Screen } from "@/components/hive/screen";
 import { InstallPrompt } from "@/components/pwa/install-prompt";
 import { useHive } from "@/lib/client/hive-store";
 import type { PhotoItem, QueueItem } from "@/lib/client/offline-db";
+import { draftOf } from "@/lib/client/photos";
 import { currentNotices } from "@/lib/hive/notices";
 import type { Submission } from "@/lib/hive/submission";
 import { fromLocalInput, toLocalInput } from "@/lib/time";
@@ -22,8 +24,8 @@ const recordedAt = (item: Submission) => (item.kind === "inspection" ? item.inpu
 
 export function WaitingScreen() {
   const t = useTranslations("tags.waiting");
-  const { data, waiting, refused, photos, online, store } = useHive();
-  const pictures = data.photos ? photos.filter((p) => !p.sentAt) : [];
+  const { data, waiting, refused, photos, drafts, online, store } = useHive();
+  const pictures = data.photos ? photos.filter((p) => !p.sentAt && !drafts.some((d) => draftOf(d) === p.target.id)) : [];
   const stuck = pictures.filter((p) => p.refused);
   const text = useChangeText();
   const dates = useDates(data.group.timezone);
@@ -49,6 +51,25 @@ export function WaitingScreen() {
       {stuck.map((photo) => (
         <RefusedPhoto key={photo.clientId} photo={photo} />
       ))}
+      {drafts.map((draft) => {
+        const { colonyId } = draft.data as InspectionDraft;
+        // The form of an ended colony no longer opens, so its draft is offered here.
+        const ended = data.hive.colonies.find((c) => c.id === colonyId && c.endedAt);
+        return (
+          ended && (
+            <Card key={draft.key} title={t("draft", { colony: ended.name })}>
+              <p>{t("draftBody")}</p>
+              <ConfirmButton
+                label={t("discard")}
+                title={t("discardTitle")}
+                body={t("draftDiscard")}
+                keep={t("keep")}
+                onConfirm={() => void store.discardDraft(draft).catch(() => {})}
+              />
+            </Card>
+          )
+        );
+      })}
       <Card title={t("waiting")}>
         {pictures.length > stuck.length && <p>{t("photos", { count: pictures.length - stuck.length })}</p>}
         {waiting.length === 0 && pictures.length > stuck.length ? null : waiting.length === 0 ? (

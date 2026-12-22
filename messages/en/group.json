@@ -69,7 +69,8 @@
     "yourName": "Your name",
     "yourNamePlaceholder": "Sam",
     "yourNameRequired": "Add your name.",
-    "importPhotosFailed": "The photos could not be stored on this phone. The records were imported."
+    "importPhotosFailed": "The photos could not be stored on this phone. The records were imported.",
+    "importPhotosLeftOut": "{count, plural, one {# photo was} other {# photos were}} left out. This server may have photos turned off."
   },
   "identity": {
     "title": "Who are you?",

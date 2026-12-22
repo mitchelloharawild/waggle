@@ -161,6 +161,7 @@ export function BlobPicture({ blob, alt, className }: { blob: Blob; alt: string;
 
 function FullPhoto({ photo, onClose }: { photo: Shown; onClose: () => void }) {
   const t = useTranslations("hive.photos");
+  const errors = useTranslations("hive.errors");
   const { data, store } = useHive();
   const dates = useDates(data.group.timezone);
   const [asking, setAsking] = useState(false);
@@ -181,7 +182,7 @@ function FullPhoto({ photo, onClose }: { photo: Shown; onClose: () => void }) {
             setBusy(true);
             store.deletePhoto(photo.id).then(onClose, () => {
               setBusy(false);
-              toast.error(t("deleteOffline"));
+              toast.error(errors("generic"));
             });
           }}
         >

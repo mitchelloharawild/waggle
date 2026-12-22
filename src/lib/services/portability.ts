@@ -423,9 +423,10 @@ export async function importGroup(input: unknown, actor: Actor, client: string) 
     },
     { timeout: 120_000, maxWait: 10_000 },
   );
-  /** What each photo of the file belongs to here, in the same order. */
-  const photoTargets = (doc.photos ?? []).map((p): PhotoTarget | null => {
-    const answer = doc.answers.find((a) => a.id === p.answerId);
+  /** What each photo of the file belongs to here, in the same order. Empty when photos are off. */
+  const answers = new Map(doc.answers.map((a) => [a.id, a]));
+  const photoTargets = (env().PHOTOS_ENABLED ? (doc.photos ?? []) : []).map((p): PhotoTarget | null => {
+    const answer = p.answerId ? answers.get(p.answerId) : undefined;
     if (answer) return { kind: "answer", id: ids.get(answer.inspectionId)!, questionId: ids.get(answer.questionId)! };
     if (p.inspectionId) return { kind: "inspection", id: ids.get(p.inspectionId)! };
     if (p.eventId) return { kind: "event", id: ids.get(p.eventId)! };

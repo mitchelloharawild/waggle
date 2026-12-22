@@ -44,7 +44,8 @@ repeated requests. The operator's hosting may keep its own logs.
   and it is erased 30 days later. An operator can turn this button off, so ask
   them if you do not see it.
 - **A site's location:** open the site and choose **Remove the location**.
-- **A photo:** open it and choose **Delete photo**. Its file is removed at once.
+- **A photo:** open it and choose **Delete photo**. Its file is removed as soon as
+  the phone reaches the server.
 - **This phone's copy:** clear the site data for this address in your browser.
 - **Notifications:** turn them off in Settings.
 
