@@ -1,165 +1,149 @@
-# Yakka architecture
+# Architecture
 
-An account-less household chore tracker: a simpler take on
-[DoneTick](https://github.com/donetick/donetick), built on the access model of
-[Spliit](https://github.com/spliit-app/spliit). Chores are completed by scanning a
-QR code or NFC tag, or via API / webhooks. Scanning opens the PWA (or the website)
-and records the completion instantly when the browser already knows who you are.
+## 1. The idea
 
-## 1. What we take from Spliit
+A **colony** is the living record. **Assets** (boxes, bases, lids, Flow supers)
+are things with a number and usually a tag. A **placement** says an asset was in
+a colony from one time to another, in one position. Tags belong to assets, so a
+scan finds the asset, then its open placement, then the colony.
 
-Spliit has no accounts. Two things replace them:
+Everything about a hive is worked out on the phone from one copy of the group,
+the **snapshot**. Changes are applied to that copy at once, wait in a queue, and
+are sent when there is reception. The server applies the same rules to the
+database.
 
-- **An unguessable group ID in the URL** (nanoid, `/groups/Xk3…`). Having the link
-  means having access. A group has a list of members, which are just names.
-- **localStorage**: the list of recent and starred groups, and which member "you"
-  are in each group. It asks "who are you?" the first time you open a group.
+## 2. Two paths
 
-| Layer | Spliit | Here |
+| | Used for | Works offline |
 |---|---|---|
-| App | Next.js (App Router) with tRPC | Keep: one deployable serving the UI, API and cron endpoints |
-| UI | Tailwind, shadcn/ui, next-intl | Keep |
-| DB | Prisma with Postgres | Keep Prisma; also support **SQLite** for single-container homelab installs |
-| Files | S3, optional (receipts) | Drop for now; add back for photo proof later if wanted |
-| Cron | `/api/cron/purge-deleted-groups` behind `CRON_SECRET` | Expand: due/overdue checks, notifications, outbound webhooks |
-| Deploy | Vercel one-click, or Docker image plus Postgres compose | Keep both, plus health endpoints |
-| PWA | Basic manifest | Much stronger: Serwist service worker, offline queue, Web Push |
+| **Snapshot and queue** (`POST /api/offline/snapshot`, `POST /api/offline/replay`) | Colonies, assets, placements, queens, treatments, inspections | Yes |
+| **tRPC** (`/api/trpc`) | Older history, sites, questions, tags, members, settings, integrations | No |
 
-**Left out of DoneTick:** the Go backend, accounts, OIDC and MFA, circles and roles,
-natural-language input, "Things", subtasks, and points (simple tallies per member are
-enough).
+A screen that changes something over tRPC calls `store.sync()` afterwards, so
+the snapshot follows. Nothing about a hive is written over tRPC.
 
-## 2. Data model (Prisma)
+## 3. Snapshot
 
-```
-Group        id (nanoid, the secret), name, timezone,
-             settings (joinFromTag, undoWindowSeconds, settingsPin?)
-Member       id, groupId, name, colour, archivedAt
-Chore        id, groupId, title, icon, rrule, anchor (due-date | completion-date | adaptive),
-             assigneeMode (anyone | fixed | round-robin), assigneeId?, rotation?, graceMinutes,
-             checklist? (sub-tasks, one per line)
-Tag          id, token (separate short secret), groupId, choreId,
-             qr, nfc (what the printed label offers), label, revokedAt
-Completion   id, choreId, memberId?, source (tag | manual | api | webhook),
-             tagId?, deviceId, completedAt, undoneAt
-ApiToken     id, groupId, name, hash, lastUsedAt
-InboundHook  id, groupId, choreId, secret, defaultMemberId?
-Webhook      id, groupId, url, secret, events[], failCount, disabledAt
-PushSub      id, memberId, deviceId, endpoint, keys
-Activity     audit log (like Spliit's Activity tab)
-SystemState  key, value (instance-wide, e.g. the cron job's last tick)
-```
+`Snapshot` in `src/lib/hive/types.ts`, built by `buildSnapshot()` in
+`src/lib/services/snapshot.ts`. Request `{ groupId }`; the answer has
+`version` (`SNAPSHOT_VERSION`), `generatedAt`, the group, members, sites with
+their forecast, hive types, sections, questions, recent inspections, sensors,
+and `hive`: the rows the rules work on. Raise `SNAPSHOT_VERSION` when its shape
+changes; a phone then fetches a new copy. Times are ISO strings.
 
-Don't store the next due date. Work it out when a chore is read, from the `rrule`
-plus the last completion that wasn't undone. The dashboard then doesn't depend on a
-background job.
+The group's PIN hash, tokens and webhooks are never in it.
 
-## 3. Tap-to-complete flow
+## 4. What a phone sends
 
-The tag holds `https://<host>/t/{tagToken}` (an NDEF URI record on NFC tags, or the
-same URL in a QR code).
+`src/lib/hive/submission.ts`. `{ items: Submission[] }`, at most
+`MAX_REPLAY_BATCH`, applied in order. Each item names its group and member and
+is one of:
 
-1. `/t/{token}` is a **page, never a GET with side effects**. Link previewers, the iOS
-   QR preview and NFC readers that prefetch would otherwise complete chores by
-   accident.
-2. The server works out the token's group and chore and renders a shell. If the chore
-   has a **checklist**, the page shows it first and records nothing until the person
-   taps "Tick it off" (ticking items is optional; ticks survive a reload via
-   sessionStorage). Then client JS reads localStorage:
-   - **Identity known for this group:** send a POST to complete the chore immediately.
-     Show a large ✓, the next due date, and **Undo** for about 10 s.
-   - **No identity yet:** show "Who are you?" as member chips plus "I'm new". Save the
-     choice, complete the chore, and add the group to the recent groups.
-3. **Server-side debounce:** a repeat completion of the same chore within N minutes
-   returns the existing completion. This absorbs NFC double-reads.
-4. **Offline:** queue the POST in IndexedDB and replay it with Background Sync. iOS has
-   no Background Sync, so also retry on the next app open.
+- `inspection`: a new inspection with its answers. Each answer has a value and
+  an **origin**: `observed`, `carried` (last time's answer, not touched),
+  `default` or `unchecked`. `observedAt` is when a carried answer was really
+  seen.
+- `inspection.update`: a correction. Answers left out stay as they were.
+- `event`: something done to a hive, from the list in
+  `src/lib/hive/events.ts` (`EVENT_DATA`).
 
-### Two secrets, not one
+Every item has a `clientId` made once on the phone, which becomes its id in the
+database. Sending it twice makes nothing new. Results, one per item:
 
-In Spliit the group URL gives full access. A QR code on a shared door shouldn't. A
-**tag token can complete its own chore and nothing else**. The group setting
-`joinFromTag` decides whether an unknown device may pick an identity from a tag, or
-must open the full group link first. Tag tokens can be revoked and rotated when a
-code leaks.
+| Result | Meaning | On the phone |
+|---|---|---|
+| `created`, `duplicate` | It is stored | Dropped once a newer snapshot is stored |
+| `refused` with a `reason` | It never will be | Kept and shown with the reason; `store.retry` or `store.discard` |
+| `retry` | Not now | Stays in the queue, and later items wait behind it |
 
-### Platform caveats
+Times may be up to a year old. Several items submitted together stay in order,
+such as an inspection and the box added during it (`inspectionId`).
 
-- **iOS:** scanning a QR code or NFC tag always opens **Safari**, never the installed
-  home-screen PWA, and the PWA's storage is **separate** from Safari's. A user who
-  picked an identity in the PWA is asked once more on their first scan. Keep that
-  step to one tap.
-- **Android (Chrome):** links inside the PWA's scope can open in the installed app.
-  Set `scope` and `launch_handler` in the manifest.
-- **Web NFC** (`NDEFReader`) only works in Chrome on Android. Use it for a "Write this
-  tag" button. On iOS, write tags with a third-party app (e.g. NFC Tools).
-- **Printable QR sheet:** a page of server-generated SVG QR codes laid out as labels.
+## 5. Hive rules
 
-## 4. Identity in the browser
+`applyEvent(state, event, known)` in `src/lib/hive/events.ts` is a pure function
+returning the new state and the row changes (`ops`). The phone uses the state;
+`recordEvent()` in `src/lib/services/hive.ts` writes the ops in a serializable
+transaction. Add an event by adding its schema and its case there: both sides
+follow.
 
-```ts
-localStorage["groups"]   = [{ id, name, memberId, starred, lastOpened }]
-localStorage["deviceId"] = crypto.randomUUID() // attached to completions for the audit log
-```
+An asset has at most one open placement, and a colony at most one queen: a
+nullable unique column on each table makes the database refuse a second one.
+When two phones move the same box, the later change wins and a notice shows.
 
-- **Move to another device:** show a QR code of `group URL + ?as={memberId}`.
-- **Export / import** of the local data, as in Spliit.
-- **Group export / import** (server-side, `src/lib/services/portability.ts`): a
-  versioned `yakka.group` JSON file that moves a group to another instance. It
-  holds settings, members, chores, tags and completions. Secrets and
-  instance-bound data are left out. Import always mints a new group id.
-- **Accepted trade-off (same as Spliit):** anyone with the group link can act as any
-  member. Mitigations are the audit log with device IDs, undo, and an optional PIN for
-  group settings.
+| File in `src/lib/hive` | Decides |
+|---|---|
+| `answers.ts` | What an inspection starts with, issues, what a saved answer means |
+| `events.ts` | What each change does |
+| `resolve.ts` | Where a scan leads |
+| `schedule.ts` | Season stages, due dates, good days |
+| `lineage.ts` | Mothers, daughters, traits by line |
+| `defaults.ts` | Built-in hive types and questions |
 
-## 5. API and webhooks without accounts
+## 6. Screens
 
-Everything is scoped to the group with secrets, not users:
+`src/app/shell/page.tsx` is one static page. The server answers `/groups/**` and
+`/t/**` with it (`rewrites` in `next.config.ts`), and the service worker
+answers the same addresses from its cache. So a hive never opened on this phone
+still opens without reception. `src/components/app/hive-app.tsx` picks the
+screen in the browser.
 
-- **REST:** `POST /api/v1/groups/{gid}/chores/{cid}/complete`, body `{ member }`,
-  header `Authorization: Bearer <group API token>`. Only the token hash is stored.
-- **Inbound hook URLs:** `POST /api/hooks/{secret}`, one per chore. Any body is
-  accepted, so it works with Home Assistant, iOS Shortcuts, Zigbee buttons or IFTTT.
-  Recorded as "Automation" unless a default member is set.
-- **Outbound webhooks:** events `chore.completed`, `chore.due`, `chore.overdue`. Signed
-  with HMAC (`X-Signature`); retried with backoff; disabled after repeated failures.
+- A route is `{ path, screen }` relative to `/groups/{groupId}`, such as
+  `colonies/:colonyId`; the screen gets the parameters as props.
+- Link with `AppLink` and move with `navigate()` from
+  `src/components/app/navigation.tsx`. `next/link` would ask the server.
+- `useHive()` gives `data` (the snapshot with waiting changes applied), and
+  `store.submit(items)`, `store.sync()`.
 
-## 6. Scheduling and notifications
+Each area owns a folder, a router and a message file:
 
-The main addition to Spliit's infrastructure:
+| Area | Folder | Router | Messages |
+|---|---|---|---|
+| Colony, form, history | `src/areas/inspect` | `inspections.ts` | `inspect.json` |
+| Gear, queens, assets | `src/areas/gear` | `gear.ts` | `gear.json` |
+| Colony list, sites, timing, settings | `src/areas/manage` | `questions.ts`, `sites.ts` | `manage.json` |
+| Scanning, tags, printing | `src/areas/tags` | `tags.ts` | `tags.json` |
 
-- A **cron endpoint** runs every 5 minutes (Vercel Cron, or in-process `node-cron` /
-  a sidecar in Docker). It finds chores that just became due or overdue, then sends
-  **Web Push** (VAPID) and outbound webhooks.
-- iOS Web Push only works for an installed PWA (iOS 16.4+), so say so during
-  onboarding.
-- Optional ntfy or Apprise URLs for self-hosters.
-- No realtime layer needed: TanStack Query refetch on focus is enough. Add SSE later
-  if wanted.
+| Address after `/groups/{groupId}` | Area | Screen |
+|---|---|---|
+| (nothing) | manage | All colonies |
+| `timing`, `timing/:siteId` | manage | When to inspect, and its settings |
+| `sites/new`, `sites/:siteId`, `questions`, `questions/:questionId` | manage | Sites and questions |
+| `members`, `settings`, `integrations`, `activity` | manage | The group |
+| `colonies/new` | gear | New colony (`?asset=` starts it in a box) |
+| `colonies/:colonyId` | inspect | Colony (`?scanned=` names the scanned asset) |
+| `colonies/:colonyId/inspect` | inspect | The form |
+| `colonies/:colonyId/history`, `inspections/:inspectionId`, `inspections/:inspectionId/edit` | inspect | History, one inspection, correcting it |
+| `colonies/:colonyId/move`, `add`, `split`, `combine`, `requeen`, `treat`, `end` | gear | Changes to a hive |
+| `assets`, `assets/new`, `assets/:assetId` | gear | Boxes and other parts |
+| `queens`, `queens/:queenId` | gear | Queens and their lines |
+| `scan`, `tags`, `tags/print`, `tags/assign/:token` | tags | Scanner and tags |
 
-## 7. Deployment
+Shared parts are in `src/components/hive`: `screen.tsx` (frame, cards, buttons,
+closed sections), `answer-row.tsx` (answer rows, with the last-time style) and
+`hive-drawing.tsx`.
 
-One image (`ghcr.io/mitchelloharawild/yakka`) plus Postgres or SQLite. Environment variables
-follow Spliit's pattern:
+## 7. Access
 
-```
-DATABASE_URL            BASE_URL               CRON_SECRET
-VAPID_PUBLIC_KEY        VAPID_PRIVATE_KEY      VAPID_SUBJECT
-ENABLE_GROUP_DELETION   ALLOW_JOIN_FROM_TAG_DEFAULT
-ANALYTICS_PROVIDER      # strip IDs from paths, like Spliit
-```
+The group id is 128 random bits and works as the password: whoever has it can
+read and change the group. Nothing else identifies people; a phone remembers
+which member it is.
 
-Also:
+A tag has its own token. `tags.resolve` answers with a fingerprint, a hash that
+only a phone already holding the group id can match. It never names the colony,
+the asset or the group. With **Join by scanning a tag** on, it also gives the
+group id, which is full access, so that is off for new groups.
 
-- Rate-limit `/t/*` and `/api/hooks/*` by IP to stop token guessing.
-- Soft-delete groups and purge them with a cron job (Spliit's approach).
-- Health endpoints: `/api/health/readiness` and `/api/health/liveness`.
+Group pages and tag pages send `Referrer-Policy: no-referrer` and are not
+indexed. An optional PIN guards settings.
 
-## Prior art
+## 8. Weather
 
-- [DoneTick](https://github.com/donetick/donetick): Go and React, accounts, NFC,
-  webhooks, adaptive recurrence.
-- [Spliit](https://github.com/spliit-app/spliit): account-less groups, identity kept in
-  localStorage.
-- Chorecast: a self-hosted NFC chore app built around dedicated reader hardware, with
-  Home Assistant integration.
+The server fetches forecasts from Open-Meteo by rounded location and stores
+them by that rounded cell, so sites close together share one row. Phones only
+ever see the copy in their snapshot. Without a forecast, due dates still show.
+
+## 9. Databases
+
+One Prisma schema, Postgres or SQLite, with a migration history for each. See
+[Deployment](DEPLOYMENT.md#sqlite-how-it-works-and-trade-offs).

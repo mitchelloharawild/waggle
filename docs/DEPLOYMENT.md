@@ -1,6 +1,6 @@
-# Deploying Yakka
+# Deploying %APP%
 
-Yakka is a single Next.js app: the UI, the API, the cron endpoints and the
+%APP% is a single Next.js app: the UI, the API, the cron endpoints and the
 service worker all come from one deployable. It needs a database (Postgres or
 SQLite) and, for the PWA features, **HTTPS**.
 
@@ -14,28 +14,28 @@ SQLite) and, for the PWA features, **HTTPS**.
 
 Service workers (offline use, the offline queue), Web Push and Web NFC only
 work in a **secure context**. `http://localhost` counts as one; nothing else
-does. Put Yakka behind a reverse proxy that terminates TLS. For example, with
+does. Put %APP% behind a reverse proxy that terminates TLS. For example, with
 Caddy:
 
 ```
-yakka.example.com {
+bees.example.com {
   reverse_proxy localhost:3000
 }
 ```
 
-Set `BASE_URL=https://yakka.example.com` so tag and group links point at the
+Set `BASE_URL=https://bees.example.com` so tag and group links point at the
 public origin. The proxy should append to `X-Forwarded-For` (Caddy, nginx
 with `proxy_add_x_forwarded_for` and Traefik do); rate limiting reads the
 client IP from it, or from the header named in `RATE_LIMIT_IP_HEADER` (see
 [Rate limiting](#rate-limiting)). On iOS, push notifications only work after
 "Add to Home Screen" (iOS 16.4+), and NFC/QR scans always open Safari rather
-than the installed app ([ARCHITECTURE §3](ARCHITECTURE.md#3-tap-to-complete-flow)).
+than the installed app.
 
 ## Environment variables
 
 | Variable | Default | Notes |
 |---|---|---|
-| `DATABASE_URL` | Docker: `file:/data/yakka.db` | `postgresql://...` or `file:/path/to.db` |
+| `DATABASE_URL` | Docker: `file:/data/beekeep.db` | `postgresql://...` or `file:/path/to.db` |
 | `DATABASE_PROVIDER` | inferred | `sqlite` forces SQLite; otherwise a `file:` URL means SQLite |
 | `BASE_URL` | `http://localhost:3000` | Public origin, no trailing slash |
 | `CRON_SECRET` | | `Authorization: Bearer` for `/api/cron/*`. Vercel sends it automatically |
@@ -43,11 +43,11 @@ than the installed app ([ARCHITECTURE §3](ARCHITECTURE.md#3-tap-to-complete-flo
 | `PUSH_ALLOWED_HOSTS` | | Extra Web Push service hosts (comma-separated, `*.` for subdomains). FCM, Mozilla, Apple and WNS are always allowed; see [VAPID keys](#vapid-keys) |
 | `ENABLE_INTERNAL_CRON` | `false` (image: `true`) | Run the 5-minute tick in-process. Ignored on Vercel |
 | `ENABLE_GROUP_DELETION` | `true` | |
-| `ALLOW_JOIN_FROM_TAG_DEFAULT` | `true` | Default `joinFromTag` for new groups |
+| `ALLOW_JOIN_FROM_TAG_DEFAULT` | `false` | Default `joinFromTag` for new groups |
 | `ANALYTICS_PROVIDER` / `ANALYTICS_SITE_ID` / `ANALYTICS_SCRIPT_URL` | | Plausible or Umami page views with ids stripped. See [Analytics](#analytics) |
 | `WEBHOOK_ALLOW_PRIVATE_NETWORKS` | `true`; **`false` on Vercel** | Outbound webhooks to LAN/loopback addresses. Set `false` on any instance strangers can use ([API.md](API.md#allowed-urls-ssrf)) |
-| `NTFY_URL` / `NTFY_TOKEN` | | **Single-household instances only.** Sends every group's due/overdue notices (group name, chore title, group link) to one ntfy topic. Off unless set |
-| `APPRISE_URL` | | Same, to an Apprise API notify URL. **Single-household instances only** |
+| `NTFY_URL` / `NTFY_TOKEN` | | **Single-group servers only.** Sends every group's reminders (group name, site, group link) to one ntfy topic. Off unless set |
+| `APPRISE_URL` | | Same, to an Apprise API notify URL. **Single-group servers only** |
 | `RATE_LIMIT_ENABLED` | `true` | |
 | `RATE_LIMIT_IP_HEADER` | `x-forwarded-for` (Vercel: `x-vercel-forwarded-for`) | Which header holds the client IP: `x-forwarded-for`, `x-real-ip`, `cf-connecting-ip`, `x-vercel-forwarded-for` or `none`. See [Rate limiting](#rate-limiting) |
 | `RATE_LIMIT_PROXY_HOPS` | `1` | With `x-forwarded-for`: trusted proxies that append to it |
@@ -91,15 +91,15 @@ limits are per function instance there.
 
 ## Docker
 
-The image `ghcr.io/mitchelloharawild/yakka` (built by
-`.github/workflows/docker.yml` on every push to `main` and on `v*` tags, for
+The image `ghcr.io/OWNER/beekeep` (built by
+`.github/workflows/docker.yml` when started by hand, for
 amd64 and arm64) serves both databases. At start-up it runs
 `prisma migrate deploy` for whichever database `DATABASE_URL` points at, then
 starts the standalone server as a non-root user (uid 1001). It sets
 `ENABLE_INTERNAL_CRON=true`, and its `HEALTHCHECK` polls
 `/api/health/liveness`.
 
-Build it yourself with `docker build -t yakka .`.
+Build it yourself with `docker build -t beekeep .`.
 
 ### Docker + Postgres
 
@@ -108,8 +108,8 @@ cp .env.example .env   # set BASE_URL, CRON_SECRET, VAPID_*, POSTGRES_PASSWORD
 docker compose -f compose.prod.yaml up -d
 ```
 
-The compose project is named `yakka-prod`, so it doesn't clash with the
-development `compose.yaml` (which only runs Postgres on :5432).
+The compose project is named `beekeep-prod`, so it doesn't clash with the
+development `compose.yaml` (which only runs Postgres on :5433).
 
 With several app replicas, every replica runs the cron tick. The jobs are
 idempotent, so this only costs duplicate work; you can also set
@@ -121,12 +121,12 @@ migrate separately.
 ```sh
 docker compose -f compose.sqlite.yaml up -d
 # or simply
-docker run -d -p 3000:3000 -v yakka-data:/data ghcr.io/mitchelloharawild/yakka
+docker run -d -p 3000:3000 -v beekeep-data:/data ghcr.io/OWNER/beekeep
 ```
 
-Without `DATABASE_URL` the image uses `file:/data/yakka.db`. Back up by
+Without `DATABASE_URL` the image uses `file:/data/beekeep.db`. Back up by
 copying the volume while the container is stopped, or with
-`sqlite3 yakka.db ".backup backup.db"` while it runs. The app turns on WAL
+`sqlite3 beekeep.db ".backup backup.db"` while it runs. The app turns on WAL
 mode at start-up.
 
 ## Health checks
@@ -154,7 +154,7 @@ Prisma 7 bakes the database provider into the generated client. So:
   ```sh
   npm run db:migrate                                              # Postgres
   npm run db:sqlite:schema
-  DATABASE_URL=file:./data/yakka.db npx prisma migrate dev --name <same-name>  # SQLite
+  DATABASE_URL=file:./data/beekeep.db npx prisma migrate dev --name <same-name>  # SQLite
   ```
 
 - `npm install` generates **both** clients (`src/generated/prisma` and
@@ -168,7 +168,7 @@ Trade-offs:
 
 - Postgres-only query options (`mode: "insensitive"`, for example)
   type-check but fail at runtime on SQLite. Don't use them.
-- SQLite allows one writer at a time. Fine for a household, not for many
+- SQLite allows one writer at a time. Fine for one group, not for many
   replicas: SQLite means **one container**.
 - Two migration histories have to be kept in step by hand.
 - `DateTime` is stored as text/integer, and `Json` as text. Prisma hides this.
@@ -180,8 +180,8 @@ Trade-offs:
 | Paths | Limit |
 |---|---|
 | `/t/*` and tag tRPC calls (`/api/trpc/tags.*`) | 30 / min |
-| `/api/hooks/*` | 30 / min |
-| `/api/offline/*` | 30 / min |
+| `/api/offline/*` | 90 / min |
+| Creating a group | 10 / 10 min |
 | `/api/v1/*` | 120 / min |
 
 Batched tRPC requests count once per `tags.*` procedure in the batch, and
@@ -232,7 +232,7 @@ Off unless configured. Plausible and Umami are supported:
 | Variable | Notes |
 |---|---|
 | `ANALYTICS_PROVIDER` | `plausible` or `umami` |
-| `ANALYTICS_SITE_ID` | Plausible: the site's domain as registered (`yakka.example.com`). Umami: the website id |
+| `ANALYTICS_SITE_ID` | Plausible: the site's domain as registered (`bees.example.com`). Umami: the website id |
 | `ANALYTICS_SCRIPT_URL` | Optional, for self-hosted instances. Defaults to `https://plausible.io/js/script.manual.js` or `https://cloud.umami.is/script.js` |
 
 Group ids and tag tokens are secrets, so automatic tracking is turned off and
@@ -256,7 +256,7 @@ worker is an ordinary static build output on every target:
 2. `next build` compiles the app (writing the hashed `.next/static` files),
    then prerenders `/sw.js`: the handler reads `.sw/sw.js` and injects the
    precache manifest (`src/lib/sw-manifest.ts`: the `.next/static` JS, CSS
-   and fonts, the icons in `public/`, `/offline` and the web manifest).
+   and fonts, the icons in `public/`, `/shell` and the web manifest).
 
 Why not write `public/sw.js` after `next build`? Deployment adapters,
 including Vercel's, collect the build outputs (static files included) when

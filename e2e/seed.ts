@@ -1,0 +1,26 @@
+import { expect, type Page } from "@playwright/test";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+
+export interface Seeded {
+  groupId: string;
+  memberId: string;
+  /** Colony and queen ids by their short names in prisma/seed.ts. */
+  colonies: Record<string, string>;
+  /** Tag tokens by the number printed on the part; "blank" for the blank tag. */
+  tags: Record<string, string>;
+}
+
+/** Make a new demo group in the database of the server under test. */
+export async function seedGroup(): Promise<Seeded> {
+  const { stdout } = await promisify(execFile)("npx", ["tsx", "prisma/seed.ts", "--json"], { env: process.env });
+  return JSON.parse(stdout.trim().split("\n").at(-1)!) as Seeded;
+}
+
+/** Open a group as a member and wait until the app is ready for use without reception. */
+export async function join(page: Page, seeded: Seeded): Promise<void> {
+  await page.goto(`/groups/${seeded.groupId}?as=${seeded.memberId}`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Demo bees");
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await expect.poll(() => page.evaluate(async () => Boolean(await caches.match("/shell", { ignoreSearch: true })))).toBe(true);
+}
