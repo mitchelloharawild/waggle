@@ -38,8 +38,8 @@ test("the colony screen shows what to check, and no empty sensor areas", async (
   await expect(sensors).toContainText("41.2 kg");
   await expect(sensors).toContainText("61%");
   await expect(sensors).toContainText("Weight up 3.4 kg since the last inspection");
+  await page.getByRole("link", { name: "Change the hive" }).click();
   for (const link of ["add", "move", "split", "combine", "requeen", "treat", "end"]) {
-    if (link === "add") await section(page, "Change the hive").click();
     await expect(page.locator(`a[href="${colonyPath(seeded, "banksia")}/${link}"]`)).toBeVisible();
   }
 

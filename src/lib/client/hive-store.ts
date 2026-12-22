@@ -79,7 +79,7 @@ export class HiveStore {
     if (sent.groupIds.length) await this.load();
     const result = await refreshSnapshot(this.groupId);
     await this.load({
-      online: result !== "offline",
+      online: result !== "offline" && navigator.onLine !== false,
       status: result === "gone" ? "gone" : result === "offline" && !this.base ? "missing" : undefined,
     });
     announce(this.groupId);
