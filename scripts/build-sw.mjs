@@ -17,6 +17,7 @@
  *   node scripts/build-sw.mjs          # minified (production)
  *   node scripts/build-sw.mjs --dev    # unminified, inline source map (for trying the SW with `next dev`)
  */
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
@@ -42,7 +43,7 @@ await build({
   define: {
     // An unbound global identifier survives minification unchanged.
     "self.__SW_MANIFEST": PLACEHOLDER,
-    "process.env.APP_NAME": JSON.stringify(process.env.APP_NAME ?? ""),
+    "process.env.APP_NAME": JSON.stringify(process.env.APP_NAME || JSON.parse(fs.readFileSync(path.join(root, "app.config.json"), "utf8")).name),
     "process.env.NODE_ENV": JSON.stringify(dev ? "development" : "production"),
   },
   logLevel: "warning",

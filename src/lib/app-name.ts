@@ -1,7 +1,5 @@
-import config from "../../app.config.json";
-
-/** The app's display name: APP_NAME at build time, else app.config.json. Nothing else spells it. */
-export const APP_NAME = process.env.APP_NAME || config.name;
+/** The app's display name, put in by next.config.ts, scripts/build-sw.mjs and vitest.config.mts: APP_NAME when building, else app.config.json. */
+export const APP_NAME = process.env.APP_NAME!;
 
 /** Stands for the app name in messages/ and docs/. */
 export const APP_NAME_TOKEN = "%APP%";
