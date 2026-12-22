@@ -2,7 +2,7 @@
 import { nanoid } from "nanoid";
 import { draftKey } from "@/areas/inspect/draft";
 import type { InspectionDraft } from "@/areas/inspect/form-model";
-import { offlineDb } from "@/lib/client/offline-db";
+import { offlineDb, type Draft } from "@/lib/client/offline-db";
 import { colonyOf } from "@/lib/hive/resolve";
 import type { Snapshot } from "@/lib/hive/types";
 
@@ -15,6 +15,10 @@ export async function openDrafts(data: Snapshot): Promise<InspectionDraft[]> {
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     .map((r) => r.data as InspectionDraft);
 }
+
+/** Drafts that can no longer be saved, because their colony has ended or is not there. */
+export const abandonedDrafts = (data: Snapshot, drafts: Draft[]) =>
+  drafts.filter((d) => !data.hive.colonies.some((c) => c.id === (d.data as InspectionDraft).colonyId && !c.endedAt));
 
 /** Whether a draft already adds a part. */
 export const draftAdds = (draft: InspectionDraft, assetId: string) =>

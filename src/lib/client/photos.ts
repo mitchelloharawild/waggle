@@ -109,7 +109,33 @@ async function sendAll(): Promise<PhotoResult> {
   const waiting = async (removed: boolean) =>
     (await db.getAll("photos")).filter((p) => Boolean(p.removed) === removed && !p.sentAt && !p.refused).sort((a, b) => a.takenAt.localeCompare(b.takenAt));
 
+  /** Failures in a row to reach the server. One may be the fault of a photo, two are not. */
+  let unreached = 0;
+  const failed = (answer: "later" | "off" | "offline") => {
+    result.reached = false;
+    unreached = answer === "offline" ? unreached + 1 : 0;
+  };
+
+  const sendRemovals = async () => {
+    for (const { clientId, groupId } of await waiting(true)) {
+      if (unreached >= 2) return;
+      const answer = await ask(`/api/photos/${encodeURIComponent(clientId)}`, { method: "DELETE", headers: { "X-Group": groupId } });
+      if (typeof answer === "string") {
+        failed(answer);
+        continue;
+      }
+      unreached = 0;
+      // A refusal means the whole group is gone.
+      if ("refused" in answer) await db.delete("photos", clientId);
+      else await settle(clientId, answer, true);
+      groups.add(groupId);
+    }
+  };
+
+  // Before the uploads, to make room for them, and after, for those deleted meanwhile.
+  await sendRemovals();
   for (const { clientId } of await waiting(false)) {
+    if (unreached >= 2) break;
     // Read again for each photo: an upload takes a while.
     const photo = await db.get("photos", clientId);
     if (!photo || photo.removed || photo.sentAt || photo.refused || off.has(photo.groupId)) continue;
@@ -129,28 +155,17 @@ async function sendAll(): Promise<PhotoResult> {
       continue;
     }
     if (typeof answer === "string") {
-      result.reached = false;
-      if (answer === "offline") return { ...result, groupIds: [...groups] };
+      failed(answer);
       continue;
     }
+    unreached = 0;
     // The change that creates its queen or part may still be waiting.
     if ("refused" in answer && answer.refused === "RECORD_MISSING" && queue.length > 0) continue;
     await settle(clientId, answer, false);
     groups.add(groupId);
   }
 
-  for (const { clientId, groupId } of await waiting(true)) {
-    const answer = await ask(`/api/photos/${encodeURIComponent(clientId)}`, { method: "DELETE", headers: { "X-Group": groupId } });
-    if (typeof answer === "string") {
-      result.reached = false;
-      if (answer === "offline") break;
-      continue;
-    }
-    // A refusal means the whole group is gone.
-    if ("refused" in answer) await db.delete("photos", clientId);
-    else await settle(clientId, answer, true);
-    groups.add(groupId);
-  }
+  await sendRemovals();
   result.groupIds = [...groups];
   return result;
 }

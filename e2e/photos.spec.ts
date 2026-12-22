@@ -141,7 +141,8 @@ test("an unfinished inspection of a colony that ended can be discarded with its 
       tx.oncomplete = () => { open.result.close(); resolve(); };
     };
   }), seeded.colonies.acacia);
-  await page.reload();
+  await page.goto(base);
+  await page.getByRole("link", { name: /1 unfinished inspection cannot be saved/ }).click();
   await expect(page.getByRole("heading", { name: /Unfinished inspection of Acacia/ })).toBeVisible();
   await page.getByRole("button", { name: "Discard" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Discard" }).click();

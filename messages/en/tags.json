@@ -147,7 +147,8 @@
     "moved": "{count, plural, one {# box was} other {# boxes were}} moved by two phones",
     "show": "Show",
     "photosWaiting": "{count, plural, one {# photo is} other {# photos are}} waiting for reception",
-    "photosRefused": "{count, plural, one {# photo was} other {# photos were}} refused"
+    "photosRefused": "{count, plural, one {# photo was} other {# photos were}} refused",
+    "abandoned": "{count, plural, one {# unfinished inspection} other {# unfinished inspections}} cannot be saved"
   },
   "waiting": {
     "title": "Waiting changes",
@@ -188,7 +189,8 @@
     "discardPhoto": "Discard this photo?",
     "discardPhotoBody": "It is only on this phone. It cannot be brought back.",
     "draft": "Unfinished inspection of {colony}",
-    "draftBody": "The colony has ended, so this inspection cannot be saved.",
-    "draftDiscard": "The answers and photos are only on this phone. They cannot be brought back."
+    "draftBody": "Its colony has ended or was removed, so this inspection cannot be saved.",
+    "draftDiscard": "It is only on this phone. It cannot be brought back.",
+    "draftTitle": "Discard this inspection?"
   }
 }

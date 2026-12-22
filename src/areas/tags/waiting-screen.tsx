@@ -19,6 +19,7 @@ import { fromLocalInput, toLocalInput } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { useChangeText } from "./change-text";
 import { ConfirmButton } from "./confirm-button";
+import { abandonedDrafts } from "./open-drafts";
 
 const recordedAt = (item: Submission) => (item.kind === "inspection" ? item.input.inspectedAt : item.kind === "event" ? item.input.at : null);
 
@@ -51,25 +52,18 @@ export function WaitingScreen() {
       {stuck.map((photo) => (
         <RefusedPhoto key={photo.clientId} photo={photo} />
       ))}
-      {drafts.map((draft) => {
-        const { colonyId } = draft.data as InspectionDraft;
-        // The form of an ended colony no longer opens, so its draft is offered here.
-        const ended = data.hive.colonies.find((c) => c.id === colonyId && c.endedAt);
-        return (
-          ended && (
-            <Card key={draft.key} title={t("draft", { colony: ended.name })}>
-              <p>{t("draftBody")}</p>
-              <ConfirmButton
-                label={t("discard")}
-                title={t("discardTitle")}
-                body={t("draftDiscard")}
-                keep={t("keep")}
-                onConfirm={() => void store.discardDraft(draft).catch(() => {})}
-              />
-            </Card>
-          )
-        );
-      })}
+      {abandonedDrafts(data, drafts).map((draft) => (
+        <Card key={draft.key} title={t("draft", { colony: colony((draft.data as InspectionDraft).colonyId) })}>
+          <p>{t("draftBody")}</p>
+          <ConfirmButton
+            label={t("discard")}
+            title={t("draftTitle")}
+            body={t("draftDiscard")}
+            keep={t("keep")}
+            onConfirm={() => void store.discardDraft(draft).catch(() => {})}
+          />
+        </Card>
+      ))}
       <Card title={t("waiting")}>
         {pictures.length > stuck.length && <p>{t("photos", { count: pictures.length - stuck.length })}</p>}
         {waiting.length === 0 && pictures.length > stuck.length ? null : waiting.length === 0 ? (

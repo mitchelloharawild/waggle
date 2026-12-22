@@ -124,4 +124,23 @@ describe("photos waiting on the phone", () => {
     await storeSnapshot({ version: SNAPSHOT_VERSION, generatedAt: "2026-12-23T00:00:00.000Z", group: { id: GROUP } } as Snapshot);
     expect(await photos()).toEqual([]);
   });
+
+  it("make room first: a deletion goes before a new photo", async () => {
+    await add("new");
+    await removePhoto(GROUP, "old-photo");
+    const calls = serve();
+    await sendPhotos();
+    expect(calls).toEqual(["delete /api/photos/old-photo", "new"]);
+  });
+
+  it("go on past one whose connection breaks, and stop when two do", async () => {
+    await add("breaks", "good", "third");
+    serve((id) => (id === "breaks" ? new TypeError("reset") : Response.json({ at: "2026-12-22T00:00:00.000Z" })));
+    expect((await sendPhotos()).reached).toBe(false);
+    expect(await photos()).toEqual([["breaks", "waiting"], ["good", "sent"], ["third", "sent"]]);
+    await add("fourth", "fifth");
+    const calls = serve(() => new TypeError("offline"));
+    await sendPhotos();
+    expect(calls).toHaveLength(2);
+  });
 });
