@@ -1,22 +1,9 @@
 /** Where one colony stands today: what to check, when it is due and whether today suits. Worked out on read. */
 import { daysBetween, localDay, monthOf } from "@/lib/time";
-import { isFlagged, openIssues, questionsFor, type AnswerState, type Issue } from "./answers";
-import {
-  DEFAULT_GOOD_DAY,
-  dueDate,
-  judgeDay,
-  recommendDay,
-  stageOfMonth,
-  type DayVerdict,
-  type Due,
-  type Recommendation,
-  type WeatherDay,
-} from "./schedule";
+import { openIssues, questionsFor, type AnswerState, type Issue } from "./answers";
+import { DEFAULT_GOOD_DAY, judgeDay, stageOfMonth, type DayVerdict, type Due, type Recommendation, type WeatherDay } from "./schedule";
 import type { ColonyRow, HiveTypeRow, InspectionSummary, QuestionRow, SiteRow, Snapshot, TreatmentRow } from "./types";
-
-/** Used for a colony without a site; the same as a new site's. */
-export const DEFAULT_FOLLOW_UP_DAYS = 7;
-export const DEFAULT_VARROA_EVERY_DAYS = 90;
+import { colonyVisit } from "./visits";
 
 export interface ColonyStatus {
   site: SiteRow | null;
@@ -32,7 +19,8 @@ export interface ColonyStatus {
   sinceLast: number | null;
   issues: Issue[];
   due: Due;
-  recommendation: Recommendation;
+  /** Null without a site or a due date. */
+  recommendation: Recommendation | null;
   /** Today's weather, when the forecast covers it. */
   weather: { day: WeatherDay; verdict: DayVerdict } | null;
   /** The first good day after today in the forecast. */
@@ -41,16 +29,6 @@ export interface ColonyStatus {
   shut: boolean;
   /** Treatments still in the hive that have a date to come out. */
   treatments: { row: TreatmentRow; date: string; overdueDays: number }[];
-}
-
-/** Whether an inspection observed queen cells, crowding or no eggs and larvae. */
-export function needsFollowUp(questions: QuestionRow[], inspection: InspectionSummary | null): boolean {
-  return (inspection?.answers ?? []).some((a) => {
-    if (a.origin !== "observed") return false;
-    const question = questions.find((q) => q.id === a.questionId);
-    if (question?.key === "eggs") return a.value === "no";
-    return (question?.key === "queen_cells" || question?.key === "room") && isFlagged(question, a.value);
-  });
 }
 
 /** Work out a colony's status from the snapshot. */
@@ -63,21 +41,8 @@ export function colonyStatus(data: Snapshot, colony: ColonyRow, now: Date): Colo
   const states = data.answers[colony.id] ?? [];
   const last = data.inspections[colony.id] ?? null;
   const lastInspected = last && localDay(last.inspectedAt, timezone);
-  const lastTest = questions.flatMap((q) => (q.kind === "varroa" ? [states.find((s) => s.questionId === q.id)?.lastTest] : []))[0];
-  const stages = site?.stages ?? [];
-  const stingless = type?.stingless ?? false;
   const goodDay = site?.goodDay ?? DEFAULT_GOOD_DAY;
-  const due = dueDate({
-    today,
-    stages,
-    stingless,
-    inspectEveryDays: colony.inspectEveryDays,
-    followUpDays: site?.followUpDays ?? DEFAULT_FOLLOW_UP_DAYS,
-    varroaEveryDays: site?.varroaEveryDays ?? DEFAULT_VARROA_EVERY_DAYS,
-    lastInspected,
-    needsFollowUp: needsFollowUp(data.questions, last),
-    lastTested: lastTest ? localDay(lastTest.at, timezone) : null,
-  });
+  const { due, recommendation } = colonyVisit(data, colony, today);
   const forecast = site?.forecast?.days ?? [];
   const day = forecast.find((d) => d.date === today);
   return {
@@ -91,14 +56,14 @@ export function colonyStatus(data: Snapshot, colony: ColonyRow, now: Date): Colo
     sinceLast: lastInspected ? daysBetween(lastInspected, today) : null,
     issues: openIssues(questions, states),
     due,
-    recommendation: due.date ? recommendDay(due.date, today, forecast, goodDay) : { kind: "noForecast" },
+    recommendation,
     weather: day ? { day, verdict: judgeDay(day, goodDay) } : null,
     nextGoodDay:
       forecast
         .filter((d) => d.date > today && judgeDay(d, goodDay) === "good")
         .map((d) => d.date)
         .sort()[0] ?? null,
-    shut: !stingless && stageOfMonth(stages, monthOf(today))?.everyDays === null,
+    shut: !type?.stingless && stageOfMonth(site?.stages ?? [], monthOf(today))?.everyDays === null,
     treatments: data.hive.treatments
       .filter((t) => t.colonyId === colony.id && t.removeBy && !t.removedAt)
       .map((row) => {
