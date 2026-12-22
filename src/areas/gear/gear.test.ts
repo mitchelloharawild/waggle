@@ -91,11 +91,13 @@ describe("moving gear", () => {
 
   it("moves the excluder up when the part above it leaves", () => {
     let data = apply(two, T1, { type: "box.added", colonyId: "b", data: { part: box(two) } });
+    data = apply(data, T1, { type: "box.added", colonyId: "b", data: { part: box(data) } });
     const stack = stackParts(data.hive, "b");
     const top = stack[2].asset.id;
     data = apply(data, T1, { type: "excluder.set", colonyId: "b", data: { belowAssetId: top } });
     const next = nextAboveExcluder(stack, excluderAsset(data.hive, "b"), new Set([top]));
     expect(next).toBe(stack[3].asset.id);
+    expect(nextAboveExcluder(stack, top, new Set([top, next!]))).toBeNull();
     data = apply(data, T2, { type: "box.removed", colonyId: "b", data: { assetId: top, to: "storage", excluderBelow: next } });
     expect(excluderAsset(data.hive, "b")).toBe(next);
   });

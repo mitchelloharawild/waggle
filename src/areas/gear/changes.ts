@@ -76,9 +76,9 @@ export function excluderAsset(hive: HiveState, colonyId: string): string | null 
   return hive.placements.find((p) => p.id === excluder?.belowPlacementId)?.assetId ?? null;
 }
 
-/** Where an excluder goes when the part above it leaves: under the next part up that stays. */
+/** Where an excluder goes when the part above it leaves: under the next box up that stays, or nowhere. */
 export function nextAboveExcluder(stack: StackPart[], excluder: string | null, leaving: ReadonlySet<string>): string | null {
   const index = stack.findIndex((p) => p.asset.id === excluder);
   if (index < 0) return null;
-  return stack.slice(index).find((p) => !leaving.has(p.asset.id))?.asset.id ?? null;
+  return stack.slice(index).find((p) => !leaving.has(p.asset.id) && p.asset.kind !== "lid")?.asset.id ?? null;
 }

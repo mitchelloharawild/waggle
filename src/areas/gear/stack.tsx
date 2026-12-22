@@ -1,7 +1,7 @@
 "use client";
 
 /** Hives drawn from the snapshot, whole or part by part with places to choose. */
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { HiveDrawing, hivePieces, PieceDrawing } from "@/components/hive/hive-drawing";
 import { action } from "@/components/hive/screen";
 import { mixedFrames } from "@/lib/hive/resolve";
@@ -49,9 +49,10 @@ export function HivePair({ children, arrow = false }: { children: [React.ReactNo
 /** Says when boxes of different frame counts are stacked. Never blocks saving. */
 export function MixedWarning({ data, colonyId }: { data: Snapshot; colonyId: string }) {
   const t = useTranslations("gear.stack");
+  const format = useFormatter();
   const counts = mixedFrames(stackParts(data.hive, colonyId).map((p) => p.asset));
   if (counts.length === 0) return null;
-  return <p className="rounded-[10px] border border-problem bg-problem-soft p-3 text-sm font-bold text-problem">{t("mixed", { counts: counts.join(", ") })}</p>;
+  return <p className="rounded-[10px] border border-problem bg-problem-soft p-3 text-sm font-bold text-problem">{t("mixed", { counts: format.list(counts.map(String)) })}</p>;
 }
 
 /**

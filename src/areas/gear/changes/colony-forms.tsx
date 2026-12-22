@@ -30,9 +30,7 @@ export function SplitForm({ data, colonyId, at, onSave, busy }: ChangeFormProps)
   const [siteId, setSiteId] = useState(parent.siteId);
   const [going, setGoing] = useState<Set<string>>(new Set());
   // A new base and lid to start with; a box comes from this hive or is added.
-  const [extra, setExtra] = useState<Picked[]>(() =>
-    startingParts(hive.assets, type, startingSize(type.drawing)).filter((p) => p.asset?.kind === "base" || p.asset?.kind === "lid"),
-  );
+  const [extra, setExtra] = useState<Picked[]>(() => startingParts(hive.assets, type, startingSize(type.drawing), [], ["base", "lid"]));
   const [queen, setQueen] = useState<"stays" | "moves" | null>(null);
   const [below, setBelow] = useState<string | null | undefined>(undefined);
   const partsMissing = usePartsMissing();

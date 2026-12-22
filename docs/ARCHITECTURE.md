@@ -110,13 +110,15 @@ Each area owns a folder, a router and a message file:
 | `timing`, `timing/:siteId` | manage | When to inspect, and its settings |
 | `sites/new`, `sites/:siteId`, `questions`, `questions/:questionId` | manage | Sites and questions |
 | `members`, `settings`, `integrations`, `activity` | manage | The group |
+| `start` | gear | First run: a site, a colony, its first inspection |
 | `colonies/new` | gear | New colony (`?asset=` starts it in a box) |
 | `colonies/:colonyId` | inspect | Colony (`?scanned=` names the scanned asset) |
 | `colonies/:colonyId/inspect` | inspect | The form |
 | `colonies/:colonyId/history`, `inspections/:inspectionId`, `inspections/:inspectionId/edit` | inspect | History, one inspection, correcting it |
-| `colonies/:colonyId/move`, `add`, `split`, `combine`, `requeen`, `treat`, `end` | gear | Changes to a hive |
-| `assets`, `assets/new`, `assets/:assetId` | gear | Boxes and other parts |
-| `queens`, `queens/:queenId` | gear | Queens and their lines |
+| `colonies/:colonyId/change` | gear | The hive, with every change that can be made |
+| `colonies/:colonyId/move`, `add`, `remove`, `excluder`, `split`, `combine`, `swarmed`, `requeen`, `treat`, `feed`, `harvest`, `trap`, `site`, `edit`, `end` | gear | One change each (`add` and `remove` take `?asset=`) |
+| `assets`, `assets/new`, `assets/:assetId` | gear | Boxes and other parts (`assets/new?token=` puts a blank tag on the part) |
+| `queens`, `queens/new`, `queens/:queenId` | gear | Queens and their lines |
 | `scan`, `tags`, `tags/print`, `tags/assign/:token` | tags | Scanner and tags |
 
 Shared parts are in `src/components/hive`: `screen.tsx` (frame, cards, buttons,

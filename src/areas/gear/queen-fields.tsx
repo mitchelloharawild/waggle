@@ -38,7 +38,7 @@ export function QueenFields({
   const set = (patch: Partial<QueenDraft>) => onChange({ ...value, ...patch });
   const reared = queen.origin === "reared";
   const colony = arriving.colony;
-  const sources = hive.colonies.filter((c) => c.id !== colony?.id && hive.reigns.some((r) => r.colonyId === c.id));
+  const sources = hive.colonies.filter((c) => c.id !== colony?.id && hive.reigns.some((r) => r.colonyId === c.id)).sort((a, b) => Number(Boolean(a.endedAt)) - Number(Boolean(b.endedAt)));
   const otherMark = value.mark !== "" && !(MARKS as readonly string[]).includes(value.mark);
   const suggested = value.motherId === undefined && queen.motherId !== null;
   return (

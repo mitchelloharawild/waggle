@@ -46,9 +46,14 @@ export function newPart(assets: Pick<AssetRow, "code">[], waiting: Picked[], kin
 }
 
 /** A base, box and lid of a type, keeping parts already chosen and making the rest new. */
-export function startingParts(assets: AssetRow[], type: HiveTypeRow, size: Size, chosen: Picked[] = []): Picked[] {
+export function startingParts(
+  assets: AssetRow[],
+  type: HiveTypeRow,
+  size: Size,
+  chosen: Picked[] = [],
+  kinds: AssetKind[] = type.drawing === "flow" ? ["base", "box", "flowSuper", "lid"] : ["base", "box", "lid"],
+): Picked[] {
   const covered = new Set(chosen.map((p) => pickedInfo(assets, p).kind));
-  const kinds: AssetKind[] = type.drawing === "flow" ? ["base", "box", "flowSuper", "lid"] : ["base", "box", "lid"];
   return inStackOrder(
     assets,
     kinds.filter((k) => !covered.has(k)).reduce((parts, kind) => [...parts, newPart(assets, parts, kind, type.id, size)], chosen),
