@@ -21,7 +21,7 @@ export interface Piece {
 }
 
 const DEPTH: Record<Depth, number> = { deep: 58, medium: 48, ideal: 42, shallow: 36, custom: 48 };
-const DEFAULT_FRAMES: Record<DrawingName, number> = { nuc: 5, langstroth: 8, flow: 8, warre: 0, topbar: 9, long: 10, sugarbag: 0, custom: 8 };
+export const DEFAULT_FRAMES: Record<DrawingName, number> = { nuc: 5, langstroth: 8, flow: 8, warre: 0, topbar: 9, long: 10, sugarbag: 0, custom: 8 };
 const line = { stroke: "var(--drawing-line)", strokeWidth: 2 } as const;
 const thin = { stroke: "var(--drawing-line)", strokeWidth: 1.5 } as const;
 
@@ -86,10 +86,11 @@ function box(part: DrawnPart, scale: number): Piece {
       node: (
         <>
           <rect x={x} y={0} width={width} height={32} rx={1} fill="var(--drawing-box)" {...line} />
+          {role === "brood" && <circle cx={94} cy={24} r={3} fill="var(--drawing-line)" />}
           {role === "brood" && (
             <>
               <circle cx={70} cy={16} r={12} fill="var(--drawing-brood)" {...line} />
-              <path d="M70 16c3.500 5 0 5-5.600 0-5.600-9 0-9 8.500 0 8.500 13.400 0 13.400" fill="none" {...thin} />
+              <path d="M70 16c3.5 0 3.5 5 0 5-5.6 0-5.6-9 0-9 8.5 0 8.5 13.4 0 13.4" fill="none" {...thin} />
             </>
           )}
         </>
@@ -147,6 +148,21 @@ function base(part: DrawnPart, above: number): Piece {
       ),
     };
   }
+  if (part.drawing === "long") {
+    return {
+      id: part.id,
+      height: 28,
+      node: (
+        <>
+          <line x1={20} x2={20} y1={0} y2={27} {...line} />
+          <line x1={120} x2={120} y1={0} y2={27} {...line} />
+        </>
+      ),
+    };
+  }
+  if (part.drawing === "sugarbag") {
+    return { id: part.id, height: 21, node: <line x1={70} x2={70} y1={0} y2={21} stroke="var(--drawing-line)" strokeWidth={5} /> };
+  }
   const width = above + 6;
   const x = 70 - width / 2;
   const entrance = width * 0.236;
@@ -157,14 +173,8 @@ function base(part: DrawnPart, above: number): Piece {
       <>
         <rect x={x} y={1} width={width} height={8} rx={1} fill="var(--drawing-box)" {...line} />
         <line x1={70 - entrance} x2={70 + entrance} y1={5} y2={5} stroke="var(--drawing-line)" strokeWidth={4} />
-        {part.drawing === "sugarbag" ? (
-          <line x1={70} x2={70} y1={9} y2={20} stroke="var(--drawing-line)" strokeWidth={5} />
-        ) : (
-          <>
-            <line x1={x + 9} x2={x + 9} y1={9} y2={19} {...line} />
-            <line x1={x + width - 9} x2={x + width - 9} y1={9} y2={19} {...line} />
-          </>
-        )}
+        <line x1={x + 9} x2={x + 9} y1={9} y2={19} {...line} />
+        <line x1={x + width - 9} x2={x + width - 9} y1={9} y2={19} {...line} />
       </>
     ),
   };
