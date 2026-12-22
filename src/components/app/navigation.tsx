@@ -7,7 +7,7 @@
 import { useSyncExternalStore } from "react";
 import { isAppPath } from "@/lib/app-path";
 
-const CHANGED = "beekeep:navigate";
+export const CHANGED = "beekeep:navigate";
 
 /** Go to another screen of the app. */
 export function navigate(href: string, opts: { replace?: boolean } = {}): void {

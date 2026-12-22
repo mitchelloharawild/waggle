@@ -128,7 +128,7 @@ export async function saveInspection(raw: InspectionInput, opts: RecordOptions):
   return { inspection: result.inspection, duplicate: result.duplicate };
 }
 
-/** Correct a saved inspection. Edited answers keep the wording they were asked with. */
+/** Correct a saved inspection. Sending the same clientId again changes nothing. Edited answers keep the wording they were asked with. */
 export async function updateInspection(raw: InspectionPatch, opts: RecordOptions): Promise<Inspection> {
   const patch = inspectionPatchSchema.parse(raw);
   const now = opts.now ?? new Date();
@@ -140,6 +140,8 @@ export async function updateInspection(raw: InspectionPatch, opts: RecordOptions
       include: { answers: true, colony: true },
     });
     if (!before) throw notFound("INSPECTION_NOT_FOUND");
+    if (await tx.inspectionEdit.findUnique({ where: { clientId: patch.clientId } })) return before;
+    await tx.inspectionEdit.create({ data: { clientId: patch.clientId, inspectionId: before.id, createdAt: now } });
     const questions = await questionMap(tx, group.id, patch.answers);
     for (const a of patch.answers) {
       const question = questions.get(a.questionId)!;

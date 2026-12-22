@@ -132,6 +132,19 @@ describe("inspections in the database", () => {
     expect((await state())?.flaggedSince).toBeNull();
   });
 
+  it("applies a correction once, also when it is sent again after a newer one", async () => {
+    const { groupId, ids, question } = await setup();
+    const honey = await question("honey");
+    const { inspection } = await saveInspection(
+      { clientId: cid(), colonyId: ids.a, startedAt: ago(2), inspectedAt: ago(2), answers: [{ questionId: honey, value: "low", origin: "observed" }] },
+      { groupId },
+    );
+    const correct = (value: string) => ({ clientId: cid(), inspectionId: inspection.id, answers: [{ questionId: honey, value, origin: "observed" as const }] });
+    const [first, second] = [correct("medium"), correct("full")];
+    for (const patch of [first, second, first]) await updateInspection(patch, { groupId });
+    expect(await prisma.answer.findFirst({ where: { inspectionId: inspection.id } })).toMatchObject({ value: "full" });
+  });
+
   it("keeps the wording of old answers when the question changes or the inspection is edited", async () => {
     const { groupId, ids, question } = await setup();
     const honey = await question("honey");

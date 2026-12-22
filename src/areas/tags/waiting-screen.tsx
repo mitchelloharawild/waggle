@@ -2,7 +2,7 @@
 
 /** Changes waiting for reception, changes the server refused, and boxes two phones moved. */
 import { useNow, useTranslations } from "next-intl";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { toast } from "sonner";
 import { useAssetName, useDates } from "@/areas/inspect/text";
 import { AppLink } from "@/components/app/navigation";
@@ -12,6 +12,7 @@ import { useHive } from "@/lib/client/hive-store";
 import type { QueueItem } from "@/lib/client/offline-db";
 import { currentNotices } from "@/lib/hive/notices";
 import type { Submission } from "@/lib/hive/submission";
+import { fromLocalInput, toLocalInput } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { useChangeText } from "./change-text";
 import { ConfirmButton } from "./confirm-button";
@@ -110,6 +111,7 @@ function RefusedCard({ entry }: { entry: QueueItem }) {
   const text = useChangeText();
   const dates = useDates(data.group.timezone);
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
   const { item, refused, seq } = entry;
   const failed = () => toast.error(errors("generic"));
 
@@ -129,6 +131,7 @@ function RefusedCard({ entry }: { entry: QueueItem }) {
         <br />
         <strong>{errors.has(refused as never) ? errors(refused as never) : t("unknownReason", { reason: refused ?? "" })}</strong>
       </p>
+      {editing && item.kind !== "inspection.update" && <EditRefused item={item} onClose={() => setEditing(false)} />}
       <div className="grid grid-cols-2 gap-2.5">
         <button
           type="button"
@@ -153,9 +156,71 @@ function RefusedCard({ entry }: { entry: QueueItem }) {
           onConfirm={() => void store.discard(seq).catch(failed)}
         />
       </div>
+      {!editing && item.kind !== "inspection.update" && (
+        <button type="button" className={action({ kind: "plain" })} onClick={() => setEditing(true)}>
+          {t("edit")}
+        </button>
+      )}
       <button type="button" className={cn(action({ kind: "quiet" }), "min-h-12")} onClick={download}>
         {t("download")}
       </button>
     </Card>
+  );
+}
+
+/** Put right what a refusal is usually about: the time or the colony. Sent again under the same id. */
+function EditRefused({ item, onClose }: { item: Exclude<Submission, { kind: "inspection.update" }>; onClose: () => void }) {
+  const t = useTranslations("tags.waiting");
+  const errors = useTranslations("hive.errors");
+  const { data, store } = useHive();
+  const id = useId();
+  const { timezone } = data.group;
+  const [when, setWhen] = useState(() => toLocalInput(recordedAt(item)!, timezone));
+  const [colonyId, setColonyId] = useState(item.input.colonyId ?? null);
+  const at = fromLocalInput(when, timezone)?.toISOString();
+  const field = "min-h-12 w-full rounded-[10px] border border-input bg-card px-3 text-base";
+
+  function corrected(): Submission {
+    if (item.kind === "event") return { ...item, input: { ...item.input, at: at!, colonyId } };
+    const known = new Set(data.questions.map((q) => q.id));
+    const answers = item.input.answers.filter((a) => known.has(a.questionId));
+    return { ...item, input: { ...item.input, startedAt: at!, inspectedAt: at!, colonyId: colonyId!, answers } };
+  }
+  return (
+    <form
+      className="flex flex-col gap-2.5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void store.submit([corrected()]).then(onClose, () => toast.error(errors("generic")));
+      }}
+    >
+      <label htmlFor={`${id}-at`} className="font-bold">
+        {t("when")}
+      </label>
+      <input id={`${id}-at`} type="datetime-local" required value={when} onChange={(e) => setWhen(e.target.value)} className={field} />
+      {colonyId && (
+        <>
+          <label htmlFor={`${id}-colony`} className="font-bold">
+            {t("colony")}
+          </label>
+          <select id={`${id}-colony`} value={colonyId} onChange={(e) => setColonyId(e.target.value)} className={field}>
+            {!data.hive.colonies.some((c) => c.id === colonyId) && <option value={colonyId}>{t("someColony")}</option>}
+            {data.hive.colonies.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.endedAt ? t("endedColony", { colony: c.name }) : c.name}
+              </option>
+            ))}
+          </select>
+        </>
+      )}
+      <div className="grid grid-cols-2 gap-2.5">
+        <button type="button" className={action({ kind: "plain" })} onClick={onClose}>
+          {t("cancel")}
+        </button>
+        <button type="submit" disabled={!at} className={action({ kind: "chosen" })}>
+          {t("send")}
+        </button>
+      </div>
+    </form>
   );
 }

@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import jsQR from "jsqr";
 import QRCode from "qrcode";
+import { decode } from "./decode";
 import { join, seedGroup, type Seeded } from "./seed";
 
 const DAY = 86_400_000;
@@ -212,6 +212,33 @@ test("inspections kept for 30 days arrive, and a refused one stays with its reas
   expect(await stored(page, "queue")).toEqual([]);
 });
 
+test("a refused inspection can be put right and sent again", async ({ page, context }) => {
+  const seeded = await seedGroup();
+  await join(page, seeded);
+  await context.setOffline(true);
+  await page.goto(`${colonyPath(seeded, "grevillea")}/inspect`);
+  await row(page, "Queen cells").getByRole("button", { name: "Few" }).click();
+  await page.getByRole("button", { name: "Save inspection" }).click();
+  await expect(title(page)).toHaveText("Grevillea inspected");
+  await fromAnotherPhone(page.request, seeded, {
+    clientId: `e2e-sold-${seeded.groupId}`,
+    type: "colony.ended",
+    at: new Date(Date.now() - 2 * DAY).toISOString(),
+    colonyId: seeded.colonies.grevillea,
+    data: { reason: "sold", to: "storage" },
+  });
+  const before = (await inspections(page.request, seeded, "waratah")).length;
+  await context.setOffline(false);
+  await page.goto(`/groups/${seeded.groupId}/waiting`);
+  const card = page.getByRole("region", { name: "Inspection of Grevillea" });
+  await card.getByRole("button", { name: "Edit" }).click();
+  await card.getByLabel("Colony").selectOption({ label: "Waratah" });
+  await card.getByRole("button", { name: "Save and send" }).click();
+  await expect(page.getByText("Nothing is waiting. Everything is uploaded.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: /refused/ })).toHaveCount(0);
+  await expect.poll(async () => (await inspections(page.request, seeded, "waratah")).length).toBe(before + 1);
+});
+
 test("a reload while a change is being sent does not save it twice", async ({ page, context }) => {
   const seeded = await seedGroup();
   await join(page, seeded);
@@ -386,18 +413,6 @@ test("a blank tag is put on a part, or on a new one, out of reception", async ({
   expect(hive.assets.find((a) => a.id === assetId)).toMatchObject({ code: "063" });
   expect(hive.tags.find((t) => t.token === seeded.tags.blank)?.assetId).toBe(hive.assets.find((a) => a.code === "014")!.id);
 });
-
-/** Read the QR code in a picture of the page. */
-async function decode(page: Page, png: Buffer): Promise<string | undefined> {
-  const { data, width, height } = await page.evaluate(async (src) => {
-    const bitmap = await createImageBitmap(await (await fetch(src)).blob());
-    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-    const context = canvas.getContext("2d")!;
-    context.drawImage(bitmap, 0, 0);
-    return { data: [...context.getImageData(0, 0, bitmap.width, bitmap.height).data], width: bitmap.width, height: bitmap.height };
-  }, `data:image/png;base64,${png.toString("base64")}`);
-  return jsQR(new Uint8ClampedArray(data), width, height)?.data;
-}
 
 test("prints labels whose codes hold the tags' addresses, for chosen parts and new blank tags", async ({ page, baseURL }) => {
   const seeded = await seedGroup();

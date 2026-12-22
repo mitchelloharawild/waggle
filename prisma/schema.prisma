@@ -378,8 +378,20 @@ model Inspection {
   answers Answer[]
   events  HiveEvent[]
   photos  Photo[]
+  edits   InspectionEdit[]
 
   @@index([colonyId, inspectedAt])
+}
+
+/// Corrections already made, so that one sent twice is applied once.
+model InspectionEdit {
+  clientId     String   @id
+  inspectionId String
+  createdAt    DateTime @default(now())
+
+  inspection Inspection @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+
+  @@index([inspectionId])
 }
 
 model Answer {

@@ -5,6 +5,7 @@
  * still waiting on this phone applied. The same with and without reception.
  */
 import { createContext, useContext, useEffect, useSyncExternalStore } from "react";
+import { CHANGED } from "@/components/app/navigation";
 import { applyPending } from "@/lib/hive/pending";
 import type { Submission } from "@/lib/hive/submission";
 import { SNAPSHOT_VERSION, type Snapshot } from "@/lib/hive/types";
@@ -71,8 +72,7 @@ export class HiveStore {
   private reloadOnMove() {
     if (this.outdated) return;
     this.outdated = true;
-    // The event of navigate() in src/components/app/navigation.tsx.
-    for (const event of ["beekeep:navigate", "popstate"]) window.addEventListener(event, () => window.location.reload(), { once: true });
+    for (const event of [CHANGED, "popstate"]) window.addEventListener(event, () => window.location.reload(), { once: true });
   }
 
   /** Send what is waiting, then fetch the latest snapshot. */
