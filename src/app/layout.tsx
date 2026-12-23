@@ -25,7 +25,7 @@ export const metadata: Metadata = {
   description: "Report what you found. Beehive inspections that start with a scan, and work out of reception.",
   applicationName: APP_NAME,
   appleWebApp: { capable: true, title: APP_NAME, statusBarStyle: "default" },
-  icons: { icon: "/icons/icon.svg", apple: "/apple-touch-icon.png" },
+  icons: { icon: "/icons/icon-small.svg", apple: "/apple-touch-icon.png" },
   other: { "apple-mobile-web-app-capable": "yes" }, // iOS < 16.4 ignores the manifest
 };
 
