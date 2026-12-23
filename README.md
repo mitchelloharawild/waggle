@@ -37,7 +37,7 @@ echo "BASE_URL=https://bees.example.com" > .env
 docker compose -f compose.sqlite.yaml up -d
 ```
 
-This uses the published image, `ghcr.io/mitchelloharawild/beekeep`.
+This uses the published image, `ghcr.io/mitchelloharawild/waggle`.
 
 It listens on port 3000 and sets up its own database. Put it behind HTTPS:
 offline use, the camera, notifications and NFC need it. For Postgres use

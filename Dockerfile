@@ -3,9 +3,9 @@
 # One image for Postgres or SQLite (picked at runtime from
 # DATABASE_URL). See docs/DEPLOYMENT.md.
 #
-#   docker build -t beekeep .
-#   docker run -p 3000:3000 -v beekeep-data:/data beekeep            # SQLite in /data
-#   docker run -p 3000:3000 -e DATABASE_URL=postgresql://... beekeep
+#   docker build -t waggle .
+#   docker run -p 3000:3000 -v waggle-data:/data waggle            # SQLite in /data
+#   docker run -p 3000:3000 -e DATABASE_URL=postgresql://... waggle
 #
 # Debian slim rather than Alpine: Prisma's schema engine and better-sqlite3's
 # prebuilt binaries target glibc.

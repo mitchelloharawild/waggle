@@ -127,7 +127,7 @@ limits are per function instance there.
 
 ## Docker
 
-The image `ghcr.io/mitchelloharawild/beekeep` (built by
+The image `ghcr.io/mitchelloharawild/waggle` (built by
 `.github/workflows/docker.yml` on every push to `main` and on `v*` tags, for
 amd64 and arm64) serves both databases. At start-up it runs
 `prisma migrate deploy` for whichever database `DATABASE_URL` points at, then
@@ -135,7 +135,7 @@ starts the standalone server as a non-root user (uid 1001). It sets
 `ENABLE_INTERNAL_CRON=true`, and its `HEALTHCHECK` polls
 `/api/health/liveness`.
 
-Build it yourself with `docker build -t beekeep .`.
+Build it yourself with `docker build -t waggle .`.
 
 To update, run `docker compose pull` and then `docker compose up -d`, with the
 same `-f` file. The data is in a volume and survives updates.
@@ -160,7 +160,7 @@ migrate separately.
 ```sh
 docker compose -f compose.sqlite.yaml up -d
 # or simply
-docker run -d -p 3000:3000 -v beekeep-data:/data ghcr.io/mitchelloharawild/beekeep
+docker run -d -p 3000:3000 -v waggle-data:/data ghcr.io/mitchelloharawild/waggle
 ```
 
 Without `DATABASE_URL` the image uses `file:/data/beekeep.db`, and photos go

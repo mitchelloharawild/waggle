@@ -4,7 +4,7 @@ name: beekeep-sqlite
 
 services:
   app:
-    image: ghcr.io/mitchelloharawild/beekeep:latest
+    image: ghcr.io/mitchelloharawild/waggle:latest
     build: .
     restart: unless-stopped
     ports:
