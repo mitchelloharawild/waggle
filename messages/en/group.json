@@ -2,6 +2,7 @@
   "home": {
     "eyebrow": "Beehive inspections, no accounts",
     "title": "%APP%",
+    "tagline": "Report what you found.",
     "pitch": "Scan any part of a hive to see its colony and record an inspection. It works out of reception, and needs no sign-up.",
     "createGroup": "Create a group",
     "yourGroups": "Your groups",

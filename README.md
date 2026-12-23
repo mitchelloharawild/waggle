@@ -2,6 +2,8 @@
 
 # Beehive inspections
 
+**Report what you found.**
+
 Scan a tag on any part of a hive to open the colony it belongs to, then record
 an inspection in a few taps. No accounts, and it works out of reception.
 

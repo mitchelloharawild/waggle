@@ -13,7 +13,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: "/",
     name: APP_NAME,
     short_name: APP_NAME,
-    description: "Beehive inspections that start with a scan, and work out of reception.",
+    description: "Report what you found. Beehive inspections that start with a scan, and work out of reception.",
     start_url: "/",
     scope: "/",
     display: "standalone",

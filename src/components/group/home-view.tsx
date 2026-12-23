@@ -96,6 +96,7 @@ export function HomeView() {
         <img src="/brand/wordmark.svg" alt="" className="w-full max-w-sm dark:hidden" />
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/wordmark-dark.svg" alt="" className="hidden w-full max-w-sm dark:block" />
+        <p className="font-heading text-2xl font-semibold">{t("tagline")}</p>
         <p className="max-w-prose text-lg text-muted-foreground">{t("pitch")}</p>
         <div>
           <Button asChild size="lg" className="h-12 rounded-full px-6 text-base">
