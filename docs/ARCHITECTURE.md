@@ -128,15 +128,16 @@ Each area owns a folder, a router and a message file:
 | `timing`, `timing/:siteId` | manage | When to inspect, and its settings |
 | `sites/new`, `sites/:siteId`, `questions`, `questions/new`, `questions/:questionId`, `types` | manage | Sites, questions and hive types |
 | `members`, `settings`, `integrations`, `activity` | manage | The group |
+| `settings/group`, `settings/share`, `settings/notifications`, `settings/data`, `settings/device` | manage | One group of settings each |
 | `start` | gear | First run: a site, a colony, its first inspection |
-| `colonies/new` | gear | New colony (`?asset=` starts it in a box) |
+| `colonies/new` | gear | New colony (`?asset=` starts it in a box, `?site=` chooses the site) |
 | `colonies/:colonyId` | inspect | Colony (`?scanned=` names the scanned asset) |
 | `colonies/:colonyId/inspect` | inspect | The form |
 | `colonies/:colonyId/history`, `inspections/:inspectionId`, `inspections/:inspectionId/edit` | inspect | History, one inspection, correcting it |
 | `colonies/:colonyId/change` | gear | The hive, with every change that can be made |
 | `colonies/:colonyId/move`, `add`, `remove`, `excluder`, `split`, `combine`, `swarmed`, `requeen`, `treat`, `feed`, `harvest`, `trap`, `site`, `edit`, `end` | gear | One change each (`add` and `remove` take `?asset=`) |
-| `assets`, `assets/new`, `assets/:assetId` | gear | Boxes and other parts (`assets/new?token=` puts a blank tag on the part) |
-| `queens`, `queens/new`, `queens/:queenId` | gear | Queens and their lines |
+| `assets`, `assets/new`, `assets/:assetId` | gear | Equipment: parts, and the way to tags and hive types (`assets/new?token=` puts a blank tag on the part) |
+| `queens`, `queens/new`, `queens/:queenId` | gear | Queens and their lines, reached from their colonies |
 | `scan` | tags | Scanner (`?asset=` offers a spare part to an open inspection) |
 | `tags`, `tags/print`, `tags/assign/:token` | tags | Tags (`tags/print?asset=` starts with one part, `?tags=` shows labels) |
 | `waiting` | tags | Changes waiting or refused, and boxes two phones moved |

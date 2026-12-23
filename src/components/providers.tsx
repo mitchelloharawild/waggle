@@ -28,8 +28,7 @@ const subscribePhone = (cb: () => void) => {
 };
 
 /**
- * Toasts at the bottom on phones (thumb reach, and clear of the sticky app
- * and group headers), at the top-centre on larger screens.
+ * Toasts at the bottom on phones (thumb reach, and clear of the Scan bar), at the top-centre on larger screens.
  */
 function ResponsiveToaster() {
   const phone = useSyncExternalStore(
@@ -41,7 +40,7 @@ function ResponsiveToaster() {
     <Toaster
       richColors
       position={phone ? "bottom-center" : "top-center"}
-      mobileOffset={{ bottom: "max(16px, env(safe-area-inset-bottom))", left: 16, right: 16 }}
+      mobileOffset={{ bottom: "calc(88px + env(safe-area-inset-bottom))", left: 16, right: 16 }}
       visibleToasts={3}
     />
   );

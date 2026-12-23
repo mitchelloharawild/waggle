@@ -17,12 +17,7 @@
     "editSite": "Edit",
     "editSiteLabel": "Edit {name}",
     "addSite": "Add a site",
-    "addColony": "Add a colony",
-    "assets": "Boxes and parts",
-    "tags": "Tags",
-    "queens": "Queens",
-    "members": "Members",
-    "more": "Everything else",
+    "addColony": "Add a colony here",
     "today": "Today",
     "days": "{count, plural, one {# day} other {# days}}",
     "lastInspected": "Last inspected",
@@ -31,7 +26,13 @@
     "due": "Due for inspection",
     "inspectNow": "{issue}, inspect now",
     "moreIssues": "{issue}, and {count} more",
-    "begin": "Set up the first hive"
+    "begin": "Set up the first hive",
+    "addColonyLabel": "Add a colony here, at {name}",
+    "equipment": "Equipment",
+    "equipmentHint": "{parts, plural, one {# part} other {# parts}}{missing, plural, =0 {} other {, # without a tag}}",
+    "nextDay": "{when, select, today {Good today} other {Next good day: {day}}}, {count, plural, one {# colony} other {# colonies}}",
+    "overdue": "{count, plural, one {# colony} other {# colonies}} overdue",
+    "timingHint": "Forecast and due dates"
   },
   "issues": {
     "answer": "{question}: {answer}",

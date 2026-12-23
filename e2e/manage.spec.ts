@@ -36,8 +36,60 @@ test("lists every colony by site, with the ways to everything else", async ({ pa
   await expect(page.getByText(/2 sites, 5 colonies/)).toBeVisible();
   for (const site of ["Home site", "Creek site"]) await expect(page.getByRole("heading", { level: 2, name: site })).toBeVisible();
   await expect(colony(page, "Grevillea")).toContainText("Crowded, inspect now");
-  for (const name of ["Scan a tag", "When to inspect", "Boxes and parts", "Queens", "Members"]) await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Settings" }).first()).toBeVisible();
+  for (const name of ["Scan a tag", "Add a site", "Settings"]) await expect(page.getByRole("link", { name, exact: true })).toHaveCount(1);
+  await expect(page.getByRole("link", { name: "Scan a tag" })).toBeInViewport();
+  for (const name of [/^When to inspect/, /^Equipment/]) await expect(page.getByRole("link", { name })).toBeVisible();
+  for (const name of ["Tags", "Queens", "Members"]) await expect(page.getByRole("link", { name })).toHaveCount(0);
+});
+
+test("starts a colony at the site it is added under", async ({ page }) => {
+  await join(page, await seedGroup());
+  await page.getByRole("link", { name: "Add a colony here, at Creek site" }).click();
+  await expect(page.getByLabel("Site").locator("option:checked")).toHaveText("Creek site");
+});
+
+test("reaches queens from their colony, and tags and hive types from the equipment", async ({ page }) => {
+  await join(page, await seedGroup());
+  const heading = page.getByRole("heading", { level: 1 });
+  await colony(page, "Banksia").click();
+  await page.getByRole("link", { name: /^Banksia 2025/ }).click();
+  await expect(heading).toHaveText("Banksia 2025");
+  await page.getByRole("link", { name: "Banksia", exact: true }).click();
+  await expect(heading).toHaveText("Banksia");
+  await expect(page.getByRole("link", { name: "Requeen" })).toBeVisible();
+  await page.getByRole("link", { name: "All colonies" }).click();
+  for (const [name, title] of [["Manage tags", "Tags"], ["Hive types", "Hive types"]]) {
+    await page.getByRole("link", { name: /^Equipment/ }).click();
+    await page.getByRole("link", { name: new RegExp(`^${name}`) }).click();
+    await expect(heading).toHaveText(title);
+    await page.getByRole("link", { name: "Equipment", exact: true }).click();
+    await page.getByRole("link", { name: "All colonies" }).click();
+  }
+});
+
+test("opens every page of the settings", async ({ page }) => {
+  await join(page, await seedGroup());
+  await page.getByRole("link", { name: "Settings" }).click();
+  for (const name of ["Members", "Share group", "Activity", "Questions", "Notifications", "Name and access", "Integrations", "Export or delete", "Move or back up"]) {
+    await page.getByRole("link", { name: new RegExp(`^${name}`) }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
+    await page.getByRole("link", { name: "Settings", exact: true }).click();
+  }
+});
+
+test("an archived site can still be opened from the settings", async ({ page }) => {
+  await join(page, await seedGroup());
+  await page.getByRole("link", { name: "Add a site" }).click();
+  await page.getByLabel("Name").fill("Orchard");
+  await page.getByRole("button", { name: "Next: seasons" }).click();
+  await page.getByRole("button", { name: "Save site" }).click();
+  await page.getByRole("link", { name: "Edit Orchard" }).click();
+  await page.getByRole("button", { name: "Archive this site" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Demo bees");
+  await expect(page.getByRole("heading", { level: 2, name: "Orchard" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("link", { name: "Orchard" }).click();
+  await expect(page.getByRole("button", { name: "Restore this site" })).toBeVisible();
 });
 
 test("shows a varroa test that is due where no mites were found, and asks nobody but the server", async ({ page, baseURL }) => {

@@ -91,7 +91,8 @@ export function NewColonyForm({ data, save, busy, siteId, asset, onSaved }: { da
 export function NewColonyScreen() {
   const t = useTranslations("gear.colony");
   const { data, save, busy } = useSaveChanges();
-  const wanted = useLocation()?.searchParams.get("asset");
+  const search = useLocation()?.searchParams;
+  const wanted = search?.get("asset");
   const base = `/groups/${data.group.id}`;
   const used = data.hive.placements.some((p) => p.assetId === wanted && !p.toAt);
   const asset = used ? undefined : data.hive.assets.find((a) => a.id === wanted);
@@ -106,7 +107,7 @@ export function NewColonyScreen() {
           </AppLink>
         </p>
       )}
-      <NewColonyForm data={data} save={save} busy={busy} siteId={sites[0]?.id ?? null} asset={asset} onSaved={(id) => navigate(`${base}/colonies/${id}`)} />
+      <NewColonyForm data={data} save={save} busy={busy} siteId={(sites.find((s) => s.id === search?.get("site")) ?? sites[0])?.id ?? null} asset={asset} onSaved={(id) => navigate(`${base}/colonies/${id}`)} />
     </Screen>
   );
 }

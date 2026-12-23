@@ -1,12 +1,14 @@
 "use client";
 
 /** The group's home: every colony by site, and the ways to everything else. */
+import { CalendarDaysIcon, PackageIcon, PlusIcon, ScanLineIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { untagged } from "@/areas/tags/parts";
 import { WaitingNotice } from "@/areas/tags/waiting-notice";
 import { AppLink } from "@/components/app/navigation";
 import { useGroup } from "@/components/group/group-context";
 import { HiveDrawing } from "@/components/hive/hive-drawing";
-import { action, Screen } from "@/components/hive/screen";
+import { action, Card, LinkRow, Screen } from "@/components/hive/screen";
 import { useHive } from "@/lib/client/hive-store";
 import { openIssues, questionsFor } from "@/lib/hive/answers";
 import { stackOf } from "@/lib/hive/events";
@@ -39,16 +41,15 @@ export function ColoniesScreen() {
       title={group.name}
       link={{ href: `${root}/settings`, label: t("settings") }}
       detail={sites.length > 0 && t("summary", { sites: sites.length, colonies: visits.length, attention: attention.length })}
+      footer={
+        <AppLink href={`${root}/scan`} className={action()}>
+          <ScanLineIcon aria-hidden className="size-6" />
+          {t("scan")}
+        </AppLink>
+      }
     >
       <WaitingNotice />
-      <AppLink href={`${root}/scan`} className={action()}>
-        {t("scan")}
-      </AppLink>
-      {visits.length > 0 && (
-        <AppLink href={`${root}/timing`} className={action({ kind: "plain" })}>
-          {t("timing")}
-        </AppLink>
-      )}
+      {visits.length > 0 && <NextVisits visits={visits} href={`${root}/timing`} />}
       {visits.length === 0 && <p>{t(sites.length === 0 ? "noSites" : "noColonies")}</p>}
       {data.hive.colonies.length === 0 && (
         <AppLink href={`${root}/start`} className={action()}>
@@ -78,33 +79,52 @@ export function ColoniesScreen() {
                 </li>
               ))}
           </ul>
+          {site && !site.archivedAt && (
+            <AppLink
+              href={`${root}/colonies/new?site=${site.id}`}
+              aria-label={t("addColonyLabel", { name: site.name })}
+              className="-my-1.5 flex min-h-12 items-center gap-2 self-start font-bold underline"
+            >
+              <PlusIcon aria-hidden className="size-5" />
+              {t("addColony")}
+            </AppLink>
+          )}
         </section>
       ))}
 
-      <nav aria-label={t("more")} className="grid grid-cols-2 gap-2 pt-2">
-        <AppLink href={`${root}/colonies/new`} className={cn(action({ kind: "plain" }), sites.length === 0 && "order-2")}>
-          {t("addColony")}
-        </AppLink>
-        <AppLink href={`${root}/sites/new`} className={action({ kind: "plain" })}>
-          {t("addSite")}
-        </AppLink>
-        <AppLink href={`${root}/assets`} className={cn(action({ kind: "plain" }), "order-3")}>
-          {t("assets")}
-        </AppLink>
-        <AppLink href={`${root}/tags`} className={cn(action({ kind: "plain" }), "order-3")}>
-          {t("tags")}
-        </AppLink>
-        <AppLink href={`${root}/queens`} className={cn(action({ kind: "plain" }), "order-3")}>
-          {t("queens")}
-        </AppLink>
-        <AppLink href={`${root}/members`} className={cn(action({ kind: "plain" }), "order-3")}>
-          {t("members")}
-        </AppLink>
-        <AppLink href={`${root}/settings`} className={cn(action({ kind: "plain" }), "order-3")}>
-          {t("settings")}
-        </AppLink>
-      </nav>
+      <AppLink href={`${root}/sites/new`} className={action({ kind: "plain" })}>
+        <PlusIcon aria-hidden className="size-5" />
+        {t("addSite")}
+      </AppLink>
+      <Card className="py-1">
+        <LinkRow
+          href={`${root}/assets`}
+          label={t("equipment")}
+          hint={t("equipmentHint", { parts: data.hive.assets.filter((a) => a.status !== "retired").length, missing: untagged(data.hive).length })}
+          icon={<PackageIcon aria-hidden className="size-6 flex-none" />}
+        />
+      </Card>
     </Screen>
+  );
+}
+
+/** The next day worth a trip, leading to the forecast and due dates. */
+function NextVisits({ visits, href }: { visits: ColonyVisit[]; href: string }) {
+  const t = useTranslations("manage.home");
+  const { today, weekday } = useDays();
+  const { data } = useHive();
+  const days = visits.flatMap((v) => (v.recommendation?.kind === "day" ? [{ date: v.recommendation.date, timezone: data.sites.find((s) => s.id === v.colony.siteId)?.timezone ?? data.group.timezone }] : []));
+  const next = days.sort((a, b) => a.date.localeCompare(b.date))[0];
+  const overdue = visits.filter((v) => v.due.overdueDays > 0).length;
+  const hint = next
+    ? t("nextDay", { when: next.date === today(next.timezone) ? "today" : "later", day: weekday(next.date, "long"), count: days.filter((d) => d.date === next.date).length })
+    : overdue > 0
+      ? t("overdue", { count: overdue })
+      : t("timingHint");
+  return (
+    <Card className="border-last-border bg-last py-1">
+      <LinkRow href={href} label={t("timing")} hint={hint} icon={<CalendarDaysIcon aria-hidden className="size-6 flex-none" />} />
+    </Card>
   );
 }
 
