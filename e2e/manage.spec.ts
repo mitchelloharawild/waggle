@@ -102,7 +102,7 @@ test("shows due dates when there is no weather", async ({ page }) => {
 test("asks a question limited to one hive type only there", async ({ page }) => {
   await join(page, await seedGroup());
   await page.getByRole("link", { name: "Settings" }).first().click();
-  await page.getByRole("link", { name: "Questions", exact: true }).click();
+  await page.getByRole("link", { name: /^Questions/ }).click();
   await page.getByRole("link", { name: "Add a question" }).click();
   await page.getByLabel("Question", { exact: true }).fill("Flow frames working");
   await page.getByLabel("Answer 1").fill("Yes");

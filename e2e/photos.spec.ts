@@ -114,7 +114,7 @@ test("nothing about photos shows when they are turned off", async ({ page }) => 
   });
   await join(page, seeded);
   const base = `/groups/${seeded.groupId}`;
-  for (const address of [`/colonies/${seeded.colonies.wattle}/inspect`, `/colonies/${seeded.colonies.wattle}/history`, `/queens/${seeded.colonies.qw}`, "/settings"]) {
+  for (const address of [`/colonies/${seeded.colonies.wattle}/inspect`, `/colonies/${seeded.colonies.wattle}/history`, `/queens/${seeded.colonies.qw}`, "/settings", "/settings/data"]) {
     await page.goto(base + address);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await page.waitForTimeout(500);

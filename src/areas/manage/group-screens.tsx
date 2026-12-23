@@ -8,7 +8,7 @@ import { CreateGroupForm } from "@/components/group/create-group-form";
 import { useGroupId } from "@/components/group/group-context";
 import { HomeView } from "@/components/group/home-view";
 import { MembersView } from "@/components/group/members-view";
-import { SettingsView } from "@/components/group/settings-view";
+import { DataSettings, DeviceSettings, GroupSettings, NotificationSettings, SettingsView, ShareSettings } from "@/components/group/settings-view";
 import { Screen } from "@/components/hive/screen";
 import { hiveStore } from "@/lib/client/hive-store";
 import { useLocalGroups } from "@/lib/client/local-groups";
@@ -17,10 +17,11 @@ import { IntegrationsView } from "@/components/integrations/integrations-view";
 /** Makes the smaller standard buttons and fields big enough for gloves. */
 const roomy = "flex flex-col [&_[data-slot=button]]:min-h-12 [&_[data-slot=button]]:min-w-12 [&_[data-slot=input]]:min-h-12 [&_[data-slot=select-trigger]]:min-h-12 [&_select]:min-h-12 [&_summary]:min-h-12 [&_summary]:py-3";
 
-function GroupPage({ title, children }: { title: string; children: React.ReactNode }) {
+function GroupPage({ title, home = false, children }: { title: string; /** Leads back to the colonies, not to Settings. */ home?: boolean; children: React.ReactNode }) {
   const t = useTranslations("manage");
+  const root = `/groups/${useGroupId()}`;
   return (
-    <Screen title={title} link={{ href: `/groups/${useGroupId()}`, label: t("allColonies") }}>
+    <Screen title={title} link={home ? { href: root, label: t("allColonies") } : { href: `${root}/settings`, label: t("home.settings") }}>
       <div className={roomy}>
         <Suspense fallback={<p>{t("loading")}</p>}>{children}</Suspense>
       </div>
@@ -78,7 +79,7 @@ export function MembersScreen() {
 export function SettingsScreen() {
   const t = useTranslations("group.settings");
   return (
-    <GroupPage title={t("title")}>
+    <GroupPage title={t("title")} home>
       <SettingsView />
     </GroupPage>
   );
@@ -89,6 +90,51 @@ export function IntegrationsScreen() {
   return (
     <GroupPage title={t("title")}>
       <IntegrationsView />
+    </GroupPage>
+  );
+}
+
+export function GroupSettingsScreen() {
+  const t = useTranslations("group.settings");
+  return (
+    <GroupPage title={t("details")}>
+      <GroupSettings />
+    </GroupPage>
+  );
+}
+
+export function ShareSettingsScreen() {
+  const t = useTranslations("group.settings");
+  return (
+    <GroupPage title={t("share")}>
+      <ShareSettings />
+    </GroupPage>
+  );
+}
+
+export function NotificationSettingsScreen() {
+  const t = useTranslations("group.settings");
+  return (
+    <GroupPage title={t("notifications")}>
+      <NotificationSettings />
+    </GroupPage>
+  );
+}
+
+export function DataSettingsScreen() {
+  const t = useTranslations("group.settings");
+  return (
+    <GroupPage title={t("data")}>
+      <DataSettings />
+    </GroupPage>
+  );
+}
+
+export function DeviceSettingsScreen() {
+  const t = useTranslations("group.settings");
+  return (
+    <GroupPage title={t("device")}>
+      <DeviceSettings />
     </GroupPage>
   );
 }

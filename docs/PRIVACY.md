@@ -40,13 +40,13 @@ repeated requests. The operator's hosting may keep its own logs.
 
 ## Removing it
 
-- **A group:** Settings, then **Delete group**. Nobody can open it from then on,
+- **A group:** Settings, **Export or delete**, then **Delete group**. Nobody can open it from then on,
   and it is erased 30 days later. An operator can turn this button off, so ask
   them if you do not see it.
 - **A site's location:** open the site and choose **Remove the location**.
 - **A photo:** open it and choose **Delete photo**. Its file is removed as soon as
   the phone reaches the server.
 - **This phone's copy:** clear the site data for this address in your browser.
-- **Notifications:** turn them off in Settings.
+- **Notifications:** turn them off in Settings, **Notifications**.
 
-You can take your records with you: Settings, then **Download group file**.
+You can take your records with you: Settings, **Export or delete**, then **Download group file**.

@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { AppLink, navigate } from "@/components/app/navigation";
 import { useTranslations } from "next-intl";
-import { use, useRef, useState } from "react";
+import { Suspense, use, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -38,6 +38,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { Card, LinkRow } from "@/components/hive/screen";
 import { HiveContext } from "@/lib/client/hive-store";
 import { useHive } from "@/lib/client/hive-store";
 import { exportLocalData, importLocalData, removeLocalGroup, useHydrated } from "@/lib/client/local-groups";
@@ -85,72 +86,101 @@ async function copy(text: string) {
   }
 }
 
+/** The way to every group setting, by what it is about. */
 export function SettingsView() {
-  const group = useGroup();
-  // The unlocked settings PIN, kept only in memory for this page.
-  const [pin, setPin] = useState<string | null>(null);
-  const locked = group.hasSettingsPin && pin === null;
-  const onPinRejected = () => setPin(null);
+  const t = useTranslations("group.settings");
+  const { me } = useGroupIdentity();
+  const { data } = useHive();
+  const root = `/groups/${data.group.id}`;
+  const archived = data.sites.filter((s) => s.archivedAt);
+  const groups = [
+    {
+      title: t("people"),
+      rows: [
+        { href: `${root}/members`, label: t("members"), hint: me ? t("youAre", { name: me.name }) : undefined },
+        { href: `${root}/settings/share`, label: t("share"), hint: t("shareRow") },
+        { href: `${root}/activity`, label: t("activity"), hint: t("activityRow") },
+      ],
+    },
+    {
+      title: t("inspections"),
+      rows: [
+        { href: `${root}/questions`, label: t("questions"), hint: t("questionsRow") },
+        { href: `${root}/settings/notifications`, label: t("notifications"), hint: t("notificationsRow") },
+      ],
+    },
+    {
+      title: t("general"),
+      rows: [
+        { href: `${root}/settings/group`, label: t("details"), hint: t("detailsRow") },
+        { href: `${root}/integrations`, label: t("integrations"), hint: t("integrationsRow") },
+        { href: `${root}/settings/data`, label: t("data") },
+      ],
+    },
+    {
+      title: t("localData"),
+      rows: [{ href: `${root}/settings/device`, label: t("device"), hint: t("deviceRow") }],
+    },
+    ...(archived.length > 0 ? [{ title: t("archivedSites"), rows: archived.map((s) => ({ href: `${root}/sites/${s.id}`, label: s.name })) }] : []),
+  ];
   return (
-    <div className="flex flex-col gap-4 pb-8">
-      <ManageLinks />
-      {locked && <UnlockCard onUnlock={setPin} />}
-      <GeneralSettings key={`${group.name}|${group.timezone}|${group.joinFromTag}`} pin={pin} locked={locked} onPinRejected={onPinRejected} />
-      <PinSettings pin={pin} locked={locked} onPinChange={setPin} />
-      <NotificationSettings />
-      <ShareSettings />
-      <TransferSettings />
-      <ExportGroup pin={pin} locked={locked} onPinRejected={onPinRejected} />
-      <LocalDataSettings />
-      <MoreLinks />
-      <DeleteGroup pin={pin} locked={locked} />
+    <div className="flex flex-col gap-3.5">
+      {groups.map((group) => (
+        <Card key={group.title} title={group.title} className="gap-1 pb-1">
+          <ul className="flex flex-col divide-y">
+            {group.rows.map((row) => (
+              <li key={row.href}>
+                <LinkRow {...row} />
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ))}
+      <Card className="py-1">
+        <LinkRow href="/docs/privacy" label={t("privacy")} />
+      </Card>
     </div>
   );
 }
 
-/** One line of a list of screens. */
-function LinkRow({ href, children }: { href: string; children: React.ReactNode }) {
+/** The settings PIN once unlocked, kept only in memory for this page. */
+function usePin() {
+  const group = useGroup();
+  const [pin, setPin] = useState<string | null>(null);
+  return { pin, setPin, locked: group.hasSettingsPin && pin === null, onPinRejected: () => setPin(null) };
+}
+
+export function GroupSettings() {
+  const group = useGroup();
+  const { pin, setPin, locked, onPinRejected } = usePin();
   return (
-    <li>
-      <AppLink href={href} className="flex min-h-12 items-center justify-between gap-3 py-2 font-medium">
-        {children}
-        <ChevronRightIcon aria-hidden className="size-5 text-muted-foreground" />
-      </AppLink>
-    </li>
+    <div className="flex flex-col gap-4">
+      {locked && <UnlockCard onUnlock={setPin} />}
+      <GeneralSettings key={`${group.name}|${group.timezone}|${group.joinFromTag}`} pin={pin} locked={locked} onPinRejected={onPinRejected} />
+      <PinSettings pin={pin} locked={locked} onPinChange={setPin} />
+    </div>
   );
 }
 
-function ManageLinks() {
-  const t = useTranslations("group.settings");
-  const { data } = useHive();
-  const root = `/groups/${data.group.id}`;
+export function DataSettings() {
+  const { pin, setPin, locked, onPinRejected } = usePin();
   return (
-    <Section title={t("manage")}>
-      <ul className="-my-2 flex flex-col divide-y">
-        {data.sites.map((site) => (
-          <LinkRow key={site.id} href={`${root}/sites/${site.id}`}>
-            {site.archivedAt ? t("archivedSite", { name: site.name }) : site.name}
-          </LinkRow>
-        ))}
-        <LinkRow href={`${root}/sites/new`}>{t("addSite")}</LinkRow>
-        <LinkRow href={`${root}/types`}>{t("hiveTypes")}</LinkRow>
-        <LinkRow href={`${root}/questions`}>{t("questions")}</LinkRow>
-      </ul>
-    </Section>
+    <div className="flex flex-col gap-4">
+      {locked && <UnlockCard onUnlock={setPin} />}
+      <ExportGroup pin={pin} locked={locked} onPinRejected={onPinRejected} />
+      <Suspense fallback={null}>
+        <DeleteGroup pin={pin} locked={locked} />
+      </Suspense>
+    </div>
   );
 }
 
-function MoreLinks() {
-  const t = useTranslations("group.settings");
-  const root = `/groups/${useGroup().id}`;
+export function DeviceSettings() {
   return (
-    <Section title={t("moreSection")}>
-      <ul className="-my-2 flex flex-col divide-y">
-        <LinkRow href={`${root}/integrations`}>{t("integrations")}</LinkRow>
-        <LinkRow href={`${root}/activity`}>{t("activity")}</LinkRow>
-        <LinkRow href="/docs/privacy">{t("privacy")}</LinkRow>
-      </ul>
-    </Section>
+    <div className="flex flex-col gap-4">
+      <TransferSettings />
+      <LocalDataSettings />
+    </div>
   );
 }
 
@@ -382,7 +412,7 @@ function PinSettings({
   );
 }
 
-function NotificationSettings() {
+export function NotificationSettings() {
   const t = useTranslations("group.settings");
   const group = useGroup();
   const { me } = useGroupIdentity();
@@ -400,7 +430,7 @@ function useGroupUrl() {
   return hydrated ? `${window.location.origin}/groups/${group.id}` : "";
 }
 
-function ShareSettings() {
+export function ShareSettings() {
   const t = useTranslations("group.settings");
   const group = useGroup();
   const url = useGroupUrl();

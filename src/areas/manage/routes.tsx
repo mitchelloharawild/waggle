@@ -1,6 +1,18 @@
 /** Area C: colony list, sites, timing, questions and settings. */
 import type { AppRoute } from "@/components/app/routes";
-import { ActivityScreen, CreateGroupScreen, HomeScreen, IntegrationsScreen, MembersScreen, SettingsScreen } from "./group-screens";
+import {
+  ActivityScreen,
+  CreateGroupScreen,
+  DataSettingsScreen,
+  DeviceSettingsScreen,
+  GroupSettingsScreen,
+  HomeScreen,
+  IntegrationsScreen,
+  MembersScreen,
+  NotificationSettingsScreen,
+  SettingsScreen,
+  ShareSettingsScreen,
+} from "./group-screens";
 import { ColoniesScreen } from "./colonies-screen";
 import { NewQuestionScreen, QuestionScreen } from "./question-screen";
 import { QuestionsScreen } from "./questions-screen";
@@ -25,4 +37,9 @@ export const manageRoutes: AppRoute[] = [
   { path: "integrations", screen: IntegrationsScreen },
   { path: "members", screen: MembersScreen },
   { path: "settings", screen: SettingsScreen },
+  { path: "settings/group", screen: GroupSettingsScreen },
+  { path: "settings/share", screen: ShareSettingsScreen },
+  { path: "settings/notifications", screen: NotificationSettingsScreen },
+  { path: "settings/data", screen: DataSettingsScreen },
+  { path: "settings/device", screen: DeviceSettingsScreen },
 ];
