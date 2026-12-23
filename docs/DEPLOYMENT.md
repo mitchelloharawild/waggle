@@ -127,8 +127,8 @@ limits are per function instance there.
 
 ## Docker
 
-The image `ghcr.io/OWNER/beekeep` (built by
-`.github/workflows/docker.yml` when started by hand, for
+The image `ghcr.io/mitchelloharawild/beekeep` (built by
+`.github/workflows/docker.yml` on every push to `main` and on `v*` tags, for
 amd64 and arm64) serves both databases. At start-up it runs
 `prisma migrate deploy` for whichever database `DATABASE_URL` points at, then
 starts the standalone server as a non-root user (uid 1001). It sets
@@ -136,6 +136,9 @@ starts the standalone server as a non-root user (uid 1001). It sets
 `/api/health/liveness`.
 
 Build it yourself with `docker build -t beekeep .`.
+
+To update, run `docker compose pull` and then `docker compose up -d`, with the
+same `-f` file. The data is in a volume and survives updates.
 
 ### Docker + Postgres
 
@@ -157,7 +160,7 @@ migrate separately.
 ```sh
 docker compose -f compose.sqlite.yaml up -d
 # or simply
-docker run -d -p 3000:3000 -v beekeep-data:/data ghcr.io/OWNER/beekeep
+docker run -d -p 3000:3000 -v beekeep-data:/data ghcr.io/mitchelloharawild/beekeep
 ```
 
 Without `DATABASE_URL` the image uses `file:/data/beekeep.db`, and photos go

@@ -26,14 +26,16 @@ overrides it.
 
 ## Run your own
 
-You need [Docker](https://docs.docker.com/get-docker/). The image is not
-published yet, so build it here first:
+You need [Docker](https://docs.docker.com/get-docker/). Copy
+[`compose.sqlite.yaml`](compose.sqlite.yaml) to a folder on your server, and in
+that folder run:
 
 ```sh
-docker build -t beekeep .
 echo "BASE_URL=https://bees.example.com" > .env
 docker compose -f compose.sqlite.yaml up -d
 ```
+
+This uses the published image, `ghcr.io/mitchelloharawild/beekeep`.
 
 It listens on port 3000 and sets up its own database. Put it behind HTTPS:
 offline use, the camera, notifications and NFC need it. For Postgres use
