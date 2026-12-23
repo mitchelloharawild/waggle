@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { readDraft } from "./draft";
 import { HiveCard } from "./hive-card";
 import { Line } from "./inspection-screen";
+import { QueenCard } from "./queen-card";
 import { SensorsCard } from "./sensors-card";
 import { useAnswerText, useAssetName, useDates } from "./text";
 
@@ -73,6 +74,7 @@ function Colony({ colony }: { colony: ColonyRow }) {
           </AppLink>
         </>
       )}
+      {!status.type?.stingless && <QueenCard colony={colony} timezone={status.timezone} />}
       <SensorsCard
         sensors={data.sensors.filter((s) => s.colonyId === colony.id)}
         lastInspected={status.last?.inspectedAt ?? null}

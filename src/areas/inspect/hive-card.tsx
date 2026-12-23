@@ -1,13 +1,11 @@
 "use client";
 
-/** The hive drawn part by part, with its queen. */
+/** The hive drawn part by part. */
 import { useTranslations } from "next-intl";
-import { AppLink } from "@/components/app/navigation";
 import { hivePieces, PieceDrawing } from "@/components/hive/hive-drawing";
 import { Card } from "@/components/hive/screen";
 import { useHive } from "@/lib/client/hive-store";
 import { stackOf } from "@/lib/hive/events";
-import { currentQueen } from "@/lib/hive/lineage";
 import type { ColonyRow, HiveTypeRow } from "@/lib/hive/types";
 import { useAssetName, useDates } from "./text";
 
@@ -41,10 +39,8 @@ export function HiveCard({ colony, type, timezone }: { colony: ColonyRow; type: 
   const frames = [...new Set(stack.flatMap((s) => (s.asset.kind === "box" && s.asset.frames ? [s.asset.frames] : [])))];
   const typeName = type?.name ?? "";
   const others = stack.filter((s) => s.asset.kind === "other");
-  const queen = currentQueen(hive, colony.id);
-  const queenText = queen && ([queen.year, queen.mark && t("marked", { mark: queen.mark })].filter(Boolean).join(", ") || queen.name);
   return (
-    <Card className={type?.stingless ? undefined : "pb-1"} title={t("title")} aside={frames.length ? t("typeFrames", { type: typeName, frames: frames.join(t("and")) }) : typeName}>
+    <Card title={t("title")} aside={frames.length ? t("typeFrames", { type: typeName, frames: frames.join(t("and")) }) : typeName}>
       {stack.length === 0 && <p>{t("empty")}</p>}
       <ul>
         {pieces.map((piece) => {
@@ -66,18 +62,6 @@ export function HiveCard({ colony, type, timezone }: { colony: ColonyRow; type: 
           <li key={placement.id}>{name(asset)}</li>
         ))}
       </ul>
-      {!type?.stingless && (
-        <div className="flex min-h-12 items-center justify-between gap-3 border-t">
-          <span>{t("queen")}</span>
-          {queen ? (
-            <AppLink href={`/groups/${data.group.id}/queens/${queen.id}`} className="flex min-h-12 items-center text-right font-bold underline">
-              {queenText}
-            </AppLink>
-          ) : (
-            <strong>{t("noQueen")}</strong>
-          )}
-        </div>
-      )}
     </Card>
   );
 }

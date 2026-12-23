@@ -161,12 +161,7 @@ export function QueenScreen({ params: { queenId } }: { params: Record<string, st
     ...daughters.map((d) => ({ queen: d.queen, depth: mothers.length + d.depth })),
   ];
   return (
-    <Screen title={queen.name} eyebrow={queen.endedAt ? t("endedOn", { date: dates.fullDay(queen.endedAt) }) : leads ? t("laying") : t("noColony")} link={{ href: `${base}/queens`, label: t("all") }}>
-      {colony && !colony.endedAt && (
-        <AppLink href={`${base}/colonies/${colony.id}`} className={action({ kind: "plain" })}>
-          {t("openColony", { name: colony.name })}
-        </AppLink>
-      )}
+    <Screen title={queen.name} eyebrow={queen.endedAt ? t("endedOn", { date: dates.fullDay(queen.endedAt) }) : leads ? t("laying") : t("noColony")} link={colony && !colony.endedAt ? { href: `${base}/colonies/${colony.id}`, label: colony.name } : { href: `${base}/queens`, label: t("all") }}>
       <Card title={t("line")}>
         <ol className="flex flex-col">
           {family.map(({ queen: relative, depth }) => (
