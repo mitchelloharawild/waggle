@@ -7,7 +7,8 @@ import { useState } from "react";
 import { AppLink, navigate, useLocation } from "@/components/app/navigation";
 import { hivePieces, PieceDrawing } from "@/components/hive/hive-drawing";
 import { Photos } from "@/components/hive/photos";
-import { action, Card, MessageScreen, Screen } from "@/components/hive/screen";
+import { action, Card, CollapsedSection, LinkRow, MessageScreen, Screen } from "@/components/hive/screen";
+import { untagged } from "@/areas/tags/parts";
 import { useHive } from "@/lib/client/hive-store";
 import { ASSET_KINDS, type AssetRow } from "@/lib/hive/types";
 import { cn } from "@/lib/utils";
@@ -19,7 +20,7 @@ import { BOX_KINDS, drawnPart, newPart, startingSize, type NewAsset, type Picked
 import { useSaveChanges } from "./save";
 import { useDates, usePartText } from "./text";
 
-const STATUS_ORDER = ["storage", "cleaning", "use", "retired"] as const;
+const STATUS_ORDER = ["use", "storage", "cleaning", "retired"] as const;
 
 export function AssetsScreen() {
   const t = useTranslations("gear.assets");
@@ -31,6 +32,8 @@ export function AssetsScreen() {
     const placement = placements.find((p) => p.assetId === asset.id && !p.toAt);
     return colonies.find((c) => c.id === placement?.colonyId)?.name;
   };
+  const [open, setOpen] = useState<string | null>(null);
+  const missing = untagged(data.hive).length;
   const sorted = [...assets].sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
   return (
     <Screen title={t("title")} link={{ href: base, label: t("allColonies") }}>
@@ -42,7 +45,7 @@ export function AssetsScreen() {
         const rows = sorted.filter((a) => a.status === status);
         return (
           rows.length > 0 && (
-            <Card key={status} title={statuses(status)} aside={t("count", { count: rows.length })}>
+            <CollapsedSection key={status} title={statuses(status)} summary={t("count", { count: rows.length })} open={open === status} onToggle={() => setOpen(open === status ? null : status)}>
               <ul className="flex flex-col divide-y">
                 {rows.map((asset) => (
                   <li key={asset.id}>
@@ -52,10 +55,23 @@ export function AssetsScreen() {
                   </li>
                 ))}
               </ul>
-            </Card>
+            </CollapsedSection>
           )
         );
       })}
+      <Card title={t("tags")} className="pb-1">
+        <ul className="flex flex-col divide-y">
+          <li>
+            <LinkRow href={`${base}/tags/print`} label={t("printTags")} hint={t("untagged", { count: missing })} />
+          </li>
+          <li>
+            <LinkRow href={`${base}/tags`} label={t("manageTags")} hint={t("manageTagsHint")} />
+          </li>
+        </ul>
+      </Card>
+      <Card className="py-1">
+        <LinkRow href={`${base}/types`} label={t("types")} hint={t("typesHint")} />
+      </Card>
     </Screen>
   );
 }

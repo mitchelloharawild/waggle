@@ -399,11 +399,18 @@
     "place": "Set the location"
   },
   "assets": {
-    "title": "Boxes and parts",
+    "title": "Equipment",
     "allColonies": "All colonies",
     "add": "Add a box or part",
     "none": "No parts yet. Add one, or start a colony and its parts are made for you.",
-    "count": "{count, plural, one {# part} other {# parts}}"
+    "count": "{count, plural, one {# part} other {# parts}}",
+    "tags": "Tags",
+    "printTags": "Print tags",
+    "untagged": "{count, plural, =0 {Every part has a tag} one {# part has no tag yet} other {# parts have no tag yet}}",
+    "manageTags": "Manage tags",
+    "manageTagsHint": "Write to NFC, replace or remove",
+    "types": "Hive types",
+    "typesHint": "The kinds of hive you use"
   },
   "newAsset": {
     "title": "New part",

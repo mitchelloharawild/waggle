@@ -26,7 +26,7 @@ export function TagsScreen() {
   const tags = activeTags(data.hive);
   const missing = untagged(data.hive).length;
   return (
-    <Screen title={t("title")} detail={t("summary", { count: tags.length, missing })} link={{ href: base, label: t("all") }}>
+    <Screen title={t("title")} detail={t("summary", { count: tags.length, missing })} link={{ href: `${base}/assets`, label: t("all") }}>
       <AppLink href={`${base}/tags/print`} className={action()}>
         {t("print")}
       </AppLink>

@@ -15,7 +15,7 @@ import { useSave } from "./use-save";
 
 export function HiveTypesScreen() {
   const t = useTranslations("manage.types");
-  const ts = useTranslations("group.settings");
+  const ts = useTranslations("gear.assets");
   const trpc = useTRPC();
   const group = useGroup();
   const actor = useActor();
@@ -32,7 +32,7 @@ export function HiveTypesScreen() {
   }
 
   return (
-    <Screen title={t("title")} detail={t("hint")} link={{ href: `/groups/${group.id}/settings`, label: ts("title") }}>
+    <Screen title={t("title")} detail={t("hint")} link={{ href: `/groups/${group.id}/assets`, label: ts("title") }}>
       <NeedsReception />
       <Card>
         <ul className="flex flex-col divide-y">

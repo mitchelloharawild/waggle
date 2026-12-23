@@ -79,7 +79,7 @@
   },
   "list": {
     "title": "Tags",
-    "all": "All colonies",
+    "all": "Equipment",
     "summary": "{count, plural, one {# tag} other {# tags}}. {missing, plural, =0 {Every part has one.} one {# part has none.} other {# parts have none.}}",
     "print": "Print labels",
     "scan": "Scan a tag",
