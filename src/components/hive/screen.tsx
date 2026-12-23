@@ -2,11 +2,26 @@
 
 /** The parts every screen is made of. */
 import { cva } from "class-variance-authority";
+import { ChevronRightIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useId } from "react";
 import { APP_NAME } from "@/lib/app-name";
 import { AppLink } from "@/components/app/navigation";
 import { cn } from "@/lib/utils";
+
+/** One line of a list of screens, with what is behind it. */
+export function LinkRow({ href, label, hint, icon }: { href: string; label: string; hint?: string; icon?: React.ReactNode }) {
+  return (
+    <AppLink href={href} className="flex min-h-14 items-center gap-3 py-2 no-underline">
+      {icon}
+      <span className="min-w-0 flex-1">
+        <strong className="break-words">{label}</strong>
+        {hint && <span className="block text-sm text-muted-foreground">{hint}</span>}
+      </span>
+      <ChevronRightIcon aria-hidden className="size-5 flex-none text-muted-foreground" />
+    </AppLink>
+  );
+}
 
 /** Honey header and page body. `eyebrow` is the small line above the title, `link` the one on its right. */
 export function Screen({
@@ -15,12 +30,15 @@ export function Screen({
   link,
   children,
   detail,
+  footer,
 }: {
   title: string;
   eyebrow?: React.ReactNode;
   link?: { href: string; label: string };
   /** The line under the title. */
   detail?: React.ReactNode;
+  /** Stays at the bottom of the window. */
+  footer?: React.ReactNode;
   children: React.ReactNode;
 }) {
   useEffect(() => {
@@ -43,6 +61,11 @@ export function Screen({
         </div>
       </header>
       <div className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-3.5 px-4 pt-3.5 pb-24">{children}</div>
+      {footer && (
+        <div data-print-hide className="sticky bottom-0 z-30 border-t bg-background">
+          <div className="mx-auto max-w-xl px-4 pt-2.5 pb-[max(14px,env(safe-area-inset-bottom))]">{footer}</div>
+        </div>
+      )}
     </>
   );
 }
