@@ -8,7 +8,7 @@ import { AppLink, navigate, useLocation } from "@/components/app/navigation";
 import { hivePieces, PieceDrawing } from "@/components/hive/hive-drawing";
 import { Photos } from "@/components/hive/photos";
 import { action, Card, CollapsedSection, LinkRow, MessageScreen, Screen } from "@/components/hive/screen";
-import { untagged } from "@/areas/tags/parts";
+import { activeTags, untagged } from "@/areas/tags/parts";
 import { useHive } from "@/lib/client/hive-store";
 import { ASSET_KINDS, type AssetRow } from "@/lib/hive/types";
 import { cn } from "@/lib/utils";
@@ -130,6 +130,7 @@ export function AssetScreen({ params: { assetId } }: { params: Record<string, st
   const type = data.types.find((x) => x.id === asset.typeId);
   const [piece] = hivePieces([drawnPart(data.types, asset, null)]);
   const live = data.hive.colonies.filter((c) => !c.endedAt);
+  const tag = activeTags(data.hive).find((x) => x.asset?.id === asset.id)?.tag;
   const size = text.size(asset);
   const status = colony ? t("inUse", { name: colony.name, date: dates.day(placement!.fromAt) }) : t("statusSince", { status: statuses(asset.status), date: dates.day(asset.statusSince) });
   const record = async (change: Change) => {
@@ -210,6 +211,11 @@ export function AssetScreen({ params: { assetId } }: { params: Record<string, st
         <button type="button" aria-expanded={open === "edit"} className={action({ kind: "plain" })} onClick={() => toggle("edit")}>
           {t("edit")}
         </button>
+        {asset.status !== "retired" && (
+          <AppLink href={`${base}/tags/print?${tag ? `tags=${tag.id}` : `asset=${asset.id}`}`} className={action({ kind: "plain" })}>
+            {t("printLabel")}
+          </AppLink>
+        )}
       </div>
       {open === "clean" && <CleaningCard busy={busy} onSave={(method) => record({ type: "asset.cleaned", data: { assetId: asset.id, method } })} />}
       {open === "edit" && <EditCard asset={asset} busy={busy} onSave={record} />}

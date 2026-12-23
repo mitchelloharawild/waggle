@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import QRCode from "qrcode";
 import { decode } from "./decode";
+import { fakePrinter, printedLabels, setPrinter } from "./printer";
 import { join, seedGroup, type Seeded } from "./seed";
 
 const DAY = 86_400_000;
@@ -512,4 +513,87 @@ test("a phone that has not joined learns nothing about a hive from any of its ta
   for (const secret of [seeded.groupId, seeded.memberId, seeded.colonies.banksia, asset("014"), asset("033"), "Banksia", "Demo bees", "Creek site"]) {
     expect(all).not.toContain(secret);
   }
+});
+
+test("prints labels on a Phomemo printer, stops when it is lost, and goes on with the rest", async ({ page, baseURL }) => {
+  const seeded = await seedGroup();
+  await fakePrinter(page);
+  await join(page, seeded);
+  const { hive } = await onServer(page.request, seeded);
+  const tags = ["014", "031", "033"].map((code) => hive.tags.find((t) => t.token === seeded.tags[code])!);
+  const blank = hive.tags.find((t) => t.token === seeded.tags.blank)!;
+  const all = [...tags, blank];
+  await page.goto(`/groups/${seeded.groupId}/tags/print?tags=${all.map((t) => t.id).join(",")}`);
+  await page.getByRole("button", { name: "Phomemo printer" }).click();
+  await expect(page.getByRole("button", { name: "Print 4 labels" })).toHaveCount(0);
+  await setPrinter(page, { behaviour: "cancel" });
+  await page.getByRole("button", { name: "Connect printer" }).click();
+  await expect(page.getByRole("button", { name: "Connect printer" })).toBeEnabled();
+  await setPrinter(page, { behaviour: "taken" });
+  await page.getByRole("button", { name: "Connect printer" }).click();
+  await expect(page.getByText("The printer could not be opened.")).toBeVisible();
+  await setPrinter(page, { behaviour: "works" });
+  await page.getByRole("button", { name: "Connect printer" }).or(page.getByRole("button", { name: "Connect again" })).click();
+  await page.screenshot({ path: "test-results/screens/phomemo.png", fullPage: true });
+
+  await page.getByRole("button", { name: "Print only the first" }).click();
+  await expect(page.getByText("1 of 4 sent. Check")).toBeVisible();
+  await setPrinter(page, { dies: 2 });
+  await page.getByRole("button", { name: "Print the other 3" }).click();
+  await expect(page.getByText("The printer stopped answering. 2 of 4 sent.")).toBeVisible();
+  await setPrinter(page, { dies: Infinity });
+  await page.getByRole("button", { name: "Connect again" }).click();
+  await page.getByRole("button", { name: "Print the other 2" }).click();
+  await expect(page.getByText("4 of 4 sent.")).toBeVisible();
+  const labels = await printedLabels(page);
+  expect(labels.map((l) => l.text)).toEqual(all.map((t) => `${baseURL}/t/${t.token}`));
+  expect(labels[0]).toMatchObject({ width: 240, height: 160, darkness: 8, speed: 5, paperType: 10 });
+
+  // Another size, turned. The choice and the printer are remembered.
+  await page.getByRole("button", { name: /^Printer and label size/ }).click();
+  await page.getByLabel("Label size", { exact: true }).selectOption({ label: "40 × 30 mm" });
+  await page.getByRole("checkbox", { name: /^Turn the label/ }).click();
+  await page.getByLabel("Darkness").fill("99");
+  await page.getByLabel("Darkness").fill("12");
+  await page.screenshot({ path: "test-results/screens/phomemo-setup.png", fullPage: true });
+  await page.reload();
+  await expect(page.getByText("Phomemo M110, 40 × 30 mm")).toBeVisible();
+  await page.getByRole("button", { name: /^Connect/ }).first().click();
+  await page.getByRole("button", { name: "Print 4 labels" }).click();
+  await expect(page.getByText("4 of 4 sent.")).toBeVisible();
+  const [turned] = await printedLabels(page);
+  expect(turned).toMatchObject({ width: 240, height: 320, darkness: 12, text: `${baseURL}/t/${tags[0].token}` });
+});
+
+test("a run on a Phomemo printer can be stopped, and one part's label is printed from its own screen", async ({ page, baseURL }) => {
+  const seeded = await seedGroup();
+  await fakePrinter(page, { slow: 400 });
+  await join(page, seeded);
+  const { hive } = await onServer(page.request, seeded);
+  await page.goto(`/groups/${seeded.groupId}/assets/${hive.assets.find((a) => a.code === "031")!.id}`);
+  await page.getByRole("link", { name: "Print label" }).click();
+  await page.getByRole("button", { name: "Phomemo printer" }).click();
+  await page.getByRole("button", { name: "Connect printer" }).click();
+  await page.getByRole("button", { name: "Print 1 label" }).click();
+  await expect(page.getByText("1 of 1 sent.")).toBeVisible();
+  expect((await printedLabels(page))[0].text).toBe(`${baseURL}/t/${seeded.tags["031"]}`);
+
+  const ids = hive.tags.filter((t) => !t.revokedAt).slice(0, 5).map((t) => t.id);
+  await page.goto(`/groups/${seeded.groupId}/tags/print?tags=${ids.join(",")}`);
+  await page.getByRole("button", { name: /^Connect/ }).first().click();
+  await page.getByRole("button", { name: "Print 5 labels" }).click();
+  await page.getByRole("button", { name: "Stop" }).click();
+  await expect(page.getByText(/^Stopped\. \d of 5 sent\.$/)).toBeVisible();
+  expect((await printedLabels(page)).length).toBeLessThan(5);
+});
+
+test("without Web Serial, paper is offered and the screen says where a Phomemo printer works", async ({ page }) => {
+  const seeded = await seedGroup();
+  await page.addInitScript(() => void delete (Navigator.prototype as { serial?: unknown }).serial);
+  await join(page, seeded);
+  const { hive } = await onServer(page.request, seeded);
+  await page.goto(`/groups/${seeded.groupId}/tags/print?tags=${hive.tags.find((t) => !t.revokedAt)!.id}`);
+  await expect(page.getByText("Printing straight to a Phomemo label printer works in Chrome or Edge")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Phomemo printer" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Print", exact: true })).toBeVisible();
 });

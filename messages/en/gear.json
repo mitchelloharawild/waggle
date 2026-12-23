@@ -441,6 +441,7 @@
     "retire": "Retire",
     "unretire": "Back to storage",
     "needsCleaning": "Needs cleaning",
+    "printLabel": "Print label",
     "edit": "Edit",
     "whereBeen": "Where it has been",
     "since": "Since {date}",

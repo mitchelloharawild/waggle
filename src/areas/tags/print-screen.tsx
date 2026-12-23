@@ -1,6 +1,6 @@
 "use client";
 
-/** Labels to print: choose parts and blank tags, then a sheet of labels or one label at a time. */
+/** Labels to print: choose parts and blank tags, then a sheet of labels, one label at a time, or a Phomemo printer. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -13,9 +13,12 @@ import { NumberRow } from "@/components/hive/answer-row";
 import { action, Card, Screen } from "@/components/hive/screen";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useHive } from "@/lib/client/hive-store";
+import { webSerial } from "@/lib/labels/printer";
+import { usePrinterSettings } from "@/lib/labels/settings";
 import { cn } from "@/lib/utils";
 import { useTRPC } from "@/trpc/client";
 import { activeTags, untagged } from "./parts";
+import { PhomemoLabels } from "./phomemo";
 import { PinField } from "./pin-field";
 import { usePlace } from "./place";
 
@@ -130,11 +133,12 @@ function Labels({ ids }: { ids: string[] }) {
   const t = useTranslations("tags.print");
   const { data, online } = useHive();
   const trpc = useTRPC();
-  const [size, setSize] = useState<Size>("sheet");
+  const [{ device }] = usePrinterSettings();
+  const serial = webSerial() !== null;
+  // Someone who connected a printer before most likely wants it again.
+  const [size, setSize] = useState<Size | "phomemo">(serial && device ? "phomemo" : "sheet");
   const list = useQuery({ ...trpc.tags.printable.queryOptions({ groupId: data.group.id }), enabled: online });
   const labels = ids.flatMap((id) => list.data?.find((x) => x.id === id && x.svg) ?? []);
-  const label = (tag: (typeof labels)[number]) => <Label key={tag.id} size={size} svg={tag.svg!} code={tag.asset?.code ?? null} />;
-  const sheets = Array.from({ length: Math.ceil(labels.length / PER_SHEET) }, (_, i) => labels.slice(i * PER_SHEET, (i + 1) * PER_SHEET));
   return (
     <Screen title={t("ready", { count: labels.length || ids.length })} link={{ href: `/groups/${data.group.id}/tags`, label: t("allTags") }}>
       {labels.length === 0 ? (
@@ -142,46 +146,59 @@ function Labels({ ids }: { ids: string[] }) {
       ) : (
         <>
           <div role="group" aria-label={t("size")} className="flex gap-2.5">
-            {SIZES.map((s) => (
-              <button key={s} type="button" aria-pressed={s === size} onClick={() => setSize(s)} className={cn(action({ kind: s === size ? "chosen" : "plain" }), "flex-1")}>
+            {[...SIZES, ...(serial ? (["phomemo"] as const) : [])].map((s) => (
+              <button key={s} type="button" aria-pressed={s === size} onClick={() => setSize(s)} className={cn(action({ kind: s === size ? "chosen" : "plain" }), "min-w-0 flex-1 px-2 leading-tight")}>
                 {t(s)}
               </button>
             ))}
           </div>
-          <p>{t(`${size}Hint`)}</p>
-          <button type="button" className={action()} onClick={() => window.print()}>
-            {t("print")}
-          </button>
-          <section aria-label={t("preview")} className="flex flex-wrap justify-center gap-2 rounded-[14px] border bg-card p-3">
-            {labels.map(label)}
-          </section>
-          {createPortal(
-            <div data-labels aria-hidden className="hidden bg-white print:block">
-              <style>{`@page { ${PAGE[size]} } @media print { html, body { height: auto; min-height: 0; background: #fff } body > :not([data-labels]) { display: none !important } }`}</style>
-              {size === "sheet"
-                ? sheets.map((sheet, i) => (
-                    <div
-                      key={i}
-                      className="grid content-start break-after-page overflow-hidden last:break-after-auto"
-                      style={{ width: "210mm", height: "296mm", padding: "15.1mm 7.2mm 0", gridTemplateColumns: "repeat(3, 63.5mm)", columnGap: "2.5mm" }}
-                    >
-                      {sheet.map(label)}
-                    </div>
-                  ))
-                : labels.map((tag) => (
-                    <div key={tag.id} className="break-after-page overflow-hidden last:break-after-auto" style={{ height: "31.9mm" }}>
-                      {label(tag)}
-                    </div>
-                  ))}
-            </div>,
-            document.body,
-          )}
+          {!serial && <p className="text-sm text-muted-foreground">{t("noSerial")}</p>}
+          {size === "phomemo" ? <PhomemoLabels tags={labels.map((x) => ({ id: x.id, url: x.url, code: x.asset?.code ?? null }))} /> : <PaperLabels size={size} labels={labels} />}
         </>
       )}
       <AppLink href={`/groups/${data.group.id}/tags/print`} className={action({ kind: "plain" })}>
         {t("chooseOthers")}
       </AppLink>
     </Screen>
+  );
+}
+
+/** Labels printed by the browser, on a sheet or one to a page. */
+function PaperLabels({ size, labels }: { size: Size; labels: { id: string; svg: string | null; asset: { code: string } | null }[] }) {
+  const t = useTranslations("tags.print");
+  const label = (tag: (typeof labels)[number]) => <Label key={tag.id} size={size} svg={tag.svg!} code={tag.asset?.code ?? null} />;
+  const sheets = Array.from({ length: Math.ceil(labels.length / PER_SHEET) }, (_, i) => labels.slice(i * PER_SHEET, (i + 1) * PER_SHEET));
+  return (
+    <>
+      <p>{t(`${size}Hint`)}</p>
+      <button type="button" className={action()} onClick={() => window.print()}>
+        {t("print")}
+      </button>
+      <section aria-label={t("preview")} className="flex flex-wrap justify-center gap-2 rounded-[14px] border bg-card p-3">
+        {labels.map(label)}
+      </section>
+      {createPortal(
+        <div data-labels aria-hidden className="hidden bg-white print:block">
+          <style>{`@page { ${PAGE[size]} } @media print { html, body { height: auto; min-height: 0; background: #fff } body > :not([data-labels]) { display: none !important } }`}</style>
+          {size === "sheet"
+            ? sheets.map((sheet, i) => (
+                <div
+                  key={i}
+                  className="grid content-start break-after-page overflow-hidden last:break-after-auto"
+                  style={{ width: "210mm", height: "296mm", padding: "15.1mm 7.2mm 0", gridTemplateColumns: "repeat(3, 63.5mm)", columnGap: "2.5mm" }}
+                >
+                  {sheet.map(label)}
+                </div>
+              ))
+            : labels.map((tag) => (
+                <div key={tag.id} className="break-after-page overflow-hidden last:break-after-auto" style={{ height: "31.9mm" }}>
+                  {label(tag)}
+                </div>
+              ))}
+        </div>,
+        document.body,
+      )}
+    </>
   );
 }
 

@@ -7,6 +7,8 @@ an inspection in a few taps. No accounts, and it works out of reception.
 
 - **Tags on boxes, not on colonies.** A box, base or lid keeps its tag when it
   moves, and scanning it always opens the colony it is in today.
+- **Labels.** Print them on an A4 sheet, or straight to a Phomemo label printer
+  over Bluetooth.
 - **Quick to fill in.** Most answers start from last time, shown as such.
 - **Offline.** Everything about your hives is kept on the phone. Inspections
   are sent when there is reception, once each.
