@@ -1,8 +1,8 @@
 /** Show queued changes on the phone's snapshot before the server has them. Pure. */
 import { foldAnswer, type AnswerState } from "./answers";
 import { applyEvent } from "./events";
-import type { Submission } from "./submission";
-import type { InspectionSummary, Snapshot } from "./types";
+import type { InspectionPatch, Submission } from "./submission";
+import type { InspectionSummary, OpenNote, Snapshot } from "./types";
 
 /** Fold one inspection's answers into a colony's latest observed answers. */
 export function foldInspection(
@@ -18,6 +18,16 @@ export function foldInspection(
     if (next) byQuestion.set(a.questionId, next);
   }
   return [...byQuestion.values()];
+}
+
+/** The notes of a colony after a correction. A note that was done stays done. */
+function correctNotes(open: OpenNote[], before: InspectionSummary | undefined, patch: InspectionPatch): OpenNote[] {
+  const known = open.find((n) => n.inspectionId === patch.inspectionId);
+  const note = patch.nextNote === undefined ? known?.note : patch.nextNote;
+  const at = patch.inspectedAt ?? known?.at ?? before?.inspectedAt;
+  const others = open.filter((n) => n !== known);
+  if (!note || !at || (!known && before?.nextNote)) return others;
+  return [...others, { inspectionId: patch.inspectionId, at, note }].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
 }
 
 /** Apply one queued item. An item that no longer applies changes nothing. */
@@ -50,8 +60,11 @@ export function applySubmission(snapshot: Snapshot, item: Submission): Snapshot 
     const latest = snapshot.inspections[input.colonyId];
     if (latest?.id === summary.id) return snapshot;
     const isLatest = !latest || Date.parse(latest.inspectedAt) <= Date.parse(summary.inspectedAt);
+    const open = (snapshot.notes?.[input.colonyId] ?? []).filter((n) => n.inspectionId !== summary.id && !input.doneNotes?.includes(n.inspectionId));
+    const note = summary.nextNote ? [{ inspectionId: summary.id, at: summary.inspectedAt, note: summary.nextNote }] : [];
     return {
       ...snapshot,
+      ...(snapshot.notes && { notes: { ...snapshot.notes, [input.colonyId]: [...open, ...note].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)) } }),
       inspections: isLatest ? { ...snapshot.inspections, [input.colonyId]: summary } : snapshot.inspections,
       answers: {
         ...snapshot.answers,
@@ -62,7 +75,9 @@ export function applySubmission(snapshot: Snapshot, item: Submission): Snapshot 
 
   const { input } = item;
   const entry = Object.entries(snapshot.inspections).find(([, i]) => i.id === input.inspectionId);
-  if (!entry) return snapshot;
+  const noted = entry?.[0] ?? Object.entries(snapshot.notes ?? {}).find(([, list]) => list.some((n) => n.inspectionId === input.inspectionId))?.[0];
+  const notes = snapshot.notes && noted && { notes: { ...snapshot.notes, [noted]: correctNotes(snapshot.notes[noted] ?? [], entry?.[1], input) } };
+  if (!entry) return { ...snapshot, ...notes };
   const [colonyId, before] = entry;
   const changed = new Map(input.answers.map((a) => [a.questionId, a]));
   // A new time moves every answer of the inspection.
@@ -86,6 +101,7 @@ export function applySubmission(snapshot: Snapshot, item: Submission): Snapshot 
   const edited = { ...after, answers: answers.filter((a) => refolded.has(a.questionId)) };
   return {
     ...snapshot,
+    ...notes,
     inspections: { ...snapshot.inspections, [colonyId]: after },
     answers: { ...snapshot.answers, [colonyId]: foldInspection(snapshot.questions, states, edited) },
   };

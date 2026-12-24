@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { question, questions } from "@/test/questions";
 import { foldInspection, applySubmission } from "./pending";
+import type { Submission } from "./submission";
 import type { InspectionSummary, Snapshot } from "./types";
 
 const time = (day: number) => new Date(Date.UTC(2026, 0, day)).toISOString();
@@ -28,6 +29,23 @@ describe("the phone's answers while changes wait", () => {
       ];
       expect(foldInspection(questions, fold([a, c]), b)).toEqual(fold([a, b, c]));
     }
+  });
+
+  it("keep a note until a later visit ticks it off", () => {
+    const first = { ...inspection(1, {}), nextNote: "Bring a trap" };
+    const start = { group: { id: "g" }, questions, inspections: { a: first }, answers: {}, notes: { a: [{ inspectionId: first.id, at: time(1), note: "Bring a trap" }] } } as unknown as Snapshot;
+    const visit = (day: number, more: object): Submission => ({ kind: "inspection", groupId: "g", actor: {}, input: { clientId: `inspection-${day}`, colonyId: "a", startedAt: time(day), inspectedAt: time(day), answers: [], ...more } });
+    const correct = (inspectionId: string, nextNote: string | null): Submission => ({ kind: "inspection.update", groupId: "g", actor: {}, input: { clientId: `correct-${inspectionId}`, inspectionId, nextNote, answers: [] } });
+    const open = (s: Snapshot) => s.notes!.a.map((n) => n.note);
+
+    const second = applySubmission(start, visit(5, { nextNote: "Check the lid" }));
+    expect(open(second)).toEqual(["Bring a trap", "Check the lid"]);
+    // An older inspection's note can still be corrected.
+    expect(open(applySubmission(second, correct(first.id, "Bring two traps")))).toEqual(["Bring two traps", "Check the lid"]);
+    expect(open(applySubmission(second, correct("inspection-5", null)))).toEqual(["Bring a trap"]);
+    const third = applySubmission(second, visit(9, { doneNotes: [first.id, "inspection-5"] }));
+    expect(open(third)).toEqual([]);
+    expect(open(applySubmission(third, correct("inspection-9", "Feed")))).toEqual(["Feed"]);
   });
 
   it("forget a mite test that a correction removed", () => {

@@ -245,6 +245,13 @@ export interface NoticeRow {
 }
 
 /** Bump when the shape changes; a phone holding another version fetches again. */
+/** A note left for a later visit and not done yet. */
+export interface OpenNote {
+  inspectionId: string;
+  at: string;
+  note: string;
+}
+
 export const SNAPSHOT_VERSION = 2;
 
 /** All a phone needs to work without reception. */
@@ -271,6 +278,8 @@ export interface Snapshot {
   answers: Record<string, AnswerState[]>;
   /** Latest inspection, by colony id. */
   inspections: Record<string, InspectionSummary>;
+  /** Notes not done yet, oldest first, by colony id. Missing from a copy made before they were kept. */
+  notes?: Record<string, OpenNote[]>;
   sensors: SensorRow[];
   notices: NoticeRow[];
   /** Left out when the operator has photos turned off. */

@@ -40,6 +40,8 @@ export const inspectionSchema = z.object({
   startedAt: instant,
   inspectedAt: instant,
   nextNote: z.string().trim().max(1000).nullish(),
+  /** Inspections of this colony whose note was done at this visit. */
+  doneNotes: z.array(idSchema).max(100).optional(),
   answers: z.array(answerSchema).max(200),
 });
 export type InspectionInput = z.infer<typeof inspectionSchema>;

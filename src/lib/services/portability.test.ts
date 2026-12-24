@@ -70,6 +70,24 @@ describe("group export and import", () => {
     expect((await named((await importGroup(doc, {}, "older")).id)).every(([, order]) => order === null)).toBe(true);
   });
 
+  it("keeps which notes are done, and opens only the latest from an older file", async () => {
+    const notes = async (groupId: string) => {
+      const { hive, notes = {} } = await buildSnapshot(groupId);
+      return hive.colonies.flatMap((c) => (notes[c.id] ?? []).map((n) => `${c.name}: ${n.note}`)).sort();
+    };
+    const { colonyId } = await prisma.inspection.findFirstOrThrow({ where: { colony: { groupId: demo.groupId, name: "Banksia" } } });
+    const [oldest, second] = await prisma.inspection.findMany({ where: { colonyId }, orderBy: { inspectedAt: "asc" }, take: 2 });
+    await prisma.inspection.update({ where: { id: oldest.id }, data: { nextNote: "Old and open" } });
+    await prisma.inspection.update({ where: { id: second.id }, data: { nextNote: "Old and done", noteDoneAt: new Date() } });
+    const doc = JSON.parse(JSON.stringify(await exportGroup(demo.groupId)));
+    const before = await notes(demo.groupId);
+    expect(before).toContain("Banksia: Old and open");
+    expect(before.join()).not.toContain("Old and done");
+    expect(await notes((await importGroup(doc, {}, "notes")).id)).toEqual(before);
+    for (const i of doc.inspections) delete i.noteDoneAt;
+    expect(await notes((await importGroup(doc, {}, "older notes")).id)).toEqual(before.filter((n) => !n.includes("Old and open")));
+  });
+
   it("refuses a file with more unknown places than one client may add, and never opens joining by tag", async () => {
     process.env.WEATHER_ENABLED = "true";
     resetEnvCache();

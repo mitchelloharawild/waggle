@@ -79,6 +79,9 @@ An asset has at most one open placement, and a colony at most one queen: a
 nullable unique column on each table makes the database refuse a second one.
 When two phones move the same box, the later change wins and a notice shows.
 
+A note for next time stays open, in `notes` of the snapshot, until a later
+inspection of the colony names it in `doneNotes`.
+
 Phones may send a change long after newer ones. The later change wins, whichever
 arrives first:
 

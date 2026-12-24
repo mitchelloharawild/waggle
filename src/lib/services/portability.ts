@@ -182,6 +182,8 @@ const TABLES = {
       inspectedAt: date,
       createdAt: date,
       nextNote: maybeText,
+      // Files from before notes were ticked off do not have it.
+      noteDoneAt: maybeDate.optional(),
       deletedAt: maybeDate,
     }),
     refs: ["colonyId", "memberId", "tagId"],
@@ -414,7 +416,14 @@ export async function importGroup(input: unknown, actor: Actor, client: string) 
       await insert(tx.queenReign, rowsOf("reigns").map((r) => ({ ...r, openQueenKey: r.toAt ? null : r.queenId, openColonyKey: r.toAt ? null : r.colonyId })));
       await insert(tx.placement, rowsOf("placements").map((p) => ({ ...p, openKey: p.toAt ? null : p.assetId })));
       await insert(tx.excluderPlacement, rowsOf("excluders"));
-      await insert(tx.inspection, rowsOf("inspections").map((i) => ({ ...i, clientId: i.id })));
+      const inspections = rowsOf("inspections").map((i) => ({ ...i, clientId: i.id })) as Row[];
+      // Without word on whether a note was done, only the latest inspection's is still open.
+      const latest = new Map<unknown, number>();
+      for (const i of inspections) if (!i.deletedAt) latest.set(i.colonyId, Math.max(latest.get(i.colonyId) ?? 0, Date.parse(i.inspectedAt as string)));
+      for (const i of inspections) {
+        if (i.noteDoneAt === undefined) i.noteDoneAt = i.nextNote && Date.parse(i.inspectedAt as string) < (latest.get(i.colonyId) ?? 0) ? i.inspectedAt : null;
+      }
+      await insert(tx.inspection, inspections);
       await insert(tx.answer, rowsOf("answers", ["value", "options"]));
       await insert(tx.hiveEvent, inGroup(rowsOf("events").map((e) => ({ ...e, clientId: e.id, data: remap(e.data) }))));
       await insert(tx.treatment, rowsOf("treatments"));

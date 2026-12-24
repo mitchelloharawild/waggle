@@ -96,6 +96,12 @@ export async function saveInspection(raw: InspectionInput, opts: RecordOptions):
         answers: { createMany: { data: input.answers.map((a) => answerRow(questions.get(a.questionId)!, a)) } },
       },
     });
+    if (input.doneNotes?.length) {
+      await tx.inspection.updateMany({
+        where: { id: { in: input.doneNotes }, colonyId: colony.id, nextNote: { not: null }, noteDoneAt: null },
+        data: { noteDoneAt: input.inspectedAt },
+      });
+    }
     if (tag) await tx.tag.update({ where: { id: tag.id }, data: { lastUsedAt: now } });
     await logActivity(tx, {
       groupId: group.id,

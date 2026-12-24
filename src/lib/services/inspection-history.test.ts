@@ -6,6 +6,7 @@ import type { HistoryCursor } from "./inspection-history";
 const { createGroup } = await import("./groups");
 const { recordEvent } = await import("./hive");
 const { saveInspection, updateInspection } = await import("./inspections");
+const { buildSnapshot } = await import("./snapshot");
 const { createCaller } = await import("@/trpc/routers/_app");
 const { createTRPCContext } = await import("@/trpc/init");
 
@@ -27,6 +28,23 @@ async function setup() {
   };
   return { groupId, colonyId, questions, event, inspect, api: createCaller(await createTRPCContext()).inspections };
 }
+
+describe("notes", () => {
+  it("stay open until a visit to the same colony ticks them off", async () => {
+    const { groupId, colonyId } = await setup();
+    const save = async (days: number, more: object) =>
+      (await saveInspection({ clientId: cid(), colonyId, startedAt: ago(days), inspectedAt: ago(days), answers: [], ...more }, { groupId })).inspection.id;
+    const open = async () => ((await buildSnapshot(groupId)).notes?.[colonyId] ?? []).map((n) => n.note);
+    const first = await save(20, { nextNote: "Bring a trap" });
+    await save(10, { nextNote: "Check the lid" });
+    expect(await open()).toEqual(["Bring a trap", "Check the lid"]);
+    const other = await setup();
+    await saveInspection({ clientId: cid(), colonyId: other.colonyId, startedAt: ago(5), inspectedAt: ago(5), answers: [], doneNotes: [first] }, { groupId: other.groupId });
+    expect(await open()).toHaveLength(2);
+    await save(3, { doneNotes: [first, "never-heard-of-it"] });
+    expect(await open()).toEqual(["Check the lid"]);
+  });
+});
 
 describe("history", () => {
   it("returns every inspection and change once, newest first, also when many share a time", async () => {

@@ -71,7 +71,7 @@ export function presentColonyDetail(data: Snapshot, colonyId: string, now: Date)
   const nests = nestsOf(stack, excluder?.belowPlacementId ?? null);
   return {
     ...presentColony(data, colony, visitsById(data, now).get(colony.id)),
-    note: data.inspections[colony.id]?.nextNote ?? null,
+    note: data.notes?.[colony.id]?.at(-1)?.note ?? null,
     parts: stack.map(({ placement, asset }, i) => ({
       id: asset.id,
       code: asset.code,

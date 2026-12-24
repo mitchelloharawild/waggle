@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import type { AnswerState } from "@/lib/hive/answers";
 import { NOTICE_DAYS } from "@/lib/hive/notices";
 import { foldInspection } from "@/lib/hive/pending";
-import { SNAPSHOT_VERSION, type InspectionSummary, type QuestionRow, type SiteRow, type Snapshot } from "@/lib/hive/types";
+import { SNAPSHOT_VERSION, type InspectionSummary, type OpenNote, type QuestionRow, type SiteRow, type Snapshot } from "@/lib/hive/types";
 import { requireGroup } from "@/lib/services/groups";
 import { snapshotPhotos } from "@/lib/services/photos";
 import { loadHive, toWire } from "@/lib/services/hive";
@@ -53,6 +53,7 @@ export async function buildSnapshot(groupId: string, now = new Date()): Promise<
         memberId: true,
         inspectedAt: true,
         nextNote: true,
+        noteDoneAt: true,
         answers: { where: { origin: "observed" }, select: { questionId: true, value: true, origin: true, label: true } },
       },
     }),
@@ -74,12 +75,14 @@ export async function buildSnapshot(groupId: string, now = new Date()): Promise<
 
   const answers: Record<string, AnswerState[]> = {};
   const latest: Record<string, string> = {};
+  const notes: Record<string, OpenNote[]> = {};
   for (const i of inspections) {
     answers[i.colonyId] = foldInspection(questionRows, answers[i.colonyId] ?? [], {
       inspectedAt: i.inspectedAt.toISOString(),
       answers: i.answers as InspectionSummary["answers"],
     });
     latest[i.colonyId] = i.id;
+    if (i.nextNote && !i.noteDoneAt) (notes[i.colonyId] ??= []).push({ inspectionId: i.id, at: i.inspectedAt.toISOString(), note: i.nextNote });
   }
   // The latest inspection of each colony is sent whole, with carried and default answers.
   const whole = await prisma.answer.findMany({
@@ -122,6 +125,7 @@ export async function buildSnapshot(groupId: string, now = new Date()): Promise<
     hive,
     answers,
     inspections: summaries,
+    notes,
     sensors: sensors.map((s) => ({
       id: s.id,
       colonyId: s.colonyId,
