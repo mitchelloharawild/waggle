@@ -138,8 +138,6 @@ export interface DueInput {
   stingless: boolean;
   /** Whether the inspection form asks this colony for a varroa test. */
   varroaAsked: boolean;
-  /** The colony's own interval, replacing the stage's. */
-  inspectEveryDays: number | null;
   followUpDays: number;
   varroaEveryDays: number;
   /** Local day of the last inspection; null = never inspected. */
@@ -194,7 +192,7 @@ export function dueDate(input: DueInput): Due {
 
   const stages = input.stingless ? [] : input.stages;
   const stage = stageOfMonth(stages, monthOf(input.lastInspected));
-  const every = input.inspectEveryDays ?? (input.stingless ? STINGLESS_EVERY_DAYS : stage ? stage.everyDays : DEFAULT_EVERY_DAYS.flow);
+  const every = input.stingless ? STINGLESS_EVERY_DAYS : stage ? stage.everyDays : DEFAULT_EVERY_DAYS.flow;
   // An inspection during a leave-shut stage is next due when the stage ends.
   let date: string | null = nextOpenDay(stages, every === null ? input.lastInspected : addDays(input.lastInspected, every));
   let reason: DueReason = "interval";

@@ -241,19 +241,15 @@ export function EditColonyForm({ data, colonyId, at, onSave, busy }: ChangeFormP
   const colony = data.hive.colonies.find((c) => c.id === colonyId)!;
   const [name, setName] = useState(colony.name);
   const [typeId, setTypeId] = useState(colony.typeId);
-  const [days, setDays] = useState(colony.inspectEveryDays ? String(colony.inspectEveryDays) : "");
-  const inspectEveryDays = days === "" ? null : Number(days);
-  const daysWrong = inspectEveryDays !== null && !(Number.isInteger(inspectEveryDays) && inspectEveryDays >= 1 && inspectEveryDays <= 365);
-  const changes: Change[] = [{ type: "colony.updated", colonyId, data: { name: name.trim(), typeId, inspectEveryDays } }];
+  const changes: Change[] = [{ type: "colony.updated", colonyId, data: { name: name.trim(), typeId } }];
   const { problem } = previewEvents(data, toEvents(changes, at));
   return (
     <>
       <Card>
         <TextField label={t("name")} value={name} maxLength={60} onChange={setName} />
         <SelectField label={t("type")} value={typeId} onChange={setTypeId} options={data.types.filter((x) => !x.archivedAt || x.id === typeId).map((x) => ({ value: x.id, label: x.name }))} />
-        <TextField label={t("days")} hint={t("daysHint")} type="number" inputMode="numeric" min={1} max={365} value={days} onChange={setDays} />
       </Card>
-      <SaveButton label={t("save")} missing={!name.trim() ? t("nameMissing") : daysWrong ? t("daysWrong") : null} problem={problem} busy={busy} onSave={() => onSave(changes)} />
+      <SaveButton label={t("save")} missing={!name.trim() ? t("nameMissing") : null} problem={problem} busy={busy} onSave={() => onSave(changes)} />
     </>
   );
 }

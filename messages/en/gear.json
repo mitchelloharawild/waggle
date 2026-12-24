@@ -238,10 +238,7 @@
   "edit": {
     "name": "Name",
     "type": "Hive type",
-    "days": "Inspect every so many days",
-    "daysHint": "Leave empty to follow the season.",
     "nameMissing": "Give the colony a name.",
-    "daysWrong": "Use a number from 1 to 365.",
     "save": "Save"
   },
   "end": {

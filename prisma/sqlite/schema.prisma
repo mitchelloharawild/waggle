@@ -150,7 +150,7 @@ model Colony {
   siteId                String?
   name                  String
   typeId                String
-  inspectEveryDays      Int? // replaces the stage interval
+  inspectEveryDays      Int? // no longer used
   parentId              String? // the colony it was split from, or whose swarm it was
   startedAt             DateTime
   endedAt               DateTime?

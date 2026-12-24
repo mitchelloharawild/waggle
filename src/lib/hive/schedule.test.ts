@@ -46,7 +46,6 @@ const input = (over: Partial<DueInput>): DueInput => ({
   stages: south,
   stingless: false,
   varroaAsked: true,
-  inspectEveryDays: null,
   followUpDays: 7,
   varroaEveryDays: 90,
   lastInspected: "2026-12-01",
@@ -61,16 +60,12 @@ describe("due dates", () => {
     expect(dueDate(input({ lastInspected: "2026-10-05", today: "2026-10-06" })).date).toBe("2026-10-15");
   });
 
-  it("uses the colony's own interval when set", () => {
-    expect(dueDate(input({ inspectEveryDays: 5 })).date).toBe("2026-12-06");
-  });
-
   it("brings a colony forward to 7 days", () => {
     expect(dueDate(input({ needsFollowUp: true, lastInspected: "2026-11-28" }))).toMatchObject({ date: "2026-12-05", reason: "followUp", overdueDays: 17 });
   });
 
   it("keeps a sooner interval over the follow-up", () => {
-    expect(dueDate(input({ needsFollowUp: true, inspectEveryDays: 3 }))).toMatchObject({ date: "2026-12-04", reason: "interval" });
+    expect(dueDate(input({ needsFollowUp: true, followUpDays: 60 }))).toMatchObject({ date: "2026-12-22", reason: "interval" });
   });
 
   it("moves a date in winter rest to the first day of the next stage", () => {

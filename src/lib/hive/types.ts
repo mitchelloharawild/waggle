@@ -32,6 +32,7 @@ export interface ColonyRow {
   siteId: string | null;
   name: string;
   typeId: string;
+  /** No longer used: every colony follows its season. */
   inspectEveryDays: number | null;
   parentId: string | null;
   startedAt: string;
