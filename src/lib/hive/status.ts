@@ -2,7 +2,7 @@
 import { daysBetween, localDay, localHour, monthOf } from "@/lib/time";
 import { openIssues, questionsFor, type AnswerState, type Issue } from "./answers";
 import { DEFAULT_GOOD_DAY, judgeDay, stageOfMonth, type DayJudgement, type Due, type Recommendation } from "./schedule";
-import type { ColonyRow, HiveTypeRow, InspectionSummary, QuestionRow, SiteRow, Snapshot, TreatmentRow } from "./types";
+import type { ColonyRow, HiveTypeRow, InspectionSummary, OpenNote, QuestionRow, SiteRow, Snapshot, TreatmentRow } from "./types";
 import { colonyVisit } from "./visits";
 
 export interface ColonyStatus {
@@ -18,6 +18,8 @@ export interface ColonyStatus {
   /** Days since the last inspection; null = never inspected. */
   sinceLast: number | null;
   issues: Issue[];
+  /** Notes from earlier visits that are not done. */
+  notes: OpenNote[];
   due: Due;
   /** Null without a site or a due date. */
   recommendation: Recommendation | null;
@@ -53,6 +55,7 @@ export function colonyStatus(data: Snapshot, colony: ColonyRow, now: Date): Colo
     today,
     questions,
     states,
+    notes: data.notes ? (data.notes[colony.id] ?? []) : last?.nextNote ? [{ inspectionId: last.id, at: last.inspectedAt, note: last.nextNote }] : [],
     last,
     sinceLast: lastInspected ? daysBetween(lastInspected, today) : null,
     issues: openIssues(questions, states),

@@ -20,6 +20,8 @@ export interface InspectionDraft extends Answers {
   startedAt: string;
   tagId: string | null;
   note: string;
+  /** Inspections whose note was ticked off. Missing from a draft of an older version. */
+  doneNotes?: string[];
   events: HiveEventInput[];
 }
 
@@ -74,6 +76,7 @@ export function toInspection(draft: InspectionDraft, questions: QuestionRow[], s
     startedAt: draft.startedAt,
     inspectedAt: draft.startedAt,
     nextNote: draft.note.trim() || null,
+    ...(draft.doneNotes?.length ? { doneNotes: draft.doneNotes } : {}),
     answers: [
       ...finishAnswers(questions, states, touched).map((a) => ({ ...a, value: a.value as InspectionPatch["answers"][number]["value"] })),
       ...toPatchAnswers(removed, draft.touched).filter((a) => a.value !== null),

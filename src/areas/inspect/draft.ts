@@ -71,9 +71,9 @@ export function useDraft(groupId: string, colonyId: string, tagId: string | null
   const change = useCallback(
     async (patch: Partial<InspectionDraft>) => {
       if (!current.current) return;
-      const { touched, events, note } = current.current;
+      const { touched, events, note, doneNotes } = current.current;
       // The visit starts at the first change, not when the form was opened.
-      const untouched = !stored && !note && events.length === 0 && Object.keys(touched).length === 0;
+      const untouched = !stored && !note && !doneNotes?.length && events.length === 0 && Object.keys(touched).length === 0;
       const startedAt = untouched ? new Date().toISOString() : current.current.startedAt;
       const data = { ...current.current, startedAt, ...patch };
       if (untouched) data.events = data.events.map((e) => ({ ...e, at: startedAt }));

@@ -27,9 +27,10 @@ import { dropPhotosOf } from "@/lib/client/photos";
 import { colonyStatus } from "@/lib/hive/status";
 import type { ColonyRow, QuestionRow } from "@/lib/hive/types";
 import { localDay } from "@/lib/time";
+import { CheckToday, NotesCard } from "./check-today";
 import { useDraft } from "./draft";
 import { InspectionFields } from "./fields";
-import { shownInNew, toInspection } from "./form-model";
+import { shownInNew, toInspection, type VarroaEntry } from "./form-model";
 import { useDates } from "./text";
 
 /** Longest note the server accepts. */
@@ -55,6 +56,7 @@ function ColonyForm({ colony }: { colony: ColonyRow }) {
   const dates = useDates(status.timezone);
   const [saving, setSaving] = useState(false);
   const [asking, setAsking] = useState(false);
+  const [treating, setTreating] = useState(0);
   const saved = useRef(false);
   const back = `/groups/${groupId}/colonies/${colony.id}`;
   if (!draft) return <LoadingScreen />;
@@ -82,11 +84,14 @@ function ColonyForm({ colony }: { colony: ColonyRow }) {
   }
 
   const shown = (q: QuestionRow) => shownInNew(q, status.states, draft.touched);
+  /** A varroa test is only answered by its count, or by mites seen when none is due. */
+  const tested = (q: QuestionRow) => shown(q).checked && (!status.due.varroa?.testNow || Boolean((shown(q).value as VarroaEntry | null)?.test));
   const open = new Set(data.sections.filter((s) => s.alwaysOpen).map((s) => s.id));
   const checklist = status.questions.filter((q) => open.has(q.sectionId));
   const checked = checklist.filter((q) => shown(q).checked).length;
   const pictures = [...(data.photos?.rows ?? []), ...photos].some(({ target }) => (target.kind === "inspection" || target.kind === "answer") && target.id === draft.inspectionId);
-  const nothing = !status.questions.some((q) => shown(q).checked) && draft.events.length === 0 && !draft.note.trim() && !pictures;
+  const doneNotes = draft.doneNotes ?? [];
+  const nothing = !status.questions.some((q) => shown(q).checked) && draft.events.length === 0 && !draft.note.trim() && !doneNotes.length && !pictures;
 
   const earlier = stored && localDay(draft.startedAt, status.timezone) !== status.today;
   return (
@@ -111,8 +116,23 @@ function ColonyForm({ colony }: { colony: ColonyRow }) {
           <p>{t("earlier.body")}</p>
         </Card>
       )}
-      <LastTimeKey />
       <InspectionFields
+        before={(goTo) => (
+          <>
+            <CheckToday
+              status={status}
+              form={{ goTo, answered: (id) => status.questions.some((q) => q.id === id && (q.kind === "varroa" ? tested(q) : shown(q).checked)) }}
+              treatment={() => setTreating(treating + 1)}
+            />
+            <NotesCard
+              notes={status.notes}
+              timezone={status.timezone}
+              done={doneNotes}
+              onDone={(id) => update({ doneNotes: doneNotes.includes(id) ? doneNotes.filter((n) => n !== id) : [...doneNotes, id] })}
+            />
+            <LastTimeKey />
+          </>
+        )}
         sections={data.sections}
         questions={status.questions}
         states={status.states}
@@ -125,6 +145,8 @@ function ColonyForm({ colony }: { colony: ColonyRow }) {
       >
         <Card title={t("changes")}>
           <FormChanges
+            key={treating}
+            first={treating > 0 ? "treat" : undefined}
             colonyId={colony.id}
             inspectionId={draft.inspectionId}
             at={draft.startedAt}

@@ -35,7 +35,7 @@ test("the colony screen shows what to check, and no empty sensor areas", async (
   await expect(check).toContainText("Small hive beetle: medium");
   await expect(check).toContainText("Up from low. First seen");
   await expect(check).toContainText("Varroa test 8 days overdue");
-  await expect(check).toContainText("Bring a beetle trap for the top box");
+  await expect(page.getByRole("region", { name: "Your note" })).toContainText("Bring a beetle trap for the top box");
   await expect(page.getByText("Good day to inspect")).toBeVisible();
   await expect(page.getByText("9:00 to 19:00, 24 °C")).toBeVisible();
   // It is the test that is overdue, not the inspection.
@@ -105,7 +105,29 @@ test("only the quick checklist is open, and a routine visit saves from it", asyn
   await page.goto(colonyPath(seeded, "banksia"));
   const check = page.getByRole("region", { name: "Check today" });
   await expect(check).toContainText("Small hive beetle: medium");
-  await expect(check).toContainText("Check the lid");
+  // The note of the visit before was not ticked off, so both show.
+  const notes = page.getByRole("region", { name: "Your notes" });
+  await expect(notes).toContainText("Bring a beetle trap for the top box");
+  await expect(notes).toContainText("Check the lid");
+});
+
+test("answers what to check from the top of the form, and ticks off the note", async ({ page }) => {
+  const seeded = await seedGroup();
+  await join(page, seeded);
+  await page.goto(`${colonyPath(seeded, "banksia")}/inspect`);
+  const check = page.getByRole("region", { name: "Check today" });
+  await check.getByRole("button", { name: /^Answer: Varroa test/ }).click();
+  await expect(page.getByRole("button", { name: "Wash", exact: true })).toBeInViewport();
+  await check.getByRole("button", { name: "Answer: Small hive beetle: medium" }).click();
+  await expect(row(page, "Small hive beetle")).toBeInViewport();
+  await row(page, "Small hive beetle").getByRole("button", { name: "None" }).click();
+  await expect(check).toContainText("✓ Answered");
+  await page.getByRole("button", { name: "Done: Bring a beetle trap for the top box" }).click();
+  await page.getByRole("button", { name: "Save inspection" }).click();
+  await expect(page.getByText("Saved and uploaded.")).toBeVisible();
+  await page.goto(colonyPath(seeded, "banksia"));
+  await expect(check).not.toContainText("Small hive beetle");
+  await expect(page.getByText("Bring a beetle trap")).toHaveCount(0);
 });
 
 test("counts what was checked, and asks before saving nothing", async ({ page }) => {
@@ -134,7 +156,7 @@ test("lists the pests found last time and keeps the others behind the button", a
   await section(page, "Pests and diseases").click();
   await expect(row(page, "Small hive beetle").getByRole("button", { name: "Medium, last time" })).toBeVisible();
   await expect(row(page, "Ants").getByRole("button", { name: "Low, last time" })).toBeVisible();
-  await expect(page.getByText("Test 8 days overdue")).toBeVisible();
+  await expect(page.getByText("Test 8 days overdue", { exact: true })).toBeVisible();
   await expect(row(page, "Wax moth")).toHaveCount(0);
   const more = page.getByRole("button", { name: /Found something else/ });
   await expect(more).toContainText("10 more");

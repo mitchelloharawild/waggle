@@ -3,6 +3,7 @@
 /** The questions of an inspection by section, for a new one and for a correction. */
 import { useTranslations } from "next-intl";
 import { Fragment, useState } from "react";
+import { flushSync } from "react-dom";
 import { ChoiceRow, NumberRow } from "@/components/hive/answer-row";
 import { Photos } from "@/components/hive/photos";
 import { action, Card, CollapsedSection } from "@/components/hive/screen";
@@ -21,6 +22,17 @@ const SEEN_IN_TEST = new Set(["braula", TROPILAELAPS_KEY]);
 /** Answers named in the heading of a closed section, besides flagged ones. */
 const SUMMARY_ANSWERS = 2;
 
+const placeOf = (questionId: string) => `question-${questionId}`;
+
+/** Where a question is on the page, to go to it. */
+function Place({ questionId, children }: { questionId: string; children: React.ReactNode }) {
+  return (
+    <div id={placeOf(questionId)} tabIndex={-1} className="outline-none">
+      {children}
+    </div>
+  );
+}
+
 export interface FieldsProps {
   sections: SectionRow[];
   /** The questions to ask, in order. */
@@ -38,12 +50,14 @@ export interface FieldsProps {
   inspectionId: string;
   /** Runs before a photo is stored. */
   beforePhoto?: () => Promise<void>;
+  /** Placed above the questions. `goTo` opens the section of a question and brings it into view. */
+  before?: (goTo: (questionId: string) => void) => React.ReactNode;
   /** Placed after the sections that are always open. */
   children?: React.ReactNode;
 }
 
 export function InspectionFields(props: FieldsProps) {
-  const { sections, questions, shown, children } = props;
+  const { sections, questions, shown, before, children } = props;
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const text = useAnswerText();
   const t = useTranslations("inspect.form");
@@ -61,15 +75,26 @@ export function InspectionFields(props: FieldsProps) {
     };
   };
 
+  const goTo = (questionId: string) => {
+    const section = questions.find((q) => q.id === questionId)?.sectionId;
+    if (section) flushSync(() => setOpen((now) => new Set([...now, section])));
+    const place = document.getElementById(placeOf(questionId));
+    place?.scrollIntoView({ block: "center" });
+    place?.focus({ preventScroll: true });
+  };
+
   return (
     <>
+      {before?.(goTo)}
       {asked
         .filter((s) => s.section.alwaysOpen)
         .map(({ section, questions: list }) => (
           <Card key={section.id} title={section.title}>
             <div>
               {list.map((q) => (
-                <AnswerRow key={q.id} question={q} {...props} />
+                <Place key={q.id} questionId={q.id}>
+                  <AnswerRow question={q} {...props} />
+                </Place>
               ))}
             </div>
           </Card>
@@ -85,7 +110,9 @@ export function InspectionFields(props: FieldsProps) {
             <CollapsedSection key={section.id} {...shared} {...summaryOf(list)}>
               <div>
                 {list.map((q) => (
-                  <AnswerRow key={q.id} question={q} {...props} />
+                  <Place key={q.id} questionId={q.id}>
+                    <AnswerRow question={q} {...props} />
+                  </Place>
                 ))}
               </div>
             </CollapsedSection>
@@ -185,10 +212,10 @@ function PestsSection(props: FieldsProps & { title: string; open: boolean; onTog
   );
   const rows = (items: QuestionRow[]) =>
     items.map((q) => (
-      <Fragment key={q.id}>
+      <Place key={q.id} questionId={q.id}>
         {q.kind === "varroa" ? varroaRow(q) : <AnswerRow {...props} question={q} compact />}
         {photosOf(q)}
-      </Fragment>
+      </Place>
     ));
 
   const marked = answers.marked.length > 0;

@@ -7,10 +7,10 @@ import { useEffect, useState } from "react";
 import { AppLink, useLocation } from "@/components/app/navigation";
 import { action, Card, MessageScreen, Screen } from "@/components/hive/screen";
 import { useHive } from "@/lib/client/hive-store";
-import type { Issue } from "@/lib/hive/answers";
 import { colonyStatus, type ColonyStatus } from "@/lib/hive/status";
 import type { ColonyRow } from "@/lib/hive/types";
 import { cn } from "@/lib/utils";
+import { CheckToday, NotesCard } from "./check-today";
 import { readDraft } from "./draft";
 import { HiveCard } from "./hive-card";
 import { Line } from "./inspection-screen";
@@ -66,7 +66,8 @@ function Colony({ colony }: { colony: ColonyRow }) {
       ) : (
         <>
           <NextVisit status={status} />
-          <CheckToday status={status} base={base} />
+          <CheckToday status={status} treatment={`${base}/inspect?do=treat`} />
+          <NotesCard notes={status.notes} timezone={status.timezone} />
           <AppLink href={`${base}/inspect${scanned ? `?scanned=${scanned.id}` : ""}`} className={action()}>
             {drafted ? t("continue") : t("start")}
           </AppLink>
@@ -81,74 +82,6 @@ function Colony({ colony }: { colony: ColonyRow }) {
       />
       <LastInspection status={status} base={base} />
     </Screen>
-  );
-}
-
-/** Open issues, tests and treatments due, and the note left last time. Nothing when there is none. */
-function CheckToday({ status, base }: { status: ColonyStatus; base: string }) {
-  const t = useTranslations("inspect.check");
-  const dates = useDates(status.timezone);
-  const text = useAnswerText();
-  const { varroa } = status.due;
-  const varroaQuestion = status.questions.find((q) => q.kind === "varroa");
-  const lastTest = status.states.find((s) => s.questionId === varroaQuestion?.id)?.lastTest;
-  const note = status.last?.nextNote;
-
-  const issueDetail = ({ question, state }: Issue) => {
-    const step = (value: unknown) => question.options?.findIndex((o) => o.value === value) ?? -1;
-    const pest = question.kind === "varroa" || question.defaultValue !== null;
-    const before = state.previous && question.kind === "choice" && state.previous.value !== state.value ? state.previous.value : null;
-    const [now, then] = [step(state.value), step(before)];
-    const direction = !pest || now < 0 || then < 0 ? "was" : now > then ? "up" : "down";
-    const since = pest ? state.foundSince : state.flaggedSince;
-    return [
-      ...(before !== null ? [t("before", { direction, answer: text.inline(question, before) })] : []),
-      t(pest ? "firstSeen" : "since", { date: dates.date(since ?? state.observedAt) }),
-      ...(t.has(`tips.${question.key}` as never) ? [t(`tips.${question.key}` as never)] : []),
-    ].join(" ");
-  };
-
-  const items: { key: string; title: string; detail: React.ReactNode }[] = [
-    ...status.issues.map((issue) => ({
-      key: issue.question.id,
-      title: t("issue", { label: issue.question.label, answer: text.inline(issue.question, issue.state.value) }),
-      detail: issueDetail(issue),
-    })),
-    ...(varroa?.testNow
-      ? [
-          {
-            key: "test",
-            title: varroa.overdueDays > 0 ? t("testOverdue", { days: varroa.overdueDays }) : t("testDue"),
-            detail: lastTest
-              ? t("lastTest", { method: lastTest.method, date: dates.date(lastTest.at), count: lastTest.count })
-              : t("neverTested"),
-          },
-        ]
-      : []),
-    ...status.treatments.map(({ row, date, overdueDays }) => ({
-      key: row.id,
-      title: overdueDays > 0 ? t("treatmentOverdue", { product: row.product, days: overdueDays }) : t("treatment", { product: row.product, date: dates.plainDay(date) }),
-      detail: (
-        <AppLink href={`${base}/inspect?do=treat`} className="inline-flex min-h-12 items-center underline">
-          {t("treatmentLink")}
-        </AppLink>
-      ),
-    })),
-    ...(note ? [{ key: "note", title: t("note"), detail: <span className="break-words whitespace-pre-line">{note}</span> }] : []),
-  ];
-  if (items.length === 0) return null;
-  return (
-    <Card title={t("title")} tone="problem">
-      <ul className="flex flex-col gap-2.5">
-        {items.map((item) => (
-          <li key={item.key}>
-            <strong>{item.title}</strong>
-            <br />
-            {item.detail}
-          </li>
-        ))}
-      </ul>
-    </Card>
   );
 }
 

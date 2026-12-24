@@ -10,7 +10,7 @@ import { action } from "@/components/hive/screen";
 import { useHive } from "@/lib/client/hive-store";
 import type { HiveEventInput } from "@/lib/hive/events";
 import { cn } from "@/lib/utils";
-import { CHANGE_FORMS, MAIN_CHANGES, offersChange, OTHER_CHANGES } from "./change-list";
+import { CHANGE_FORMS, type ChangeKey, MAIN_CHANGES, offersChange, OTHER_CHANGES } from "./change-list";
 import { previewEvents, stillApplying, toEvents } from "./changes";
 
 const ICONS = { boxes: LayersIcon, treat: ShieldPlusIcon, feed: DropletIcon, harvest: PackageOpenIcon };
@@ -21,18 +21,21 @@ export function FormChanges({
   at,
   value,
   onChange,
+  first,
 }: {
   colonyId: string;
   inspectionId: string;
   at: string;
   value: HiveEventInput[];
   onChange: (events: HiveEventInput[]) => void;
+  /** The change to open at the start, before what the address names. */
+  first?: ChangeKey;
 }) {
   const t = useTranslations("gear");
   const { data } = useHive();
   // Links to one change name it, and the part it is about.
   const query = useLocation()?.searchParams;
-  const [open, setOpen] = useState(query?.get("do") ?? null);
+  const [open, setOpen] = useState(first ?? query?.get("do") ?? null);
   const [asset, setAsset] = useState(query?.get("asset") ?? null);
   const form = useRef<HTMLElement>(null);
   const [linked] = useState(open !== null);
