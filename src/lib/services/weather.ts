@@ -17,6 +17,8 @@ interface WeatherData {
 
 const HOUR = 3_600_000;
 const MAX_AGE_MS: Record<WeatherKind, number> = { forecast: 3 * HOUR, climate: 365 * 24 * HOUR };
+/** Forecasts nobody is waiting for are left this long. */
+const BACKGROUND_AGE_MS = 12 * HOUR;
 const FORECAST_DAYS = 7;
 const CLIMATE_YEARS = 10;
 /** The archive lags a few days behind. */
@@ -24,7 +26,7 @@ const ARCHIVE_LAG_DAYS = 10;
 const TIMEOUT_MS = 10_000;
 /** A failed cell is left alone this long. */
 const RETRY_MS = 10 * 60_000;
-/** Keeps a tick every 5 minutes under 10,000 calls a day, the free limit. */
+/** Keeps the background fetches of a tick every 5 minutes under 10,000 calls a day, the free limit. */
 const MAX_CELLS_PER_TICK = 30;
 /** Locations never looked up before, per client. */
 const NEW_LOCATIONS = { name: "location", limit: 20, windowMs: HOUR };
@@ -145,16 +147,21 @@ export async function currentWeather<K extends WeatherKind>(kind: K, cell: strin
   }
 }
 
-/** Fetch the forecasts that are too old, for one group or for every site with a living colony. */
-export async function refreshForecasts(opts: { groupId?: string; now?: Date } = {}): Promise<{ cells: number }> {
+/**
+ * Fetch the forecasts that are too old: over 3 hours for a group in use or for
+ * sites about to be reminded, over 12 for every site with a living colony.
+ */
+export async function refreshForecasts(opts: { groupId?: string; siteIds?: string[]; now?: Date } = {}): Promise<{ cells: number }> {
   if (!env().WEATHER_ENABLED) return { cells: 0 };
   const now = opts.now ?? new Date();
+  const maxAge = opts.groupId || opts.siteIds ? MAX_AGE_MS.forecast : BACKGROUND_AGE_MS;
   const sites = await prisma.site.findMany({
     where: {
       lat: { not: null },
       lon: { not: null },
       archivedAt: null,
       group: { deletedAt: null },
+      ...(opts.siteIds ? { id: { in: opts.siteIds } } : {}),
       ...(opts.groupId ? { groupId: opts.groupId } : { colonies: { some: { endedAt: null } } }),
     },
     select: { lat: true, lon: true },
@@ -164,10 +171,11 @@ export async function refreshForecasts(opts: { groupId?: string; now?: Date } = 
   const rows = await prisma.weather.findMany({ where: { kind: "forecast", cell: { in: cells } }, select: { cell: true, fetchedAt: true } });
   const fetched = new Map(rows.map((r) => [r.cell, r.fetchedAt.getTime()]));
   const stale = cells
-    .filter((c) => now.getTime() - (fetched.get(c) ?? 0) >= MAX_AGE_MS.forecast)
+    .filter((c) => now.getTime() - (fetched.get(c) ?? 0) >= maxAge)
     .filter((c) => now.getTime() - (failedAt.get(`forecast:${c}`) ?? -Infinity) >= RETRY_MS)
     .sort((a, b) => (fetched.get(a) ?? 0) - (fetched.get(b) ?? 0))
-    .slice(0, MAX_CELLS_PER_TICK);
+    // Every reminder needs its forecast now; the others can wait for the next tick.
+    .slice(0, opts.siteIds ? undefined : MAX_CELLS_PER_TICK);
   const queue = [...stale];
   await Promise.all(
     Array.from({ length: 4 }, async () => {

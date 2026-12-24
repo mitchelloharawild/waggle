@@ -63,12 +63,15 @@ than the installed app.
 ### Weather
 
 The server asks [Open-Meteo](https://open-meteo.com/) for a 7 day forecast of
-each site every 3 hours, and once a year for ten years of daily highs. It sends
+each site every 12 hours, and once a year for ten years of daily highs. While the
+app is in use, and before an evening reminder, a forecast over 3 hours old is
+fetched again. It sends
 the location rounded to 0.1 degrees, and sites in the same 0.1 degree cell share
 one answer. Phones never contact the service.
 
 The free service is for non-commercial use, up to 10,000 calls a day. One tick
-of the cron job refreshes at most 30 cells, which stays below that. For more, use
+of the cron job refreshes at most 30 cells in the background, which stays below
+that; forecasts for reminders and for the app in use come on top. For more, use
 a paid plan or [run your own server](https://github.com/open-meteo/open-meteo).
 A client can add 20 places an hour that were not looked up before. The same limit
 applies to the places in an imported group.

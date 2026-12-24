@@ -9,6 +9,7 @@ import { siteVisits } from "@/lib/hive/visits";
 import { sendExternalNotice } from "@/lib/integrations/notify";
 import { sendPushToGroup } from "@/lib/integrations/push";
 import { buildSnapshot } from "@/lib/services/snapshot";
+import { refreshForecasts } from "@/lib/services/weather";
 import { addDays, daysBetween, localDay, localHour } from "@/lib/time";
 import manage from "../../../messages/en/manage.json";
 
@@ -39,10 +40,13 @@ export async function sendSiteReminders({ since, now }: { since: Date; now: Date
     where: { remindersOn: true, archivedAt: null, group: { deletedAt: null } },
     select: { id: true, name: true, groupId: true, timezone: true },
   });
-  let sent = 0;
-  for (const site of sites) {
+  const due = sites.flatMap((site) => {
     const day = reminderDay(since, now, site.timezone);
-    if (!day) continue;
+    return day ? [{ site, day }] : [];
+  });
+  await refreshBefore(due, now);
+  let sent = 0;
+  for (const { site, day } of due) {
     try {
       if (await remindSite(site, day, now)) sent++;
     } catch (err) {
@@ -50,6 +54,19 @@ export async function sendSiteReminders({ since, now }: { since: Date; now: Date
     }
   }
   return { sitesChecked: sites.length, sent };
+}
+
+/** Fetch the old forecasts of the sites not reminded yet. If that fails, the stored ones do. */
+async function refreshBefore(due: { site: { id: string }; day: string }[], now: Date): Promise<void> {
+  if (due.length === 0) return;
+  try {
+    const last = await prisma.siteReminder.groupBy({ by: ["siteId"], where: { siteId: { in: due.map((d) => d.site.id) } }, _max: { day: true } });
+    const lastDay = new Map(last.map((r) => [r.siteId, r._max.day ?? ""]));
+    const siteIds = due.filter((d) => (lastDay.get(d.site.id) ?? "") < d.day).map((d) => d.site.id);
+    if (siteIds.length > 0) await refreshForecasts({ siteIds, now });
+  } catch (err) {
+    console.error("[reminders] could not refresh the forecasts", err);
+  }
 }
 
 /** Send one site's reminder for a day, unless it was sent or there is nothing to visit. */

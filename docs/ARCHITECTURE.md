@@ -204,8 +204,9 @@ pictures through the same queue.
 
 The server fetches forecasts from Open-Meteo by rounded location and stores
 them by that rounded cell, so sites close together share one row
-(`src/lib/services/weather.ts`). A forecast is fetched when it is over 3 hours
-old: by the cron tick, or after a phone asks for its snapshot. A failure keeps
+(`src/lib/services/weather.ts`). The cron tick fetches a forecast
+when it is over 12 hours old. It is fetched when over 3 hours old after a phone
+asks for its snapshot, and before a site's reminder is decided. A failure keeps
 the old copy and is tried again after 10 minutes. Phones only ever see the copy
 in their snapshot. Without a forecast, due dates still show.
 

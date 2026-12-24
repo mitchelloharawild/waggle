@@ -3,10 +3,13 @@ import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/test/db";
 import { resetEnvCache } from "@/lib/env";
+import type { HiveEventInput } from "@/lib/hive/events";
 
 const { currentWeather, parseClimate, parseForecast, refreshForecasts } = await import("./weather");
 const { createGroup } = await import("./groups");
-const { createSite } = await import("./sites");
+const { recordEvent } = await import("./hive");
+const { sendSiteReminders } = await import("./reminders");
+const { createSite, updateSite } = await import("./sites");
 const { buildSnapshot } = await import("./snapshot");
 
 const HOUR = 3_600_000;
@@ -114,5 +117,57 @@ describe("weather by cell", () => {
     expect(asked[0].href).not.toContain(group.id);
     const { sites } = await buildSnapshot(group.id, now);
     expect(sites.map((s) => s.forecast?.days.length)).toEqual([2, 2]);
+  });
+
+  it("waits 12 hours in the background, but 3 for a group in use or a reminder", async () => {
+    await prisma.group.deleteMany();
+    const TZ = "Australia/Hobart";
+    const group = await createGroup({ name: "Test", timezone: TZ, members: [{ name: "Ash" }] });
+    const site = await createSite(group.id, { name: "A", timezone: TZ, lat: -42.8821, lon: 147.3272 });
+    await updateSite(group.id, site.id, { remindersOn: true });
+    const type = await prisma.hiveType.findFirstOrThrow({ where: { groupId: group.id, key: "langstroth" } });
+    const colonyId = `${group.id}-a`;
+    const box = `${group.id}-box`;
+    await recordEvent(
+      {
+        clientId: `${group.id}-start`,
+        type: "colony.started",
+        at: "2026-10-01T01:00:00.000Z",
+        colonyId,
+        data: {
+          colony: { id: colonyId, name: "Banksia", typeId: type.id, siteId: site.id },
+          parts: [{ assetId: box, asset: { id: box, code: "001", kind: "box", typeId: type.id, frames: 8, depth: "deep" } }],
+        },
+      } as HiveEventInput,
+      { groupId: group.id, now } as Parameters<typeof recordEvent>[1],
+    );
+    // Creating the site may have asked already, at the real time.
+    await prisma.weather.deleteMany();
+    asked = [];
+
+    // 18:00 in Hobart is 07:00 UTC.
+    const evening = new Date("2026-12-22T07:05:00Z");
+    const before = (hours: number) => new Date(evening.getTime() - hours * HOUR);
+    const remind = (at: Date) => sendSiteReminders({ since: new Date(at.getTime() - HOUR / 4), now: at });
+
+    expect(await refreshForecasts({ now: before(6) })).toEqual({ cells: 1 });
+    expect(await refreshForecasts({ now: evening })).toEqual({ cells: 0 });
+    await remind(before(1));
+    expect(asked).toHaveLength(1);
+
+    await remind(evening);
+    expect(asked).toHaveLength(2);
+    await prisma.siteReminder.upsert({
+      where: { siteId_day: { siteId: site.id, day: "2026-12-23" } },
+      create: { siteId: site.id, day: "2026-12-23" },
+      update: {},
+    });
+    const after = (hours: number) => before(-hours);
+    await remind(after(4));
+    expect(asked).toHaveLength(2);
+
+    expect(await refreshForecasts({ groupId: group.id, now: after(4) })).toEqual({ cells: 1 });
+    expect(await refreshForecasts({ now: after(15) })).toEqual({ cells: 0 });
+    expect(await refreshForecasts({ now: after(16) })).toEqual({ cells: 1 });
   });
 });
