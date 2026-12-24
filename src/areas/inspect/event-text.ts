@@ -53,6 +53,8 @@ export function useEventText(after?: Snapshot) {
         return t("gearMoved", { from: event.data.remove.map(asset).join(", "), to: parts(event.data.parts) || t("nothing") });
       case "excluder.set":
         return event.data.belowAssetId ? t("excluderSet", { part: asset(event.data.belowAssetId) }) : t("excluderRemoved");
+      case "hive.arranged":
+        return t("arranged");
       case "queen.changed":
         return t("queenChanged", { queen: queen(event.data.queen.id) });
       case "queen.updated":

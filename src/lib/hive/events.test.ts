@@ -149,6 +149,17 @@ describe("split, combine and end", () => {
     expect(s.colonies[0]).toMatchObject({ endReason: "sold", newKeeperRegistration: "V1234", endedAt: at(30) });
   });
 
+  it("corrects the order of the boxes, and leaves a newer order alone", () => {
+    let s = hive("banksia", ["b1", "b2", "b3"]);
+    s = send(s, "hive.arranged", 10, "banksia", { order: ["banksia-base1", "b3", "b1", "b2", "banksia-lid2"] }).state;
+    expect(stack(s, "banksia")).toEqual(["banksia-base1", "b3", "b1", "b2", "banksia-lid2"]);
+    const late = send(s, "hive.arranged", 9, "banksia", { order: ["b1", "b2", "b3"] });
+    expect([late.late, stack(late.state, "banksia")]).toEqual([true, stack(s, "banksia")]);
+    // Another phone did not know about b2, and still lists a box that is not here.
+    s = send(s, "hive.arranged", 11, "banksia", { order: ["banksia-base1", "b1", "gone", "b3", "banksia-lid2"] }).state;
+    expect(stack(s, "banksia")).toEqual(["banksia-base1", "b1", "b2", "b3", "banksia-lid2"]);
+  });
+
   it("refuses changes to an ended colony, but accepts a record from before it ended", () => {
     const s = send(hive(), "colony.ended", 30, "banksia", { reason: "died", to: "cleaning" }).state;
     expect(stack(s, "banksia")).toEqual([]);

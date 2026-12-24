@@ -2,7 +2,7 @@ import { expect, test, type APIRequestContext, type Page } from "@playwright/tes
 import QRCode from "qrcode";
 import { decode } from "./decode";
 import { fakePrinter, printedLabels, setPrinter } from "./printer";
-import { join, seedGroup, type Seeded } from "./seed";
+import { join, saveInspection, seedGroup, type Seeded } from "./seed";
 
 const DAY = 86_400_000;
 const colonyPath = (seeded: Seeded, name: string) => `/groups/${seeded.groupId}/colonies/${seeded.colonies[name]}`;
@@ -320,14 +320,14 @@ test("a box is scanned into a hive from the gear screens, and the camera starts 
   await fakeCamera(page, `${baseURL}/t/${seeded.tags["031"]}`);
   await join(page, seeded);
   await context.setOffline(true);
-  await page.goto(`${colonyPath(seeded, "banksia")}/add`);
+  await page.goto(`${colonyPath(seeded, "banksia")}/inspect?do=boxes`);
+  await page.getByRole("button", { name: "Add box", exact: true }).click();
   const scan = page.getByRole("button", { name: "Scan its tag" });
   await expect(scan).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { cameraAsked: number }).cameraAsked)).toBe(0);
   await scan.click();
-  await page.getByRole("button", { name: "Add it" }).click();
-  // The colony opens once the change is stored.
-  await expect(title(page)).toHaveText("Banksia");
+  await page.getByRole("button", { name: "Save the boxes" }).click();
+  await saveInspection(page);
   await page.goto(`/t/${seeded.tags["031"]}`);
   await expect(title(page)).toHaveText("Banksia");
 });
@@ -366,11 +366,11 @@ test("a spare box scanned while an inspection is open can be added to that colon
   await expect(tab.getByText("An inspection of Banksia is open. Add Ideal 033 to it?")).toBeVisible();
   await tab.screenshot({ path: "test-results/screens/offer.png" });
   await tab.getByRole("button", { name: "Add to Banksia" }).click();
-  await expect(tab.getByRole("button", { name: /^Changes to the hive/ })).toContainText("1 change");
+  await expect(tab.getByRole("list", { name: "Changes in this inspection" })).toContainText("Added Ideal 033");
 
   // The first tab shows it too, and does not undo it with its next answer.
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-  await expect(page.getByRole("button", { name: /^Changes to the hive/ })).toContainText("1 change");
+  await expect(page.getByRole("list", { name: "Changes in this inspection" })).toContainText("Added Ideal 033");
   await row(page, "Queen cells").getByRole("button", { name: "None" }).click();
   await page.getByRole("button", { name: "Save inspection" }).click();
   await expect(title(page)).toHaveText("Banksia inspected");

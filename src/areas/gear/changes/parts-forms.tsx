@@ -1,18 +1,19 @@
 "use client";
 
-/** Adding, removing and moving parts, and the queen excluder. */
+/** Changing the boxes of a hive, one at a time or all at once. */
 import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { useLocation } from "@/components/app/navigation";
-import { partPiece, PieceDrawing } from "@/components/hive/hive-drawing";
 import { action, Card } from "@/components/hive/screen";
 import type { HiveTypeRow, ReleasedStatus, Snapshot } from "@/lib/hive/types";
+import { cn } from "@/lib/utils";
+import { arrangeChanges, arrangementOf, putIn } from "../arrange";
 import { excluderAsset, nextAboveExcluder, previewEvents, stackParts, toEvents, type Change } from "../changes";
 import { usePartsMissing } from "../colony-fields";
-import { Choice, ReleaseChoice, SaveButton, TickList } from "../fields";
-import { PartPicker, PartRow, PartsEditor } from "../part-picker";
-import { BOX_KINDS, drawnPart, pickedInfo, placeInStack, type Picked } from "../parts";
-import { ExcluderPicker, HiveFigure, HivePair, MixedWarning, StackPicker } from "../stack";
+import { ReleaseChoice, SaveButton, TickList } from "../fields";
+import { PartsEditor } from "../part-picker";
+import { BOX_KINDS, pickedInfo, placeInStack, type Picked } from "../parts";
+import { ExcluderPicker, HiveFigure, HivePair, MixedWarning } from "../stack";
+import { StackEditor } from "../stack-editor";
 import { usePartText } from "../text";
 import type { ChangeFormProps } from "./types";
 
@@ -27,96 +28,13 @@ function ExcluderQuestion({ data, colonyId, value, onChange }: { data: Snapshot;
   );
 }
 
-export function AddPartForm({ data, colonyId, at, onSave, busy }: ChangeFormProps) {
-  const t = useTranslations("gear.add");
-  const types = data.types;
-  const colony = data.hive.colonies.find((c) => c.id === colonyId)!;
-  const stack = stackParts(data.hive, colonyId);
-  // A part named in the address, as when coming from its own screen.
-  const wanted = useLocation()?.searchParams.get("asset");
-  const missing = usePartsMissing();
-  const [part, setPart] = useState<Picked | null>(() => {
-    const free = data.hive.assets.some((a) => a.id === wanted) && !data.hive.placements.some((p) => p.assetId === wanted && !p.toAt);
-    return free && wanted ? { assetId: wanted } : null;
-  });
-  const [gap, setGap] = useState<number | null>(null);
-  if (!part) {
-    return (
-      <Card title={t("which")}>
-        <PartPicker data={data} kinds={["box", "flowSuper", "base", "lid"]} typeId={colony.typeId} colonyId={colonyId} onPick={setPart} />
-      </Card>
-    );
-  }
-  const info = pickedInfo(data.hive.assets, part);
-  const isBox = BOX_KINDS.includes(info.kind);
-  const change: Change = { type: "box.added", colonyId, data: { part: { ...part, ...(gap === null ? {} : { position: gap }) } } };
-  const { data: after, problem } = previewEvents(data, toEvents([change], at));
-  const placed = stackParts(after.hive, colonyId).findIndex((p) => p.asset.id === info.id);
-  return (
-    <>
-      <Card>
-        <PartRow types={types} part={info}>
-          <button type="button" className={action({ kind: "quiet" })} onClick={() => { setPart(null); setGap(null); }}>
-            {t("change")}
-          </button>
-        </PartRow>
-      </Card>
-      {isBox && stack.length > 0 && (
-        <Card title={t("where")}>
-          <StackPicker data={data} stack={stack} ends value={problem ? gap : placed} onChange={setGap} labels={{ place: t("place"), here: t("here") }} mark={<PieceDrawing piece={partPiece(drawnPart(types, info))!} />} />
-        </Card>
-      )}
-      <MixedWarning data={after} colonyId={colonyId} />
-      <SaveButton label={t("save")} missing={isBox ? missing(data.hive.assets, [part]) : null} problem={problem} busy={busy} onSave={() => onSave([change])} />
-    </>
-  );
-}
-
-export function RemovePartForm({ data, colonyId, at, onSave, busy }: ChangeFormProps) {
-  const t = useTranslations("gear.remove");
-  const text = usePartText();
-  const stack = stackParts(data.hive, colonyId);
-  const wanted = useLocation()?.searchParams.get("asset");
-  const [assetId, setAssetId] = useState<string | null>(stack.some((p) => p.asset.id === wanted) ? wanted! : null);
-  const [to, setTo] = useState<ReleasedStatus>("storage");
-  const excluder = excluderAsset(data.hive, colonyId);
-  const suggested = assetId ? nextAboveExcluder(stack, excluder, new Set([assetId])) : null;
-  const [below, setBelow] = useState<string | null | undefined>(undefined);
-  const excluderBelow = below === undefined ? suggested : below;
-  const loose = assetId !== null && excluder === assetId;
-  const changes: Change[] = assetId ? [{ type: "box.removed", colonyId, data: { assetId, to, ...(loose ? { excluderBelow } : {}) } }] : [];
-  const { data: after, problem } = previewEvents(data, toEvents(changes, at));
-  if (stack.length === 0) return <p>{t("empty")}</p>;
-  return (
-    <>
-      <Card>
-        <Choice
-          label={t("which")}
-          columns={1}
-          options={stack.toReversed().map((p) => ({ value: p.asset.id, label: [text.name(p.asset), text.size(p.asset)].filter(Boolean).join(". ") }))}
-          value={assetId}
-          onChange={(id) => {
-            setAssetId(id);
-            setBelow(undefined);
-          }}
-        />
-      </Card>
-      <Card>
-        <ReleaseChoice label={t("goesTo")} value={to} onChange={setTo} />
-      </Card>
-      {loose && <ExcluderQuestion data={after} colonyId={colonyId} value={excluderBelow} onChange={setBelow} />}
-      <SaveButton label={t("save")} missing={assetId ? null : t("choose")} problem={problem} busy={busy} onSave={() => onSave(changes)} />
-    </>
-  );
-}
-
 /** The hive type of a colony's boxes when they all share one. */
 function commonType(data: Snapshot, colonyId: string): HiveTypeRow | null {
   const ids = new Set(stackParts(data.hive, colonyId).filter((p) => BOX_KINDS.includes(p.asset.kind)).map((p) => p.asset.typeId));
   return ids.size === 1 ? (data.types.find((x) => ids.has(x.id)) ?? null) : null;
 }
 
-export function MoveGearForm({ data, colonyId, at, onSave, busy }: ChangeFormProps) {
+function MoveGearForm({ data, colonyId, at, onSave, busy }: ChangeFormProps) {
   const t = useTranslations("gear.move");
   const text = usePartText();
   const colony = data.hive.colonies.find((c) => c.id === colonyId)!;
@@ -183,21 +101,38 @@ export function MoveGearForm({ data, colonyId, at, onSave, busy }: ChangeFormPro
   );
 }
 
-export function ExcluderForm({ data, colonyId, at, onSave, busy }: ChangeFormProps) {
-  const t = useTranslations("gear.excluder");
-  const now = excluderAsset(data.hive, colonyId);
-  const [below, setBelow] = useState(now);
-  const stack = stackParts(data.hive, colonyId);
-  const changes: Change[] = [{ type: "excluder.set", colonyId, data: { belowAssetId: below } }];
-  const { problem } = previewEvents(data, toEvents(changes, at));
-  if (stack.length < 2) return <p>{t("noRoom")}</p>;
+export function BoxesForm(props: ChangeFormProps) {
+  const { data, colonyId, at, onSave, busy, asset: wanted = null } = props;
+  const t = useTranslations("gear.boxes");
+  const [moving, setMoving] = useState(false);
+  const here = stackParts(data.hive, colonyId);
+  const [value, setValue] = useState(() => {
+    const now = arrangementOf(data, colonyId);
+    const free = data.hive.assets.some((a) => a.id === wanted) && !data.hive.placements.some((p) => p.assetId === wanted && !p.toAt);
+    return free && wanted ? putIn(data, now, { assetId: wanted }) : now;
+  });
+  if (moving) {
+    return (
+      <>
+        <button type="button" className={cn(action({ kind: "quiet" }), "self-start")} onClick={() => setMoving(false)}>
+          {t("oneByOne")}
+        </button>
+        <MoveGearForm {...props} />
+      </>
+    );
+  }
+  const changes = arrangeChanges(data, colonyId, value, at);
+  const { data: after, problem } = previewEvents(data, toEvents(changes, at));
   return (
     <>
-      <p>{t("hint")}</p>
-      <Card>
-        <ExcluderPicker data={data} stack={stack} value={below} onChange={setBelow} />
-      </Card>
-      <SaveButton label={t("save")} missing={below === now ? t("noChange") : null} problem={problem} busy={busy} onSave={() => onSave(changes)} />
+      <StackEditor data={data} colonyId={colonyId} value={value} onChange={setValue} visit initial={here.some((p) => p.asset.id === wanted) ? wanted : null} />
+      <MixedWarning data={after} colonyId={colonyId} />
+      <SaveButton label={t("save")} missing={changes.length === 0 ? t("same") : null} problem={problem} busy={busy} onSave={() => onSave(changes)} />
+      {here.length > 0 && (
+        <button type="button" className={action({ kind: "quiet" })} onClick={() => setMoving(true)}>
+          {t("moveAll")}
+        </button>
+      )}
     </>
   );
 }

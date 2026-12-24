@@ -8,7 +8,7 @@ import { action, Card } from "@/components/hive/screen";
 import { currentQueen } from "@/lib/hive/lineage";
 import { fromLocalInput } from "@/lib/time";
 import { previewEvents, toEvents, type Change } from "../changes";
-import { NoteField, SaveButton, TextField } from "../fields";
+import { Choice, NoteField, SaveButton, TextField } from "../fields";
 import { QueenFields, useQueenMissing } from "../queen-fields";
 import { draftToQueen, emptyQueen } from "../queens";
 import { useDates } from "../text";
@@ -52,7 +52,7 @@ export function RequeenForm({ data, colonyId, at, onSave, busy }: ChangeFormProp
   );
 }
 
-export function TreatForm({ data, colonyId, at, onSave, busy }: ChangeFormProps) {
+function TreatForm({ data, colonyId, at, onSave, busy }: ChangeFormProps) {
   const t = useTranslations("gear.treat");
   const dates = useDates();
   const [product, setProduct] = useState("");
@@ -127,4 +127,14 @@ function RecordForm({ type, data, colonyId, at, onSave, busy }: ChangeFormProps 
 
 export const FeedForm = (props: ChangeFormProps) => <RecordForm {...props} type="fed" />;
 export const HarvestForm = (props: ChangeFormProps) => <RecordForm {...props} type="harvested" />;
-export const TrapForm = (props: ChangeFormProps) => <RecordForm {...props} type="trap.set" />;
+
+export function TreatOrTrapForm(props: ChangeFormProps) {
+  const t = useTranslations("gear.treat");
+  const [what, setWhat] = useState<"treatment" | "trap">("treatment");
+  return (
+    <>
+      <Choice label={t("what")} hideLabel columns={2} options={(["treatment", "trap"] as const).map((v) => ({ value: v, label: t(v) }))} value={what} onChange={setWhat} />
+      {what === "treatment" ? <TreatForm {...props} /> : <RecordForm {...props} type="trap.set" />}
+    </>
+  );
+}

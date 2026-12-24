@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { Snapshot } from "../src/lib/hive/types";
-import { join, seedGroup, type Seeded } from "./seed";
+import { join, openChange, saveInspection, seedGroup, type Seeded } from "./seed";
 
 let seeded: Seeded;
 test.beforeEach(async ({ page }) => {
@@ -16,39 +16,39 @@ async function server(page: Page): Promise<Snapshot> {
 
 test("treats a hive and takes the treatment out again, without reception", async ({ page, context }) => {
   await context.setOffline(true);
-  await open(page, `${colony("banksia")}/treat`);
+  await openChange(page, seeded, "banksia", "treat");
   await page.getByLabel("Product").fill("Oxalic acid");
   await page.getByRole("button", { name: "Save the treatment" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Banksia");
-  await open(page, `${colony("banksia")}/treat`);
+  await saveInspection(page);
+  await openChange(page, seeded, "banksia", "treat");
   await page.getByRole("button", { name: "Oxalic acid taken out" }).click();
+  await saveInspection(page);
   await context.setOffline(false);
   await expect.poll(async () => (await server(page)).hive.treatments.map((t) => [t.product, Boolean(t.removedAt)])).toEqual([["Oxalic acid", true]]);
 });
 
 test("keeps feeding, a harvest and a trap in the colony's history", async ({ page }) => {
-  for (const [path, label, what] of [["feed", "What did you feed?", "Syrup"], ["harvest", "What did you take?", "Honey"], ["trap", "What kind of trap?", "Beetle trap"]]) {
-    await open(page, `${colony("banksia")}/${path}`);
+  for (const [path, label, what] of [["feed", "What did you feed?", "Syrup"], ["harvest", "What did you take?", "Honey"], ["treat", "What kind of trap?", "Beetle trap"]]) {
+    await openChange(page, seeded, "banksia", path);
+    if (path === "treat") await page.getByRole("button", { name: "Trap", exact: true }).click();
     await page.getByLabel(label).fill(what);
     await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Banksia");
+    await saveInspection(page);
   }
   await open(page, `${colony("banksia")}/history`);
   for (const text of ["Fed: Syrup", "Harvested: Honey", "Set a trap: Beetle trap"]) await expect(page.getByText(text)).toBeVisible();
 });
 
 test("records a swarm, renames a colony and moves it to another site", async ({ page }) => {
-  await open(page, `${colony("wattle")}/swarmed`);
-  await page.getByRole("button", { name: "No", exact: true }).click();
+  await openChange(page, seeded, "wattle", "swarmed");
+  await page.getByRole("group", { name: "Did you catch the swarm?" }).getByRole("button", { name: "No", exact: true }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Wattle");
+  await saveInspection(page);
   await open(page, `${colony("wattle")}/edit`);
   await page.getByLabel("Name", { exact: true }).fill("Golden wattle");
+  await page.getByLabel("Site", { exact: true }).selectOption({ label: "Creek site" });
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Golden wattle");
-  await open(page, `${colony("wattle")}/site`);
-  await page.getByRole("combobox").selectOption({ label: "Creek site" });
-  await page.getByRole("button", { name: /^(Save|Move)/ }).click();
   await expect(page.getByText(/Creek site/).first()).toBeVisible();
   await expect
     .poll(async () => {

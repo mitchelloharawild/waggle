@@ -216,7 +216,8 @@ access secret. Use the event `id` to deduplicate (retries resend the same
 
 - colonies: `colony.started`, `colony.updated`, `colony.split`,
   `colony.combined`, `colony.swarmed`, `colony.ended`, `site.moved`
-- parts: `box.added`, `box.removed`, `gear.moved`, `excluder.set`,
+- parts: `box.added`, `box.removed`, `gear.moved`, `hive.arranged`,
+  `excluder.set`,
   `asset.registered`, `asset.updated`, `asset.status`, `asset.cleaned`,
   `tag.assigned`
 - queens: `queen.changed`, `queen.recorded`, `queen.updated`, `queen.ended`

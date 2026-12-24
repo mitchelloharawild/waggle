@@ -24,6 +24,15 @@ export async function seedGroup(): Promise<Seeded> {
   }
 }
 
+/** Open one change in a colony's inspection form. */
+export const openChange = (page: Page, seeded: Seeded, colony: string, change: string) => page.goto(`/groups/${seeded.groupId}/colonies/${seeded.colonies[colony]}/inspect?do=${change}`);
+
+/** Save the inspection the changes were recorded in. */
+export async function saveInspection(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Save inspection" }).click();
+  await expect(page).toHaveURL(/\/inspections\/[^/]+\?saved=1$/);
+}
+
 /** Open a group as a member and wait until the app is ready for use without reception. */
 export async function join(page: Page, seeded: Seeded): Promise<void> {
   await page.goto(`/groups/${seeded.groupId}?as=${seeded.memberId}`);

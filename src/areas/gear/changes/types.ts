@@ -7,6 +7,8 @@ export interface ChangeFormProps {
   data: Snapshot;
   colonyId: string;
   at: string;
+  /** A part to start with, when the form was opened from its screen. */
+  asset?: string | null;
   onSave: (changes: Change[]) => void;
   busy?: boolean;
 }

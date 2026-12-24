@@ -8,7 +8,7 @@ import { FormChanges } from "@/areas/gear/form-changes";
 import { navigate, useLocation } from "@/components/app/navigation";
 import { LastTimeKey } from "@/components/hive/answer-row";
 import { Photos } from "@/components/hive/photos";
-import { action, Card, CollapsedSection, LoadingScreen, MessageScreen, Screen } from "@/components/hive/screen";
+import { action, Card, LoadingScreen, MessageScreen, Screen } from "@/components/hive/screen";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -52,7 +52,6 @@ function ColonyForm({ colony }: { colony: ColonyRow }) {
   const tagId = data.hive.tags.find((tag) => scanned && tag.assetId === scanned && !tag.revokedAt)?.id ?? null;
   const { draft, stored, change, clear, start } = useDraft(groupId, colony.id, tagId);
   const dates = useDates(status.timezone);
-  const [changesOpen, setChangesOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const saved = useRef(false);
   const back = `/groups/${groupId}/colonies/${colony.id}`;
@@ -109,12 +108,7 @@ function ColonyForm({ colony }: { colony: ColonyRow }) {
         inspectionId={draft.inspectionId}
         beforePhoto={() => change({})}
       >
-        <CollapsedSection
-          title={t("changes")}
-          summary={t("changeCount", { count: draft.events.length })}
-          open={changesOpen}
-          onToggle={() => setChangesOpen(!changesOpen)}
-        >
+        <Card title={t("changes")}>
           <FormChanges
             colonyId={colony.id}
             inspectionId={draft.inspectionId}
@@ -122,7 +116,7 @@ function ColonyForm({ colony }: { colony: ColonyRow }) {
             value={draft.events}
             onChange={(events) => update({ events })}
           />
-        </CollapsedSection>
+        </Card>
       </InspectionFields>
       <NoteCard value={draft.note} onChange={(note) => update({ note })} />
       <Photos target={{ kind: "inspection", id: draft.inspectionId }} before={() => change({})} />

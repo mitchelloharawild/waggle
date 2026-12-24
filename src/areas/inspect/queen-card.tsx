@@ -40,9 +40,9 @@ export function QueenCard({ colony, timezone }: { colony: ColonyRow; timezone: s
           ))}
         </ul>
       )}
-      {!colony.endedAt && (
-        <AppLink href={`${base}/colonies/${colony.id}/requeen`} className={action({ kind: "plain" })}>
-          {t(queen ? "requeen" : "add")}
+      {!colony.endedAt && !queen && (
+        <AppLink href={`${base}/colonies/${colony.id}/inspect?do=requeen`} className={action({ kind: "plain" })}>
+          {t("add")}
         </AppLink>
       )}
       <AppLink href={`${base}/queens`} className={action({ kind: "quiet" })}>

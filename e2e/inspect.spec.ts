@@ -20,7 +20,7 @@ async function onServer(page: Page, seeded: Seeded): Promise<Saved> {
   return (await response.json()).result.data.json;
 }
 
-test("the colony screen shows what to check, and no empty sensor areas", async ({ page }) => {
+test("the colony screen shows what to check, and no empty sensor areas", async ({ page }, info) => {
   const seeded = await seedGroup();
   await join(page, seeded);
   await page.goto(`/t/${seeded.tags["014"]}`);
@@ -38,10 +38,8 @@ test("the colony screen shows what to check, and no empty sensor areas", async (
   await expect(sensors).toContainText("41.2 kg");
   await expect(sensors).toContainText("61%");
   await expect(sensors).toContainText("Weight up 3.4 kg since the last inspection");
-  await page.getByRole("link", { name: "Change the hive" }).click();
-  for (const link of ["add", "move", "split", "combine", "requeen", "treat", "end"]) {
-    await expect(page.locator(`a[href="${colonyPath(seeded, "banksia")}/${link}"]`)).toBeVisible();
-  }
+  await page.screenshot({ path: info.outputPath("colony.png"), fullPage: true });
+  await expect(page.getByRole("link", { name: "Edit hive" })).toHaveAttribute("href", `${colonyPath(seeded, "banksia")}/edit`);
 
   await page.goto(colonyPath(seeded, "wattle"));
   await expect(sensors).toContainText("34.9 °C");
@@ -51,7 +49,7 @@ test("the colony screen shows what to check, and no empty sensor areas", async (
   await expect(sensors).toHaveCount(0);
 });
 
-test("only the quick checklist is open, and a routine visit saves from it", async ({ page }) => {
+test("only the quick checklist is open, and a routine visit saves from it", async ({ page }, info) => {
   const seeded = await seedGroup();
   await join(page, seeded);
   await page.goto(colonyPath(seeded, "banksia"));
@@ -59,7 +57,10 @@ test("only the quick checklist is open, and a routine visit saves from it", asyn
 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Inspect Banksia");
   await expect(page.getByRole("region", { name: "Quick checklist" })).toBeVisible();
-  for (const name of ["Changes to the hive", "Pests and diseases", "Brood and food", "Queen and genetics"]) await expect(section(page, name)).toBeVisible();
+  for (const name of ["Pests and diseases", "Brood and food", "Queen and genetics"]) await expect(section(page, name)).toBeVisible();
+  await page.screenshot({ path: info.outputPath("inspect.png"), fullPage: true });
+  const done = page.getByRole("region", { name: "What you did" });
+  for (const name of ["Change boxes", "Treat or trap", "Feed", "Harvest", "New queen", "Swarmed", "Split", "Combine", "Colony ended"]) await expect(done.getByRole("button", { name })).toBeVisible();
   await expect(page.getByRole("group")).toHaveCount(4);
   await expect(section(page, "Pests and diseases")).toContainText("Small hive beetle medium. Ants low. Varroa test overdue.");
 
@@ -197,7 +198,7 @@ test("changes chosen in the form are kept in the draft and saved with the inspec
   await page.goto(`${colonyPath(seeded, "banksia")}/inspect`);
   await row(page, "Honey").getByRole("button", { name: "Low" }).click();
   await expect(page.getByText(/Draft saved/)).toBeVisible();
-  // Put a change in the stored draft, as the section "Changes to the hive" does.
+  // Put a change in the stored draft, as the card "What you did" does.
   await page.evaluate(
     (colonyId) =>
       new Promise<void>((resolve) => {
@@ -222,7 +223,7 @@ test("changes chosen in the form are kept in the draft and saved with the inspec
     seeded.colonies.banksia,
   );
   await page.reload();
-  await expect(section(page, "Changes to the hive")).toContainText("1 change");
+  await expect(page.getByRole("list", { name: "Changes in this inspection" })).toContainText("Added Ideal 033");
   await page.getByRole("button", { name: "Save inspection" }).click();
   await expect(page.locator("dl > div").filter({ hasText: "Added" })).toContainText("Ideal 033");
   await expect(page.getByText("Saved and uploaded.")).toBeVisible();

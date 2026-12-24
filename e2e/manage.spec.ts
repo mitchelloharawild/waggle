@@ -56,7 +56,6 @@ test("reaches queens from their colony, and tags and hive types from the equipme
   await expect(heading).toHaveText("Banksia 2025");
   await page.getByRole("link", { name: "Banksia", exact: true }).click();
   await expect(heading).toHaveText("Banksia");
-  await expect(page.getByRole("link", { name: "Requeen" })).toBeVisible();
   await page.getByRole("link", { name: "All colonies" }).click();
   for (const [name, title] of [["Manage tags", "Tags"], ["Hive types", "Hive types"]]) {
     await page.getByRole("link", { name: /^Equipment/ }).click();

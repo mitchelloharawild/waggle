@@ -42,6 +42,7 @@ function history(next: () => number, gap: number): HiveEventInput[] {
             ["excluder.set", { belowAssetId: asset }],
             ["excluder.set", { belowAssetId: asset }],
             ["queen.changed", { queen }],
+            ["hive.arranged", { order: [asset] }],
             ["colony.swarmed", next() < 0.5 ? {} : { caught: { colony: made, parts: [] } }],
             ["colony.split", { colony: made, parts: [{ assetId: asset }], queen: pick(["stays", "moves"]) }],
             ["colony.combined", { intoColonyId: other, parts: [], to: "storage", queen: pick(["this", "into"]) }],

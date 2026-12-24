@@ -70,9 +70,6 @@ function Colony({ colony }: { colony: ColonyRow }) {
             {drafted ? t("continue") : t("start")}
           </AppLink>
           <HiveCard colony={colony} type={status.type} timezone={status.timezone} />
-          <AppLink href={`${base}/change`} className={action({ kind: "plain" })}>
-            {t("change")}
-          </AppLink>
         </>
       )}
       {!status.type?.stingless && <QueenCard colony={colony} timezone={status.timezone} />}
@@ -131,7 +128,7 @@ function CheckToday({ status, base }: { status: ColonyStatus; base: string }) {
       key: row.id,
       title: overdueDays > 0 ? t("treatmentOverdue", { product: row.product, days: overdueDays }) : t("treatment", { product: row.product, date: dates.plainDay(date) }),
       detail: (
-        <AppLink href={`${base}/treat`} className="inline-flex min-h-12 items-center underline">
+        <AppLink href={`${base}/inspect?do=treat`} className="inline-flex min-h-12 items-center underline">
           {t("treatmentLink")}
         </AppLink>
       ),

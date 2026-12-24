@@ -7,7 +7,7 @@ import { action } from "@/components/hive/screen";
 import { mixedFrames } from "@/lib/hive/resolve";
 import type { Snapshot } from "@/lib/hive/types";
 import { cn } from "@/lib/utils";
-import { excluderAsset, stackParts, type StackPart } from "./changes";
+import { stackParts, type StackPart } from "./changes";
 import { BOX_KINDS, drawnHive, drawnPart } from "./parts";
 import { usePartText } from "./text";
 
@@ -65,7 +65,6 @@ export function StackPicker({
   value,
   onChange,
   labels,
-  ends = false,
   mark,
 }: {
   data: Snapshot;
@@ -73,25 +72,19 @@ export function StackPicker({
   value: number | null;
   onChange: (gap: number) => void;
   labels: { place: string; here: string };
-  /** Also offer the top and bottom of a hive without a lid or base. */
-  ends?: boolean;
   /** Drawn in the chosen gap. */
   mark?: React.ReactNode;
 }) {
   const t = useTranslations("gear.stack");
   const text = usePartText();
-  const pieces = new Map(hivePieces(stack.map((p) => drawnPart(data.types, p.asset)), excluderAsset(data.hive, stack[0]?.placement.colonyId ?? "")).map((p) => [p.id, p]));
+  const pieces = new Map(hivePieces(stack.map((p) => drawnPart(data.types, p.asset)), value === null ? null : (stack[value]?.asset.id ?? null)).map((p) => [p.id, p]));
   const where = (gap: number) => {
     const above = stack[gap] && text.inStack(stack[gap].asset);
     const below = stack[gap - 1] && text.inStack(stack[gap - 1].asset);
     if (above && below) return t("between", { above, below });
     return above ? t("below", { part: above }) : t("above", { part: below ?? "" });
   };
-  const offered = (gap: number) => {
-    if (gap > 0 && gap < stack.length) return true;
-    if (!ends) return false;
-    return gap === 0 ? stack[0]?.asset.kind !== "base" : stack.at(-1)?.asset.kind !== "lid";
-  };
+  const offered = (gap: number) => gap > 0 && gap < stack.length;
   const gapRow = (gap: number) =>
     offered(gap) && (
       <div className="flex min-h-[60px] items-center gap-3.5">

@@ -135,10 +135,9 @@ Each area owns a folder, a router and a message file:
 | `start` | gear | First run: a site, a colony, its first inspection |
 | `colonies/new` | gear | New colony (`?asset=` starts it in a box, `?site=` chooses the site) |
 | `colonies/:colonyId` | inspect | Colony (`?scanned=` names the scanned asset) |
-| `colonies/:colonyId/inspect` | inspect | The form |
+| `colonies/:colonyId/inspect` | inspect | The form, with what was done to the hive (`?do=` opens one change from `src/areas/gear/change-list.ts`, `?asset=` starts it with a part) |
 | `colonies/:colonyId/history`, `inspections/:inspectionId`, `inspections/:inspectionId/edit` | inspect | History, one inspection, correcting it |
-| `colonies/:colonyId/change` | gear | The hive, with every change that can be made |
-| `colonies/:colonyId/move`, `add`, `remove`, `excluder`, `split`, `combine`, `swarmed`, `requeen`, `treat`, `feed`, `harvest`, `trap`, `site`, `edit`, `end` | gear | One change each (`add` and `remove` take `?asset=`) |
+| `colonies/:colonyId/edit` | gear | Correcting the hive: order of the boxes, their numbers, name, type, site and start |
 | `assets`, `assets/new`, `assets/:assetId` | gear | Equipment: parts, and the way to tags and hive types (`assets/new?token=` puts a blank tag on the part) |
 | `queens`, `queens/new`, `queens/:queenId` | gear | Queens and their lines, reached from their colonies |
 | `scan` | tags | Scanner (`?asset=` offers a spare part to an open inspection) |

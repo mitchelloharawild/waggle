@@ -99,6 +99,8 @@ export const EVENT_DATA = {
   "gear.moved": z.object({ remove: z.array(idSchema).min(1).max(40), to: released, parts, excluderBelow: idSchema.nullish() }),
   /** The excluder sits directly below this asset; null removes it. */
   "excluder.set": z.object({ belowAssetId: idSchema.nullable() }),
+  /** Corrects the order of the parts, from the bottom up. */
+  "hive.arranged": z.object({ order: z.array(idSchema).min(1).max(40) }),
   "queen.changed": z.object({ queen: newQueenSchema }),
   /** A queen without a colony, e.g. reared and given away. */
   "queen.recorded": z.object({ queen: newQueenSchema }),
@@ -622,6 +624,23 @@ export function applyEvent(initial: HiveState, event: HiveEventInput, known: Kno
     case "excluder.set":
       setExcluder(colony().id, event.data.belowAssetId);
       break;
+    case "hive.arranged": {
+      const row = colony();
+      if (row.changedAt?.order && later(row.changedAt.order, at)) {
+        late = true;
+        break;
+      }
+      const stack = stackOf(state, row.id);
+      const { order } = event.data;
+      const next = stack.filter((p) => order.includes(p.assetId)).sort((a, b) => order.indexOf(a.assetId) - order.indexOf(b.assetId));
+      // A part another phone added meanwhile stays on top of the one it was put on.
+      stack.forEach((p, i) => {
+        if (!next.includes(p)) next.splice(i === 0 ? 0 : next.indexOf(stack[i - 1]) + 1, 0, p);
+      });
+      renumber(row.id, next);
+      run({ table: "colonies", op: "update", id: row.id, patch: { changedAt: { ...row.changedAt, order: at } } });
+      break;
+    }
     case "queen.changed": {
       const row = colony();
       const { queen } = event.data;

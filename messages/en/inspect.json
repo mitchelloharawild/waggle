@@ -36,9 +36,8 @@
     "notCheckedThen": "Not checked that day",
     "details": "Details",
     "history": "History",
-    "change": "Change the hive",
-    "endReason": "{reason, select, died {Died} absconded {Absconded} swarmed {Absconded} sold {Sold} given {Given away} stolen {Stolen} destroyed {Destroyed} combined {Combined with another colony} other {Ended}}",
-    "newKeeper": "New beekeeper's registration: {number}"
+    "newKeeper": "New beekeeper's registration: {number}",
+    "endReason": "{reason, select, died {Died} absconded {Absconded} swarmed {Absconded} sold {Sold} given {Given away} stolen {Stolen} destroyed {Destroyed} combined {Combined with another colony} other {Ended}}"
   },
   "check": {
     "title": "Check today",
@@ -83,7 +82,9 @@
     "and": " and ",
     "empty": "No parts recorded.",
     "excluder": "Queen excluder",
-    "placed": "Since {date}"
+    "placed": "Since {date}",
+    "edit": "Edit",
+    "editNamed": "Edit hive"
   },
   "sensors": {
     "title": "Sensors",
@@ -97,8 +98,7 @@
     "close": "Close",
     "stored": "Draft saved",
     "notStored": "This phone could not save it. Free up some space and try again.",
-    "changes": "Changes to the hive",
-    "changeCount": "{count, plural, =0 {None} one {# change} other {# changes}}",
+    "changes": "What you did",
     "summary": "{label} {answer}.",
     "nothingChecked": "Not checked",
     "authority": "Contact your state apiary authority about this.",
@@ -172,7 +172,7 @@
     "progress": "{done} of {total, plural, one {# colony} other {# colonies}} done at {site}",
     "inspectionOf": "{name} inspection",
     "by": "By {name}",
-    "changes": "Changes to the hive",
+    "changes": "What you did",
     "note": "Note for next time",
     "history": "History",
     "notChecked": "Not checked",
@@ -247,14 +247,14 @@
     "otherQueen": "another queen",
     "someTreatment": "a treatment",
     "other": "Hive changed",
-    "endedTo": "{ended}, to beekeeper {number}"
+    "endedTo": "{ended}, to beekeeper {number}",
+    "arranged": "Order of the boxes corrected"
   },
   "queen": {
     "title": "Queen",
     "marked": "marked {mark}",
     "none": "No queen recorded.",
     "until": "Until {date}",
-    "requeen": "Requeen",
     "add": "Add a queen",
     "all": "All queens"
   }

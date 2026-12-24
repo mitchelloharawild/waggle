@@ -1,6 +1,6 @@
 "use client";
 
-/** Splitting, combining, swarming, moving to another site, renaming and ending a colony. */
+/** Splitting, combining, swarming and ending a colony. */
 import { nanoid } from "nanoid";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
@@ -215,41 +215,6 @@ export function SwarmedForm({ data, colonyId, at, onSave, busy }: ChangeFormProp
       </Card>
       {caught === "yes" && <ColonyFields data={data} value={draft} onChange={setDraft} />}
       <SaveButton label={t("save")} missing={missing} problem={problem} busy={busy} onSave={() => onSave(changes)} />
-    </>
-  );
-}
-
-export function SiteForm({ data, colonyId, at, onSave, busy }: ChangeFormProps) {
-  const t = useTranslations("gear.site");
-  const colony = data.hive.colonies.find((c) => c.id === colonyId)!;
-  const [siteId, setSiteId] = useState(colony.siteId);
-  const changes: Change[] = [{ type: "site.moved", colonyId, data: { siteId } }];
-  const { problem } = previewEvents(data, toEvents(changes, at));
-  return (
-    <>
-      <Card>
-        <SiteField label={t("to")} data={data} value={siteId} onChange={setSiteId} />
-      </Card>
-      <p>{t("hint")}</p>
-      <SaveButton label={t("save")} missing={siteId === colony.siteId ? t("same") : null} problem={problem} busy={busy} onSave={() => onSave(changes)} />
-    </>
-  );
-}
-
-export function EditColonyForm({ data, colonyId, at, onSave, busy }: ChangeFormProps) {
-  const t = useTranslations("gear.edit");
-  const colony = data.hive.colonies.find((c) => c.id === colonyId)!;
-  const [name, setName] = useState(colony.name);
-  const [typeId, setTypeId] = useState(colony.typeId);
-  const changes: Change[] = [{ type: "colony.updated", colonyId, data: { name: name.trim(), typeId } }];
-  const { problem } = previewEvents(data, toEvents(changes, at));
-  return (
-    <>
-      <Card>
-        <TextField label={t("name")} value={name} maxLength={60} onChange={setName} />
-        <SelectField label={t("type")} value={typeId} onChange={setTypeId} options={data.types.filter((x) => !x.archivedAt || x.id === typeId).map((x) => ({ value: x.id, label: x.name }))} />
-      </Card>
-      <SaveButton label={t("save")} missing={!name.trim() ? t("nameMissing") : null} problem={problem} busy={busy} onSave={() => onSave(changes)} />
     </>
   );
 }

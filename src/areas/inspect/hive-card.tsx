@@ -2,6 +2,7 @@
 
 /** The hive drawn part by part. */
 import { useTranslations } from "next-intl";
+import { AppLink } from "@/components/app/navigation";
 import { hivePieces, PieceDrawing } from "@/components/hive/hive-drawing";
 import { Card } from "@/components/hive/screen";
 import { useHive } from "@/lib/client/hive-store";
@@ -39,7 +40,15 @@ export function HiveCard({ colony, type, timezone }: { colony: ColonyRow; type: 
   const typeName = type?.name ?? "";
   const others = stack.filter((s) => s.asset.kind === "other");
   return (
-    <Card title={t("title")} aside={frames.length ? t("typeFrames", { type: typeName, frames: frames.join(t("and")) }) : typeName}>
+    <Card
+      title={t("title")}
+      aside={
+        <AppLink href={`/groups/${data.group.id}/colonies/${colony.id}/edit`} aria-label={t("editNamed")} className="-my-2 inline-flex min-h-11 items-center px-2 text-base font-bold text-foreground underline">
+          {t("edit")}
+        </AppLink>
+      }
+    >
+      <p className="-mt-2 text-sm text-muted-foreground">{frames.length ? t("typeFrames", { type: typeName, frames: frames.join(t("and")) }) : typeName}</p>
       {stack.length === 0 && <p>{t("empty")}</p>}
       <ul>
         {pieces.map((piece) => {

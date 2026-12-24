@@ -1,14 +1,19 @@
 "use client";
 
-/** "Changes to the hive" in the inspection form. It collects events; the form submits them after its inspection. */
+/** "What you did" in the inspection form. It collects events; the form submits them after its inspection. */
+import { ChevronRightIcon, DropletIcon, LayersIcon, PackageOpenIcon, ShieldPlusIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useEventText } from "@/areas/inspect/event-text";
+import { useLocation } from "@/components/app/navigation";
 import { action } from "@/components/hive/screen";
 import { useHive } from "@/lib/client/hive-store";
 import type { HiveEventInput } from "@/lib/hive/events";
-import { CHANGE_FORMS, changesFor, type ChangePath } from "./change-list";
+import { cn } from "@/lib/utils";
+import { CHANGE_FORMS, MAIN_CHANGES, offersChange, OTHER_CHANGES } from "./change-list";
 import { previewEvents, stillApplying, toEvents } from "./changes";
+
+const ICONS = { boxes: LayersIcon, treat: ShieldPlusIcon, feed: DropletIcon, harvest: PackageOpenIcon };
 
 export function FormChanges({
   colonyId,
@@ -25,7 +30,19 @@ export function FormChanges({
 }) {
   const t = useTranslations("gear");
   const { data } = useHive();
-  const [open, setOpen] = useState<ChangePath | null>(null);
+  // Links to one change name it, and the part it is about.
+  const query = useLocation()?.searchParams;
+  const [open, setOpen] = useState(query?.get("do") ?? null);
+  const [asset, setAsset] = useState(query?.get("asset") ?? null);
+  const form = useRef<HTMLElement>(null);
+  const [linked] = useState(open !== null);
+  useEffect(() => {
+    if (linked) form.current?.scrollIntoView();
+  }, [linked]);
+  const close = () => {
+    setOpen(null);
+    setAsset(null);
+  };
   // Later changes build on earlier ones, such as an excluder under a box added a moment ago.
   const after = useMemo(() => previewEvents(data, stillApplying(data, value)).data, [data, value]);
 
@@ -38,7 +55,8 @@ export function FormChanges({
 
   const colony = after.hive.colonies.find((c) => c.id === colonyId);
   const type = after.types.find((x) => x.id === colony?.typeId);
-  const Form = open && CHANGE_FORMS[open];
+  const key = offersChange(open, type) ? open : null;
+  const Form = key && CHANGE_FORMS[key];
   return (
     <div className="flex flex-col gap-3.5">
       {value.length > 0 && (
@@ -59,10 +77,10 @@ export function FormChanges({
       {!colony || colony.endedAt ? (
         <p>{t("form.over")}</p>
       ) : Form ? (
-        <section aria-label={t(`actions.${open}.label`)} className="flex flex-col gap-3.5">
+        <section ref={form} aria-label={t(`actions.${key}`)} className="flex flex-col gap-3.5">
           <div className="flex items-center justify-between gap-3">
-            <h3 className="text-lg font-bold">{t(`actions.${open}.label`)}</h3>
-            <button type="button" className={action({ kind: "quiet" })} onClick={() => setOpen(null)}>
+            <h3 className="text-lg font-bold">{t(`actions.${key}`)}</h3>
+            <button type="button" className={action({ kind: "quiet" })} onClick={close}>
               {t("cancel")}
             </button>
           </div>
@@ -70,22 +88,44 @@ export function FormChanges({
             data={after}
             colonyId={colonyId}
             at={at}
+            asset={asset}
             onSave={(changes) => {
               onChange([...value, ...toEvents(changes, at, inspectionId)]);
-              setOpen(null);
+              close();
             }}
           />
         </section>
       ) : (
-        <div className="grid grid-cols-2 gap-2">
-          {changesFor(type)
-            .filter((path) => path !== "edit")
-            .map((path) => (
-              <button key={path} type="button" className={action({ kind: "plain" })} onClick={() => setOpen(path)}>
-                {t(`actions.${path}.label`)}
-              </button>
-            ))}
-        </div>
+        <>
+          <div className="grid grid-cols-2 gap-2.5">
+            {MAIN_CHANGES.map((name) => {
+              const Icon = ICONS[name];
+              return (
+                <button key={name} type="button" onClick={() => setOpen(name)} className="flex min-h-[92px] cursor-pointer flex-col items-start justify-between gap-2 rounded-xl border border-input bg-secondary p-3 text-left font-bold">
+                  <Icon aria-hidden className="size-7" />
+                  {t(`actions.${name}`)}
+                </button>
+              );
+            })}
+          </div>
+          {(["queen", "colony"] as const).map((group) => (
+            <section key={group} aria-label={t(`form.${group}`)}>
+              <h3 className="pb-1 text-sm font-bold text-muted-foreground">{t(`form.${group}`)}</h3>
+              <ul className="divide-y border-t">
+                {OTHER_CHANGES[group]
+                  .filter((name) => offersChange(name, type))
+                  .map((name) => (
+                    <li key={name}>
+                      <button type="button" onClick={() => setOpen(name)} className={cn("flex min-h-13 w-full cursor-pointer items-center gap-3 text-left font-bold", name === "end" && "text-problem")}>
+                        <span className="flex-1">{t(`actions.${name}`)}</span>
+                        <ChevronRightIcon aria-hidden className="size-5 flex-none" />
+                      </button>
+                    </li>
+                  ))}
+              </ul>
+            </section>
+          ))}
+        </>
       )}
     </div>
   );

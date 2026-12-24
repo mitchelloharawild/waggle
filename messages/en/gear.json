@@ -1,7 +1,6 @@
 {
   "title": "Hives",
   "cancel": "Cancel",
-  "menuTitle": "Change {name}",
   "noColony": "That colony is not on this phone",
   "ended": "{name} has ended",
   "saved": {
@@ -17,70 +16,18 @@
     "acrossYears": "{from} {fromYear} to {to} {toYear}"
   },
   "when": {
-    "label": "When",
-    "wrong": "The date must be within the last year."
+    "label": "When"
   },
   "actions": {
-    "add": {
-      "label": "Add box",
-      "title": "Add to {name}"
-    },
-    "remove": {
-      "label": "Remove box",
-      "title": "Take from {name}"
-    },
-    "move": {
-      "label": "Move to new gear",
-      "title": "Move {name}"
-    },
-    "excluder": {
-      "label": "Queen excluder",
-      "title": "Queen excluder"
-    },
-    "harvest": {
-      "label": "Harvest",
-      "title": "Harvest from {name}"
-    },
-    "feed": {
-      "label": "Feed",
-      "title": "Feed {name}"
-    },
-    "treat": {
-      "label": "Treat",
-      "title": "Treat {name}"
-    },
-    "trap": {
-      "label": "Set trap",
-      "title": "Set a trap in {name}"
-    },
-    "requeen": {
-      "label": "Requeen",
-      "title": "Requeen {name}"
-    },
-    "split": {
-      "label": "Split",
-      "title": "Split {name}"
-    },
-    "combine": {
-      "label": "Combine",
-      "title": "Combine {name}"
-    },
-    "swarmed": {
-      "label": "Swarmed",
-      "title": "{name} swarmed"
-    },
-    "site": {
-      "label": "Move site",
-      "title": "Move {name} to another site"
-    },
-    "end": {
-      "label": "End colony",
-      "title": "End {name}"
-    },
-    "edit": {
-      "label": "Name and type",
-      "title": "Name and type"
-    }
+    "boxes": "Change boxes",
+    "treat": "Treat or trap",
+    "feed": "Feed",
+    "harvest": "Harvest",
+    "requeen": "New queen",
+    "swarmed": "Swarmed",
+    "split": "Split",
+    "combine": "Combine",
+    "end": "Colony ended"
   },
   "part": {
     "name": "{kind} {code}",
@@ -143,21 +90,6 @@
     "sugarbag": "Native stingless",
     "custom": "Set your own"
   },
-  "add": {
-    "which": "Which part?",
-    "change": "Change",
-    "where": "Where does it go?",
-    "place": "Put it here",
-    "here": "Goes here",
-    "save": "Add it"
-  },
-  "remove": {
-    "which": "Which part comes out?",
-    "goesTo": "Where does it go?",
-    "empty": "This hive has no parts recorded.",
-    "choose": "Choose a part.",
-    "save": "Take it out"
-  },
   "move": {
     "now": "Now",
     "after": "After",
@@ -175,16 +107,12 @@
     "save": "Move the bees"
   },
   "excluder": {
-    "hint": "Choose where it sits in the hive.",
     "place": "Place here",
     "here": "Excluder here",
     "remove": "Remove the excluder",
     "none": "No excluder in this hive",
     "question": "Where does the queen excluder go?",
-    "questionHint": "The part above it is leaving.",
-    "noRoom": "An excluder sits between two parts. Add a box first.",
-    "noChange": "The excluder is already recorded like this.",
-    "save": "Save"
+    "questionHint": "The part above it is leaving."
   },
   "split": {
     "name": "New colony's name",
@@ -228,17 +156,22 @@
     "choose": "Say whether you caught the swarm.",
     "save": "Save"
   },
-  "site": {
-    "to": "New site",
-    "hint": "The move is kept with its date.",
-    "same": "Choose a different site.",
-    "save": "Move the colony"
-  },
   "edit": {
+    "title": "Edit hive",
+    "cancel": "Cancel",
     "name": "Name",
     "type": "Hive type",
     "nameMissing": "Give the colony a name.",
-    "save": "Save"
+    "started": "Started",
+    "startedHint": "Its first boxes and queen move with this date.",
+    "startedFixed": "Started {date}, when it came from another colony. That date cannot be changed.",
+    "startedWrong": "The date must be from 1900 on, and not ahead.",
+    "save": "Save",
+    "queen": "Queen",
+    "numberMissing": "Give each part a number.",
+    "same": "Nothing has changed yet.",
+    "did": "Did something to the hive?",
+    "inspect": "Start an inspection"
   },
   "end": {
     "hint": "{name} leaves the list of colonies. Its history is kept.",
@@ -310,6 +243,9 @@
     "yearWrong": "The year must be from 1990 to 2100."
   },
   "treat": {
+    "what": "What did you put in?",
+    "treatment": "Treatment",
+    "trap": "Trap",
     "inHive": "In the hive now",
     "inUntil": "Since {from}. Take out by {to}",
     "inSince": "Since {from}",
@@ -351,7 +287,9 @@
     "recorded": "Changes in this inspection",
     "undo": "Undo",
     "undoNamed": "Undo: {change}",
-    "over": "This colony ends with this inspection, so nothing more can change."
+    "over": "This colony ends with this inspection, so nothing more can change.",
+    "queen": "Queen",
+    "colony": "Colony"
   },
   "colony": {
     "title": "New colony",
@@ -508,5 +446,28 @@
     "hint": "Observed answers only, after her first {weeks} weeks. A record, not a score.",
     "needsReception": "This needs reception.",
     "loading": "Loading…"
+  },
+  "boxes": {
+    "hint": "Hold and drag to move. Tap to change or take out.",
+    "excluder": "Queen excluder",
+    "addExcluder": "Add excluder",
+    "add": {
+      "box": "Add box",
+      "base": "Add base",
+      "lid": "Add lid"
+    },
+    "number": "Number",
+    "goesTo": "Where does it go?",
+    "takeOut": "Take out {part}",
+    "remove": "Remove {part}",
+    "takenOut": "Taken out",
+    "isOut": "{part} is out",
+    "putBack": "Put back",
+    "putBackNamed": "Put back {part}",
+    "empty": "No parts recorded yet",
+    "save": "Save the boxes",
+    "same": "Nothing has changed yet.",
+    "moveAll": "Move the bees to a new hive",
+    "oneByOne": "Change boxes one by one"
   }
 }

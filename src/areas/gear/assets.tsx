@@ -150,7 +150,7 @@ export function AssetScreen({ params: { assetId } }: { params: Record<string, st
           <AppLink href={`${base}/colonies/${colony.id}`} className={action()}>
             {t("openColony", { name: colony.name })}
           </AppLink>
-          <AppLink href={`${base}/colonies/${colony.id}/remove?asset=${asset.id}`} className={action({ kind: "plain" })}>
+          <AppLink href={`${base}/colonies/${colony.id}/inspect?do=boxes&asset=${asset.id}`} className={action({ kind: "plain" })}>
             {t("takeOut")}
           </AppLink>
         </>
@@ -167,7 +167,7 @@ export function AssetScreen({ params: { assetId } }: { params: Record<string, st
               <ul className="flex flex-col divide-y">
                 {live.map((c) => (
                   <li key={c.id}>
-                    <AppLink href={`${base}/colonies/${c.id}/add?asset=${asset.id}`} className="flex min-h-14 items-center justify-between gap-3">
+                    <AppLink href={`${base}/colonies/${c.id}/inspect?do=boxes&asset=${asset.id}`} className="flex min-h-14 items-center justify-between gap-3">
                       <strong>{c.name}</strong>
                       <span className="text-sm text-muted-foreground">{data.sites.find((s) => s.id === c.siteId)?.name}</span>
                     </AppLink>

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { Snapshot } from "../src/lib/hive/types";
-import { join, seedGroup, type Seeded } from "./seed";
+import { join, openChange, saveInspection, seedGroup, type Seeded } from "./seed";
 
 const open = (page: Page, seeded: Seeded, path: string) => page.goto(`/groups/${seeded.groupId}/${path}`);
 
@@ -36,16 +36,17 @@ test.describe("without reception", () => {
   });
 
   test("splits a colony that keeps its queen", async ({ page, context }) => {
-    await open(page, seeded, `colonies/${seeded.colonies.banksia}/split`);
+    await openChange(page, seeded, "banksia", "split");
     await page.getByLabel("New colony's name").fill("Hakea");
     await page.getByRole("checkbox", { name: /Box 027/ }).check();
     await page.getByRole("button", { name: "Banksia" }).click();
     await expect(page.getByText("After the split")).toBeVisible();
     await page.getByRole("button", { name: "Split the colony" }).click();
+    await saveInspection(page);
     await savedOffline(page);
-    await open(page, seeded, `colonies/${seeded.colonies.banksia}/change`);
-    await expect(page.getByRole("figure")).toContainText("Box 014");
-    await expect(page.getByRole("figure")).not.toContainText("Box 027");
+    await open(page, seeded, `colonies/${seeded.colonies.banksia}/edit`);
+    await expect(page.getByRole("button", { name: "Box 014" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Box 027" })).toHaveCount(0);
     await context.setOffline(false);
     await expect.poll(async () => hiveOf(await snapshot(page, seeded.groupId), "Hakea")).toEqual(["063", "027", "064"]);
     const data = await snapshot(page, seeded.groupId);
@@ -54,12 +55,13 @@ test.describe("without reception", () => {
   });
 
   test("splits a colony whose queen moves, into a box from storage", async ({ page, context }) => {
-    await open(page, seeded, `colonies/${seeded.colonies.banksia}/split`);
+    await openChange(page, seeded, "banksia", "split");
     await page.getByLabel("New colony's name").fill("Hakea");
     await page.getByRole("button", { name: "Add box" }).click();
     await page.getByRole("button", { name: /Box 031/ }).click();
     await page.getByRole("button", { name: "Hakea", exact: true }).click();
     await page.getByRole("button", { name: "Split the colony" }).click();
+    await saveInspection(page);
     await savedOffline(page);
     await context.setOffline(false);
     await expect.poll(async () => hiveOf(await snapshot(page, seeded.groupId), "Hakea")).toEqual(["063", "031", "064"]);
@@ -68,13 +70,13 @@ test.describe("without reception", () => {
   });
 
   test("combines two colonies and keeps the chosen queen", async ({ page, context }) => {
-    await open(page, seeded, `colonies/${seeded.colonies.grevillea}/combine`);
+    await openChange(page, seeded, "grevillea", "combine");
     await page.getByLabel("Which colony do they join?").selectOption("Banksia");
     await page.getByRole("button", { name: /Grevillea 2026, from Grevillea/ }).click();
     await expect(page.getByText("do not sit flush")).toBeVisible();
     await page.getByRole("button", { name: "Combine them" }).click();
+    await saveInspection(page);
     await savedOffline(page);
-    await expect(page).toHaveURL(new RegExp(`/colonies/${seeded.colonies.banksia}$`));
     await context.setOffline(false);
     await expect.poll(async () => queenOf(await snapshot(page, seeded.groupId), "Banksia")).toBe("Grevillea 2026");
     const data = await snapshot(page, seeded.groupId);
@@ -83,13 +85,15 @@ test.describe("without reception", () => {
   });
 
   test("moves a nuc to an 8 frame deep", async ({ page, context }) => {
-    await open(page, seeded, `colonies/${seeded.colonies.grevillea}/move`);
+    await openChange(page, seeded, "grevillea", "boxes");
+    await page.getByRole("button", { name: "Move the bees to a new hive" }).click();
     for (const [kind, code] of [["base", "046"], ["box", "031"], ["lid", "044"]]) {
       await page.getByRole("button", { name: `Add ${kind}` }).click();
       await page.getByRole("button", { name: new RegExp(`${code}`) }).click();
     }
     await expect(page.getByText("✓ Base 046, Box 031, Lid 044 chosen")).toBeVisible();
-    await page.getByRole("button", { name: "Move the bees" }).click();
+    await page.getByRole("button", { name: "Move the bees", exact: true }).click();
+    await saveInspection(page);
     await savedOffline(page);
     // The new box now scans to the colony, still without reception.
     await page.goto(`/t/${seeded.tags["031"]}`);
@@ -108,19 +112,22 @@ test.describe("without reception", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Box 063");
     await page.getByRole("button", { name: "Add to a colony" }).click();
     await page.getByRole("link", { name: /Banksia/ }).click();
-    await page.getByRole("button", { name: "Between Ideal 027 and Deep 014" }).click();
-    await page.getByRole("button", { name: "Add it" }).click();
+    await expect(page.getByRole("button", { name: "Box 063" })).toBeVisible();
+    await page.getByRole("button", { name: "Save the boxes" }).click();
+    await saveInspection(page);
     await savedOffline(page);
     await context.setOffline(false);
-    await expect.poll(async () => hiveOf(await snapshot(page, seeded.groupId), "Banksia")).toEqual(["018", "014", "063", "027", "041"]);
+    await expect.poll(async () => hiveOf(await snapshot(page, seeded.groupId), "Banksia")).toEqual(["018", "014", "027", "063", "041"]);
   });
 
   test("ends a colony and releases its boxes", async ({ page, context }) => {
-    await open(page, seeded, `colonies/${seeded.colonies.waratah}/end`);
+    await openChange(page, seeded, "waratah", "end");
     await page.getByRole("button", { name: "Died" }).click();
     await page.getByRole("button", { name: "End Waratah" }).click();
+    await saveInspection(page);
     await savedOffline(page);
-    await expect(page).toHaveURL(new RegExp(`/groups/${seeded.groupId}$`));
+    await open(page, seeded, "");
+    await expect(page.getByRole("link", { name: /Banksia/ })).toBeVisible();
     await expect(page.getByText("Waratah")).toHaveCount(0);
     await context.setOffline(false);
     await expect.poll(async () => (await snapshot(page, seeded.groupId)).hive.colonies.find((c) => c.name === "Waratah")?.endReason).toBe("died");
@@ -128,32 +135,90 @@ test.describe("without reception", () => {
     expect(data.hive.assets.filter((a) => ["060", "061", "062"].includes(a.code)).map((a) => a.status)).toEqual(["cleaning", "cleaning", "cleaning"]);
   });
 
-  test("takes out the box above the excluder and asks where it goes", async ({ page, context }) => {
-    await open(page, seeded, `colonies/${seeded.colonies.banksia}/remove`);
-    await page.getByRole("button", { name: /Box 027/ }).click();
-    await expect(page.getByText("Where does the queen excluder go?")).toBeVisible();
-    await page.getByRole("button", { name: "Between Deep 014 and Base 018" }).click();
-    await page.getByRole("button", { name: "Take it out" }).click();
+  test("sells a colony only with the new beekeeper's registration number", async ({ page, context }, info) => {
+    await openChange(page, seeded, "waratah", "end");
+    await page.getByRole("button", { name: "Sold" }).click();
+    const end = page.getByRole("button", { name: "End Waratah" });
+    await expect(end).toBeDisabled();
+    await page.getByLabel("New beekeeper's registration number").fill("V1234");
+    await expect(page.getByRole("button", { name: "Went along" })).toHaveAttribute("aria-pressed", "true");
+    await page.screenshot({ path: info.outputPath("sold.png"), fullPage: true });
+    await end.click();
+    await saveInspection(page);
+    const saved = page.getByRole("main");
+    await expect(saved).toContainText("New beekeeper's registration: V1234");
+    await expect(saved).not.toContainText("Next inspection");
+    await open(page, seeded, `colonies/${seeded.colonies.waratah}`);
+    await expect(page.getByText("New beekeeper's registration: V1234")).toBeVisible();
+    await open(page, seeded, `colonies/${seeded.colonies.waratah}/history`);
+    await expect(page.getByText("Sold, to beekeeper V1234")).toBeVisible();
+    await context.setOffline(false);
+    await expect.poll(async () => (await snapshot(page, seeded.groupId)).hive.colonies.find((c) => c.name === "Waratah")).toMatchObject({ endReason: "sold", newKeeperRegistration: "V1234" });
+  });
+
+  test("takes out the box above the excluder, which goes too", async ({ page, context }, info) => {
+    await openChange(page, seeded, "banksia", "boxes");
+    await page.getByRole("button", { name: "Box 027" }).click();
+    await page.getByRole("button", { name: "Cleaning" }).click();
+    await page.screenshot({ path: info.outputPath("change-boxes.png"), fullPage: true });
+    await page.getByRole("button", { name: "Take out Box 027" }).click();
+    await expect(page.getByRole("button", { name: "Queen excluder" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Save the boxes" }).click();
+    await saveInspection(page);
     await savedOffline(page);
     await context.setOffline(false);
     await expect.poll(async () => hiveOf(await snapshot(page, seeded.groupId), "Banksia")).toEqual(["018", "014", "041"]);
     const { hive } = await snapshot(page, seeded.groupId);
+    expect(hive.excluders.filter((e) => e.colonyId === seeded.colonies.banksia && !e.toAt)).toEqual([]);
+    expect(hive.assets.find((a) => a.code === "027")?.status).toBe("cleaning");
+  });
+
+  test("edits a hive by holding and dragging, and leaves the page in place", async ({ page, context }, info) => {
+    await open(page, seeded, `colonies/${seeded.colonies.banksia}/edit`);
+    const box = (name: string) => page.getByRole("button", { name, exact: true });
+    await page.screenshot({ path: info.outputPath("edit-hive.png"), fullPage: true });
+    const middle = async (name: string) => {
+      const at = (await box(name).boundingBox())!;
+      return { x: Math.round(at.x + at.width / 2), y: Math.round(at.y + at.height / 2) };
+    };
+    const touch = await context.newCDPSession(page);
+    const send = (type: "touchStart" | "touchMove" | "touchEnd", points: { x: number; y: number }[]) => touch.send("Input.dispatchTouchEvent", { type, touchPoints: points });
+    const from = await middle("Box 014");
+    const to = await middle("Box 027");
+    await send("touchStart", [from]);
+    await page.waitForTimeout(400);
+    for (let i = 1; i <= 10; i++) await send("touchMove", [{ x: from.x, y: from.y + ((to.y - from.y) * i) / 10 }]);
+    await page.screenshot({ path: info.outputPath("dragging.png"), fullPage: true });
+    await send("touchEnd", []);
+    expect((await middle("Box 014")).y).toBeLessThan((await middle("Box 027")).y);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    // Keys do the same.
+    await box("Box 014").press("ArrowDown");
+    await expect(box("Box 014")).toBeFocused();
+    expect((await middle("Box 014")).y).toBeGreaterThan((await middle("Box 027")).y);
+    await box("Box 014").press("ArrowUp");
+    await box("Box 027").click();
+    await page.getByLabel("Number", { exact: true }).fill("127");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await savedOffline(page);
+    await context.setOffline(false);
+    await expect.poll(async () => hiveOf(await snapshot(page, seeded.groupId), "Banksia")).toEqual(["018", "127", "014", "041"]);
+    const { hive } = await snapshot(page, seeded.groupId);
     const excluder = hive.excluders.find((e) => e.colonyId === seeded.colonies.banksia && !e.toAt)!;
-    const above = hive.placements.find((p) => p.id === excluder.belowPlacementId)!;
-    expect(hive.assets.find((a) => a.id === above.assetId)?.code).toBe("014");
+    expect(hive.assets.find((a) => a.id === hive.placements.find((p) => p.id === excluder.belowPlacementId)?.assetId)?.code).toBe("014");
   });
 });
 
 test("a queen reared from another colony's eggs is listed under that colony's queen", async ({ page }) => {
   const seeded = await seedGroup();
   await join(page, seeded);
-  await open(page, seeded, `colonies/${seeded.colonies.banksia}/requeen`);
+  await openChange(page, seeded, "banksia", "requeen");
   await page.getByRole("button", { name: "Reared from another colony's eggs or queen cell" }).click();
   await page.getByLabel("Whose eggs or queen cell?").selectOption("Wattle");
   await expect(page.getByLabel("Mother")).toHaveValue(seeded.colonies.qw);
   await page.getByLabel("Name", { exact: true }).fill("Wattle's daughter");
   await page.getByRole("button", { name: "Save the new queen" }).click();
-  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await saveInspection(page);
   await open(page, seeded, `queens/${seeded.colonies.qw}`);
   const line = page.getByRole("list").filter({ hasText: "Wattle's daughter" }).getByRole("listitem");
   await expect(line).toHaveText([/^Wattle 2025/, /^Wattle's daughter.*Banksia.*Still laying/]);
@@ -210,7 +275,7 @@ test("a nuc is one part unless its lid comes off, also when split into", async (
   await expect.poll(async () => hiveOf(await snapshot(page, seeded.groupId), "Corflute")).toHaveLength(1);
   await page.screenshot({ path: info.outputPath("nuc-colony.png"), fullPage: true });
 
-  await open(page, seeded, `colonies/${seeded.colonies.banksia}/split`);
+  await openChange(page, seeded, "banksia", "split");
   await expect(page.getByRole("button", { name: /^Leave out/ })).toHaveCount(2);
   await page.getByRole("button", { name: "Add box" }).click();
   await page.getByRole("button", { name: "New", exact: true }).click();
@@ -236,12 +301,12 @@ test("a change made in the inspection form can be undone, and is saved after the
   await join(page, seeded);
   await context.setOffline(true);
   await open(page, seeded, `colonies/${seeded.colonies.banksia}/inspect`);
-  await page.getByRole("button", { name: /Changes to the hive/ }).click();
   const recorded = page.getByRole("list", { name: "Changes in this inspection" });
   for (const code of ["033", "031"]) {
+    await page.getByRole("button", { name: "Change boxes" }).click();
     await page.getByRole("button", { name: "Add box", exact: true }).click();
     await page.getByRole("button", { name: new RegExp(code) }).click();
-    await page.getByRole("region", { name: "Add box" }).getByRole("button", { name: "Add it" }).click();
+    await page.getByRole("button", { name: "Save the boxes" }).click();
     await expect(recorded).toContainText(code);
   }
   await recorded.getByRole("button", { name: /Undo.*031/ }).click();
