@@ -201,6 +201,8 @@ export interface SiteRow {
   varroaEveryDays: number;
   remindersOn: boolean;
   sortOrder: number;
+  /** Ids of its colonies in the order someone put them. Missing from a copy made before there was one. */
+  colonyOrder?: string[] | null;
   archivedAt: string | null;
   stages: StageRow[];
   forecast: { days: WeatherDay[]; fetchedAt: string } | null;

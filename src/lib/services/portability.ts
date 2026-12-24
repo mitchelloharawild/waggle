@@ -55,6 +55,8 @@ const TABLES = {
       varroaEveryDays: int,
       remindersOn: z.boolean(),
       sortOrder: int,
+      // Files from before there was an order do not have it.
+      colonyOrder: z.array(id).nullable().default(null),
       createdAt: date,
       archivedAt: maybeDate,
     }),
@@ -380,7 +382,7 @@ export async function importGroup(input: unknown, actor: Actor, client: string) 
       };
 
       await insert(tx.member, inGroup(rowsOf("members")));
-      await insert(tx.site, inGroup(rowsOf("sites")));
+      await insert(tx.site, inGroup(rowsOf("sites", ["colonyOrder"]).map((s) => ({ ...s, colonyOrder: Array.isArray(s.colonyOrder) ? remap(s.colonyOrder) : s.colonyOrder }))));
       await insert(tx.siteStage, rowsOf("siteStages"));
       await insert(tx.hiveType, inGroup(rowsOf("hiveTypes")));
       await insert(tx.section, inGroup(rowsOf("sections")));

@@ -52,6 +52,24 @@ describe("group export and import", () => {
     expect(imported.reissuedTags).toBe(demo.tags.length);
   });
 
+  it("brings back the order of a site's hives", async () => {
+    const named = async (groupId: string) => {
+      const { sites, hive } = await buildSnapshot(groupId);
+      return sites.map((s) => [s.name, s.colonyOrder?.map((id) => hive.colonies.find((c) => c.id === id)?.name) ?? null]);
+    };
+    const { siteId } = await prisma.colony.findFirstOrThrow({ where: { groupId: demo.groupId, siteId: { not: null } } });
+    const there = await prisma.colony.findMany({ where: { siteId }, orderBy: { name: "desc" } });
+    expect(there.length).toBeGreaterThan(1);
+    await prisma.site.update({ where: { id: siteId! }, data: { colonyOrder: there.map((c) => c.id) } });
+    const doc = JSON.parse(JSON.stringify(await exportGroup(demo.groupId)));
+    const before = await named(demo.groupId);
+    expect(before.map(([, order]) => order)).toContainEqual(there.map((c) => c.name));
+    expect(await named((await importGroup(doc, {}, "order")).id)).toEqual(before);
+    // A file from before there was an order.
+    for (const site of doc.sites) delete site.colonyOrder;
+    expect((await named((await importGroup(doc, {}, "older")).id)).every(([, order]) => order === null)).toBe(true);
+  });
+
   it("refuses a file with more unknown places than one client may add, and never opens joining by tag", async () => {
     process.env.WEATHER_ENABLED = "true";
     resetEnvCache();

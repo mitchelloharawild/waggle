@@ -44,6 +44,8 @@ export const updateSiteInput = z
     varroaEveryDays: z.number().int().min(7).max(730),
     remindersOn: z.boolean(),
     sortOrder: z.number().int().min(0),
+    /** Ids of its colonies. Any left out come after. */
+    colonyOrder: z.array(z.string().min(1).max(64)).max(1000),
   })
   .partial();
 
@@ -89,6 +91,11 @@ export async function updateSite(groupId: string, siteId: string, patch: z.input
   const { stages, lat, lon, ...data } = updateSiteInput.parse(patch);
   await requireSite(groupId, siteId);
   return prisma.$transaction(async (tx) => {
+    if (data.colonyOrder) {
+      // One that was moved or removed meanwhile is left out.
+      const here = new Set((await tx.colony.findMany({ where: { groupId, siteId }, select: { id: true } })).map((c) => c.id));
+      data.colonyOrder = [...new Set(data.colonyOrder)].filter((id) => here.has(id));
+    }
     if (stages) {
       await tx.siteStage.deleteMany({ where: { siteId } });
       await tx.siteStage.createMany({ data: stages.map((s) => ({ ...s, siteId })) });

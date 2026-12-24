@@ -42,6 +42,49 @@ test("lists every colony by site, with the ways to everything else", async ({ pa
   for (const name of ["Tags", "Queens", "Members"]) await expect(page.getByRole("link", { name })).toHaveCount(0);
 });
 
+test("puts the hives of a site in the order they stand, on the site's own screen", async ({ page, context }) => {
+  await join(page, await seedGroup());
+  const listed = () => page.locator("section", { has: page.getByRole("heading", { level: 2, name: "Home site" }) }).locator("li strong:first-child").allTextContents();
+  await expect.poll(async () => (await listed()).length).toBeGreaterThan(2);
+  const before = await listed();
+  await expect(page.getByRole("button", { name: /^Move / })).toHaveCount(0);
+  await page.getByRole("link", { name: "Edit Home site" }).or(page.getByRole("link", { name: /Home site/ })).first().click();
+  const order = page.getByRole("list", { name: "Order of the hives" });
+  const rows = () => order.locator("li strong").allTextContents();
+  expect(await rows()).toEqual(before);
+
+  // The arrows, with the focus kept for the next press.
+  const [first, second, ...rest] = before;
+  await order.getByRole("button", { name: `Move ${first} down` }).click();
+  expect(await rows()).toEqual([second, first, ...rest]);
+  await expect(order.getByRole("button", { name: `Move ${first} down` })).toBeFocused();
+  await expect(page.getByText(`${first} is number 2 of ${before.length}`)).toBeAttached();
+  await expect(order.getByRole("button", { name: `Move ${second} up` })).toBeDisabled();
+
+  // A finger drags the last to the top.
+  const last = rest.at(-1)!;
+  await order.scrollIntoViewIfNeeded();
+  const middle = async (name: string) => {
+    const at = (await order.getByText(name, { exact: true }).boundingBox())!;
+    return { x: Math.round(at.x + at.width / 2), y: Math.round(at.y + at.height / 2) };
+  };
+  const [from, to] = [await middle(last), await middle(second)];
+  const touch = await context.newCDPSession(page);
+  const send = (type: "touchStart" | "touchMove" | "touchEnd", points: { x: number; y: number }[]) => touch.send("Input.dispatchTouchEvent", { type, touchPoints: points });
+  await send("touchStart", [from]);
+  await page.waitForTimeout(400);
+  for (let i = 1; i <= 10; i++) await send("touchMove", [{ x: from.x, y: from.y + ((to.y - from.y) * i) / 10 }]);
+  await page.screenshot({ path: "test-results/screens/hive-order.png", fullPage: true });
+  await send("touchEnd", []);
+  const after = [last, second, first, ...rest.slice(0, -1)];
+  expect(await rows()).toEqual(after);
+
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(listed).toEqual(after);
+  await page.reload();
+  await expect.poll(listed).toEqual(after);
+});
+
 test("starts a colony at the site it is added under", async ({ page }) => {
   await join(page, await seedGroup());
   await page.getByRole("link", { name: "Add a colony here, at Creek site" }).click();

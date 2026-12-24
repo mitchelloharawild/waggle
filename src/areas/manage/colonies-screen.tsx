@@ -12,6 +12,7 @@ import { action, Card, LinkRow, Screen } from "@/components/hive/screen";
 import { useHive } from "@/lib/client/hive-store";
 import { openIssues, questionsFor } from "@/lib/hive/answers";
 import { stackOf } from "@/lib/hive/events";
+import { inSiteOrder } from "@/lib/hive/site-order";
 import type { SiteRow } from "@/lib/hive/types";
 import { siteVisits, type ColonyVisit } from "@/lib/hive/visits";
 import { daysBetween, localDay } from "@/lib/time";
@@ -71,8 +72,8 @@ export function ColoniesScreen() {
           </div>
           {visits.length === 0 && <p className="text-muted-foreground">{t("emptySite")}</p>}
           <ul className="flex flex-col gap-3.5">
-            {[...visits]
-              .sort((a, b) => data.hive.colonies.indexOf(a.colony) - data.hive.colonies.indexOf(b.colony))
+            {inSiteOrder(data.hive.colonies, site?.colonyOrder)
+              .flatMap((colony) => visits.find((v) => v.colony.id === colony.id) ?? [])
               .map((visit) => (
                 <li key={visit.colony.id}>
                   <ColonyRow visit={visit} timezone={site?.timezone ?? group.timezone} href={`${root}/colonies/${visit.colony.id}`} />

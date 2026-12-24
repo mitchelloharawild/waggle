@@ -78,6 +78,7 @@ model Site {
   varroaEveryDays Int       @default(90)
   remindersOn     Boolean   @default(false)
   sortOrder       Int       @default(0)
+  colonyOrder     Json? // ids of its colonies, as they stand. Others come after
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
   archivedAt      DateTime?

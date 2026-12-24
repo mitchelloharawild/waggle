@@ -10,9 +10,11 @@ import { useActor, useGroup } from "@/components/group/group-context";
 import { browserTimezone, TimezoneSelect } from "@/components/group/timezone-select";
 import { action, Card, MessageScreen, Screen } from "@/components/hive/screen";
 import { useHive } from "@/lib/client/hive-store";
+import { inSiteOrder } from "@/lib/hive/site-order";
 import type { SiteRow, StageRow } from "@/lib/hive/types";
 import { roundCoordinate } from "@/lib/weather";
 import { useTRPC } from "@/trpc/client";
+import { ColonyOrder } from "./colony-order";
 import { inputClass, NeedsReception } from "./parts";
 import { SeasonsCard, seasonsComplete } from "./seasons";
 import { useSave } from "./use-save";
@@ -185,13 +187,17 @@ function EditSite({ site }: { site: SiteRow }) {
   const setArchived = useMutation(trpc.sites.setArchived.mutationOptions());
   const [fields, setFields] = useState<Fields>({ name: site.name, lat: site.lat?.toString() ?? "", lon: site.lon?.toString() ?? "", timezone: site.timezone });
   const location = parseLocation(fields);
-  const inUse = data.hive.colonies.some((c) => c.siteId === site.id && !c.endedAt);
+  const colonies = inSiteOrder(data.hive.colonies.filter((c) => c.siteId === site.id && !c.endedAt), site.colonyOrder);
+  const inUse = colonies.length > 0;
+  /** Null until someone moves a hive. One that arrives meanwhile goes last. */
+  const [order, setOrder] = useState<string[] | null>(null);
+  const ordered = inSiteOrder(colonies, order ?? colonies.map((c) => c.id)).map((c) => c.id);
   const home = `/groups/${group.id}`;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     const moved = location?.lat !== (site.lat ?? undefined) || location?.lon !== (site.lon ?? undefined);
-    const patch = { name: fields.name.trim(), timezone: fields.timezone, ...(moved ? { lat: location?.lat ?? null, lon: location?.lon ?? null } : {}) };
+    const patch = { name: fields.name.trim(), timezone: fields.timezone, ...(moved ? { lat: location?.lat ?? null, lon: location?.lon ?? null } : {}), ...(order ? { colonyOrder: ordered } : {}) };
     if (await save(() => update.mutateAsync({ groupId: group.id, siteId: site.id, patch, actor: actor() }))) navigate(home);
   }
   async function archive(archived: boolean) {
@@ -206,6 +212,7 @@ function EditSite({ site }: { site: SiteRow }) {
       </AppLink>
       <form onSubmit={submit} className="flex flex-col gap-3.5">
         <SiteFields fields={fields} onChange={setFields} />
+        {colonies.length > 1 && <ColonyOrder colonies={colonies} order={ordered} onChange={setOrder} />}
         <button type="submit" className={action()} disabled={busy || !online || !fields.name.trim() || location === undefined}>
           {tm("save")}
         </button>
