@@ -15,7 +15,7 @@ import { prisma } from "@/lib/db";
 import type { PhotoTarget } from "@/lib/photos";
 import { env } from "@/lib/env";
 import { DomainError } from "@/lib/errors";
-import { ASSET_KINDS, ASSET_STATUSES, DEPTHS, HIVE_DRAWINGS } from "@/lib/hive/types";
+import { ASSET_KINDS, ASSET_STATUSES, DEPTHS, END_REASONS, HIVE_DRAWINGS } from "@/lib/hive/types";
 import { STAGES } from "@/lib/hive/schedule";
 import { isPlausibleTagToken, newGroupId, newTagToken } from "@/lib/ids";
 import { colourSchema, memberNameSchema, requireGroup, timezoneSchema } from "@/lib/services/groups";
@@ -98,7 +98,9 @@ const TABLES = {
       parentId: ref,
       startedAt: date,
       endedAt: maybeDate,
-      endReason: z.enum(["died", "swarmed", "sold", "combined"]).nullable(),
+      endReason: z.enum([...END_REASONS, "combined"]).nullable(),
+      // Files from before this was recorded do not have it.
+      newKeeperRegistration: text.nullable().default(null),
       combinedIntoId: ref,
       createdAt: date,
     }),

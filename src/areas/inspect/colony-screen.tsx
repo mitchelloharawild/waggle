@@ -59,7 +59,8 @@ function Colony({ colony }: { colony: ColonyRow }) {
     >
       {colony.endedAt ? (
         <Card>
-          <p className="font-bold">{t("ended", { reason: colony.endReason ?? "other", date: dates.date(colony.endedAt) })}</p>
+          <p className="font-bold">{t("ended", { reason: t("endReason", { reason: colony.endReason ?? "other" }), date: dates.date(colony.endedAt) })}</p>
+          {colony.newKeeperRegistration && <p>{t("newKeeper", { number: colony.newKeeperRegistration })}</p>}
         </Card>
       ) : (
         <>

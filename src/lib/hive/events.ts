@@ -10,7 +10,7 @@
 import { z } from "zod";
 import { DomainError } from "@/lib/errors";
 import { assertMother, openReign } from "./lineage";
-import { ASSET_KINDS, DEPTHS, type AssetRow, type ColonyRow, type HiveState, type PlacementRow, type ReleasedStatus } from "./types";
+import { ASSET_KINDS, DEPTHS, END_REASONS, type AssetRow, type ColonyRow, type EndReason, type HiveState, type PlacementRow, type ReleasedStatus } from "./types";
 
 /** An id made on the server or a phone. */
 export const idSchema = z.string().regex(/^[0-9A-Za-z_-]{1,96}$/);
@@ -85,7 +85,13 @@ export const EVENT_DATA = {
   "colony.combined": z.object({ intoColonyId: idSchema, parts, to: released, queen: z.enum(["this", "into"]) }),
   /** The old queen left with a swarm; the colony carries on. */
   "colony.swarmed": z.object({ caught: z.object({ colony: newColonySchema, parts }).nullish(), note }),
-  "colony.ended": z.object({ reason: z.enum(["died", "swarmed", "sold"]), to: released, note }),
+  "colony.ended": z.object({
+    reason: z.enum(END_REASONS),
+    to: released,
+    /** Of whoever bought it or was given it. */
+    newKeeperRegistration: z.string().trim().max(40).nullish(),
+    note,
+  }),
   "site.moved": z.object({ siteId: idSchema.nullable() }),
   "box.added": z.object({ part: partSchema }),
   /** excluder: where one below this part goes; omitted removes it. */
@@ -293,6 +299,7 @@ export function applyEvent(initial: HiveState, event: HiveEventInput, known: Kno
         endedAt: null,
         endReason: null,
         combinedIntoId: null,
+        newKeeperRegistration: null,
       },
     });
   };
@@ -508,8 +515,7 @@ export function applyEvent(initial: HiveState, event: HiveEventInput, known: Kno
   const startReign = (queenId: string, colonyId: string, toAt: string | null = null) =>
     run({ table: "reigns", op: "create", row: { id: `${event.clientId}-r-${colonyId}`, queenId, colonyId, fromAt: at, toAt } });
 
-  const endColony = (id: string, reason: "died" | "swarmed" | "sold" | "combined", combinedIntoId: string | null = null) =>
-    run({ table: "colonies", op: "update", id, patch: { endedAt: at, endReason: reason, combinedIntoId } });
+  const endColony = (id: string, endReason: EndReason, more: Partial<ColonyRow> = {}) => run({ table: "colonies", op: "update", id, patch: { endedAt: at, endReason, ...more } });
 
   if (event.colonyId && event.type !== "colony.started") find("colonies", event.colonyId, "COLONY_NOT_FOUND");
 
@@ -567,7 +573,7 @@ export function applyEvent(initial: HiveState, event: HiveEventInput, known: Kno
       } else {
         endReign(from.id, true);
       }
-      endColony(from.id, "combined", into.id);
+      endColony(from.id, "combined", { combinedIntoId: into.id });
       break;
     }
     case "colony.swarmed": {
@@ -587,7 +593,7 @@ export function applyEvent(initial: HiveState, event: HiveEventInput, known: Kno
       checkNothingSince(row);
       releaseAll(row.id, event.data.to);
       endReign(row.id, true);
-      endColony(row.id, event.data.reason);
+      endColony(row.id, event.data.reason, { newKeeperRegistration: event.data.newKeeperRegistration || null });
       break;
     }
     case "site.moved":

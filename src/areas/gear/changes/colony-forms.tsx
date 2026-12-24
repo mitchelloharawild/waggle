@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Card } from "@/components/hive/screen";
 import { currentQueen } from "@/lib/hive/lineage";
-import type { ReleasedStatus } from "@/lib/hive/types";
+import type { EndReason, ReleasedStatus } from "@/lib/hive/types";
 import { excluderAsset, nextAboveExcluder, previewEvents, stackParts, toEvents, type Change } from "../changes";
 import { ColonyFields, draftToColony, emptyColony, SiteField, useColonyMissing, usePartsMissing } from "../colony-fields";
 import { Choice, NoteField, ReleaseChoice, SaveButton, SelectField, TextField, TickList } from "../fields";
@@ -258,32 +258,61 @@ export function EditColonyForm({ data, colonyId, at, onSave, busy }: ChangeFormP
   );
 }
 
+/** Reasons after which the hive went with the bees. */
+const WENT_ALONG: ReadonlySet<EndReason> = new Set(["sold", "given", "stolen"]);
+const REASONS = ["died", "absconded", "sold", "given", "stolen", "destroyed", "other"] as const satisfies EndReason[];
+
 export function EndColonyForm({ data, colonyId, at, onSave, busy }: ChangeFormProps) {
   const t = useTranslations("gear.end");
+  const releases = useTranslations("gear.release");
   const colony = data.hive.colonies.find((c) => c.id === colonyId)!;
   const parts = stackParts(data.hive, colonyId);
   const text = usePartText();
-  const [reason, setReason] = useState<"died" | "swarmed" | "sold" | null>(null);
-  const [to, setTo] = useState<ReleasedStatus>("cleaning");
+  const [reason, setReason] = useState<(typeof REASONS)[number] | null>(null);
+  const [picked, setPicked] = useState<ReleasedStatus | null>(null);
+  const [registration, setRegistration] = useState("");
   const [note, setNote] = useState("");
-  const changes: Change[] = reason ? [{ type: "colony.ended", colonyId, data: { reason, to, note: note.trim() || null } }] : [];
+  const along = reason !== null && WENT_ALONG.has(reason);
+  const to = picked ?? (along || reason === "destroyed" ? "retired" : "cleaning");
+  const handedOver = reason === "sold" || reason === "given";
+  const changes: Change[] = reason
+    ? [{ type: "colony.ended", colonyId, data: { reason, to, ...(handedOver ? { newKeeperRegistration: registration.trim() || null } : {}), note: note.trim() || null } }]
+    : [];
   const { problem } = previewEvents(data, toEvents(changes, at));
+  const missing = !reason ? t("choose") : reason === "sold" && !registration.trim() ? t("registrationMissing") : null;
   return (
     <>
       <p>{t("hint", { name: colony.name })}</p>
       <Card>
-        <Choice label={t("reason")} options={(["died", "swarmed", "sold"] as const).map((r) => ({ value: r, label: t(r) }))} value={reason} onChange={setReason} />
-        {reason === "swarmed" && <p className="text-sm text-muted-foreground">{t("swarmedHint")}</p>}
+        <Choice
+          label={t("reason")}
+          columns={2}
+          options={REASONS.map((r) => ({ value: r, label: t(r) }))}
+          value={reason}
+          onChange={(next) => {
+            setReason(next);
+            setPicked(null);
+          }}
+        />
+        {reason === "absconded" && <p className="text-sm text-muted-foreground">{t("abscondedHint")}</p>}
+        {handedOver && (
+          <TextField label={t("registration")} hint={t(reason === "sold" ? "registrationHint" : "registrationOptional")} value={registration} maxLength={40} onChange={setRegistration} />
+        )}
       </Card>
-      {parts.length > 0 && (
+      {reason && parts.length > 0 && (
         <Card>
-          <ReleaseChoice label={t("goTo", { parts: parts.toReversed().map((p) => text.name(p.asset)).join(", ") })} value={to} onChange={setTo} />
+          <Choice
+            label={t("goTo", { parts: parts.toReversed().map((p) => text.name(p.asset)).join(", ") })}
+            options={(["storage", "cleaning", "retired"] as const).map((v) => ({ value: v, label: v === "retired" && along ? t("wentAlong") : releases(v) }))}
+            value={to}
+            onChange={setPicked}
+          />
         </Card>
       )}
       <Card>
         <NoteField label={t("note")} value={note} onChange={setNote} />
       </Card>
-      <SaveButton label={t("save", { name: colony.name })} missing={reason ? null : t("choose")} problem={problem} busy={busy} onSave={() => onSave(changes)} />
+      <SaveButton label={t("save", { name: colony.name })} missing={missing} problem={problem} busy={busy} onSave={() => onSave(changes)} />
     </>
   );
 }

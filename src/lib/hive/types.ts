@@ -23,7 +23,9 @@ export type ReleasedStatus = Exclude<AssetStatus, "use">;
 export type Role = "brood" | "honey";
 export type QueenOrigin = "reared" | "bought" | "swarm" | "unknown";
 export type Mating = "open" | "station" | "instrumental";
-export type EndReason = "died" | "swarmed" | "sold" | "combined";
+/** Why a colony can be ended. "swarmed" is what "absconded" was called before. */
+export const END_REASONS = ["died", "absconded", "sold", "given", "stolen", "destroyed", "other", "swarmed"] as const;
+export type EndReason = (typeof END_REASONS)[number] | "combined";
 
 export interface ColonyRow {
   id: string;
@@ -36,6 +38,8 @@ export interface ColonyRow {
   endedAt: string | null;
   endReason: EndReason | null;
   combinedIntoId: string | null;
+  /** The beekeeper registration number of whoever took it over. */
+  newKeeperRegistration: string | null;
   /** When each edited field was last changed, so a change that arrives late does not undo a newer one. */
   changedAt?: Record<string, string>;
 }

@@ -18,6 +18,7 @@ const colony: ColonyRow = {
   endedAt: null,
   endReason: null,
   combinedIntoId: null,
+  newKeeperRegistration: null,
 };
 const site: SiteRow = {
   id: "home",

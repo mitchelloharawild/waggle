@@ -142,20 +142,21 @@ model HiveType {
 }
 
 model Colony {
-  id               String    @id @default(cuid())
-  groupId          String
-  siteId           String?
-  name             String
-  typeId           String
-  inspectEveryDays Int? // replaces the stage interval
-  parentId         String? // the colony it was split from, or whose swarm it was
-  startedAt        DateTime
-  endedAt          DateTime?
-  endReason        String? // died | swarmed | sold | combined
-  combinedIntoId   String?
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
-  changedAt        Json? // { field: time of its last change }
+  id                    String    @id @default(cuid())
+  groupId               String
+  siteId                String?
+  name                  String
+  typeId                String
+  inspectEveryDays      Int? // replaces the stage interval
+  parentId              String? // the colony it was split from, or whose swarm it was
+  startedAt             DateTime
+  endedAt               DateTime?
+  endReason             String? // END_REASONS in src/lib/hive/types.ts, or combined
+  combinedIntoId        String?
+  newKeeperRegistration String? // of whoever bought it or was given it
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  changedAt             Json? // { field: time of its last change }
 
   group        Group               @relation(fields: [groupId], references: [id], onDelete: Cascade)
   site         Site?               @relation(fields: [siteId], references: [id], onDelete: SetNull)

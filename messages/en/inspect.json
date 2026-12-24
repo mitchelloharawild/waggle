@@ -30,13 +30,15 @@
     "never": "Never inspected",
     "start": "Start inspection",
     "continue": "Continue inspection",
-    "ended": "{reason, select, died {Died} swarmed {Swarmed} sold {Sold} combined {Combined with another colony} other {Ended}} {date}",
+    "ended": "{reason} {date}",
     "last": "Last inspection",
     "noInspections": "None yet. Start the first one above.",
     "notCheckedThen": "Not checked that day",
     "details": "Details",
     "history": "History",
-    "change": "Change the hive"
+    "change": "Change the hive",
+    "endReason": "{reason, select, died {Died} absconded {Absconded} swarmed {Absconded} sold {Sold} given {Given away} stolen {Stolen} destroyed {Destroyed} combined {Combined with another colony} other {Ended}}",
+    "newKeeper": "New beekeeper's registration: {number}"
   },
   "check": {
     "title": "Check today",
@@ -181,7 +183,8 @@
     "offline": "Not on this phone",
     "offlineHint": "Older inspections need reception. Try again when you have some.",
     "refused": "Not accepted",
-    "retry": "Try again"
+    "retry": "Try again",
+    "ended": "Colony ended"
   },
   "edit": {
     "title": "Edit {name} inspection",
@@ -221,7 +224,7 @@
     "combined": "Combined into {colony}",
     "swarmed": "Swarmed",
     "swarmCaught": "Swarmed. Caught as {colony}",
-    "ended": "{reason, select, died {Colony died} swarmed {Every bee left} other {Sold}}",
+    "ended": "{reason, select, died {Colony died} absconded {Every bee left} swarmed {Every bee left} sold {Sold} given {Given away} stolen {Stolen} destroyed {Destroyed} other {Colony ended}}",
     "siteMoved": "Moved to {site}",
     "noSite": "no site",
     "boxAdded": "Added {part}",
@@ -243,7 +246,8 @@
     "otherColony": "another colony",
     "otherQueen": "another queen",
     "someTreatment": "a treatment",
-    "other": "Hive changed"
+    "other": "Hive changed",
+    "endedTo": "{ended}, to beekeeper {number}"
   },
   "queen": {
     "title": "Queen",

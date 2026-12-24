@@ -38,8 +38,11 @@ export function useEventText(after?: Snapshot) {
         return t("combined", { colony: colony(event.data.intoColonyId) });
       case "colony.swarmed":
         return event.data.caught ? t("swarmCaught", { colony: event.data.caught.colony.name }) : t("swarmed");
-      case "colony.ended":
-        return t("ended", { reason: event.data.reason });
+      case "colony.ended": {
+        const ended = t("ended", { reason: event.data.reason });
+        const number = event.data.newKeeperRegistration;
+        return number ? t("endedTo", { ended, number }) : ended;
+      }
       case "site.moved":
         return t("siteMoved", { site: sites.find((s) => s.id === event.data.siteId)?.name ?? t("noSite") });
       case "box.added":

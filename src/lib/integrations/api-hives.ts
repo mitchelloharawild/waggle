@@ -30,6 +30,7 @@ function presentColony(data: Snapshot, colony: ColonyRow, visit: ColonyVisit | u
     startedAt: colony.startedAt,
     endedAt: colony.endedAt,
     endReason: colony.endReason,
+    newKeeperRegistration: colony.newKeeperRegistration,
     lastInspectedAt: data.inspections[colony.id]?.inspectedAt ?? null,
     due: visit?.due.date ? { date: visit.due.date, reason: visit.due.reason, overdueDays: visit.due.overdueDays } : null,
     recommendedDay: visit?.recommendation?.kind === "day" ? visit.recommendation.date : null,

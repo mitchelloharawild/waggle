@@ -47,6 +47,7 @@ export function Line({ label, children, problem }: { label: string; children: Re
 
 function SavedScreen({ inspection, colony }: { inspection: InspectionView; colony: ColonyRow }) {
   const t = useTranslations("inspect.saved");
+  const reasons = useTranslations("inspect.colony");
   const { data, waiting } = useHive();
   const now = useNow();
   const status = colonyStatus(data, colony, now);
@@ -61,7 +62,7 @@ function SavedScreen({ inspection, colony }: { inspection: InspectionView; colon
     return question && a !== text.text(question, to) ? [{ question, line: question.kind === "varroa" ? text.text(question, to) : t("fromTo", { from: a, to: b }) }] : [];
   });
   const gear = useGearChanges(inspection);
-  const progress = status.site && siteProgress(data, status.site, now);
+  const progress = !colony.endedAt && status.site && siteProgress(data, status.site, now);
   return (
     <div className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-3.5 px-4 pt-12 pb-24">
       <svg aria-hidden viewBox="0 0 92 92" width={92} height={92} className="self-center">
@@ -85,7 +86,13 @@ function SavedScreen({ inspection, colony }: { inspection: InspectionView; colon
             </Line>
           ))}
           {since && changed.length === 0 && gear.length === 0 && <div>{t("noChanges")}</div>}
-          {status.due.date && <Line label={t("nextInspection")}>{status.due.overdueDays > 0 ? t("overdueNow", { reason: status.due.reason }) : t("about", { date: dates.plainDay(status.due.date) })}</Line>}
+          {colony.endedAt && (
+            <Line label={t("ended")}>
+              {reasons("endReason", { reason: colony.endReason ?? "other" })}
+              {colony.newKeeperRegistration && <span className="block text-sm font-normal">{reasons("newKeeper", { number: colony.newKeeperRegistration })}</span>}
+            </Line>
+          )}
+          {!colony.endedAt && status.due.date && <Line label={t("nextInspection")}>{status.due.overdueDays > 0 ? t("overdueNow", { reason: status.due.reason }) : t("about", { date: dates.plainDay(status.due.date) })}</Line>}
         </dl>
       </Card>
       <AppLink href={`${base}/scan`} className={action()}>

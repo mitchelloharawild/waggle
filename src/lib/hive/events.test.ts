@@ -144,6 +144,11 @@ describe("split, combine and end", () => {
     expect(joined.queens.find((q) => q.id === "q-wattle")?.endedAt).toBe(at(30));
   });
 
+  it("keeps who took over a colony that was sold", () => {
+    const s = send(hive(), "colony.ended", 30, "banksia", { reason: "sold", to: "retired", newKeeperRegistration: " V1234 " }).state;
+    expect(s.colonies[0]).toMatchObject({ endReason: "sold", newKeeperRegistration: "V1234", endedAt: at(30) });
+  });
+
   it("refuses changes to an ended colony, but accepts a record from before it ended", () => {
     const s = send(hive(), "colony.ended", 30, "banksia", { reason: "died", to: "cleaning" }).state;
     expect(stack(s, "banksia")).toEqual([]);

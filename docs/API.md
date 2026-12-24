@@ -44,7 +44,8 @@ Living colonies by name. `?ended=true` includes ended ones.
       "site": { "id": "cm…", "name": "Creek site" },   // or null
       "startedAt": "2026-10-02T03:10:00.000Z",
       "endedAt": null,
-      "endReason": null,                                // died, swarmed, sold, combined
+      "endReason": null,                                // died, absconded, sold, given, stolen, destroyed, other, combined, or swarmed for older ones
+      "newKeeperRegistration": null,                    // of who bought it or was given it
       "lastInspectedAt": "2026-11-28T03:10:00.000Z",
       "due": { "date": "2026-12-05", "reason": "followUp", "overdueDays": 17 },
       "recommendedDay": "2026-12-23",                   // null when no day is recommended
