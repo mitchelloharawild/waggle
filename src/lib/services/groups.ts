@@ -21,6 +21,14 @@ export const colourSchema = z
   .regex(/^#[0-9a-fA-F]{6}$/, "Expected #rrggbb")
   .nullish();
 
+/** zod: something short printed on labels. Empty means none. */
+export const labelTextSchema = z
+  .string()
+  .trim()
+  .max(20)
+  .nullish()
+  .transform((text) => (text === undefined ? undefined : text || null));
+
 /** zod: input of createGroup(). */
 export const createGroupInput = z.object({
   name: z.string().trim().min(1).max(80),
@@ -37,6 +45,8 @@ export const updateGroupInput = z.object({
   name: z.string().trim().min(1).max(80).optional(),
   timezone: timezoneSchema.optional(),
   joinFromTag: z.boolean().optional(),
+  contactPhone: labelTextSchema,
+  registration: labelTextSchema,
 });
 
 /** A group as sent to clients: never includes the PIN hash. */

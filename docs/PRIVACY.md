@@ -9,6 +9,7 @@ someone else runs, that person can read what is stored there.
 | What | Why |
 |---|---|
 | The group: its name, the names people chose, sites, colonies, queens, boxes, tags, inspections, treatments and notes | These are your records |
+| Your phone number and beekeeper registration number, if you enter them in Settings | To print them on labels, where anyone at the hive can read them |
 | The registration number of a beekeeper you sold or gave a colony to, if you enter it | To show who has the colony now |
 | The location of a site, rounded to 0.1 degrees (about 11 km) | For the forecast and the seasons. You can leave it out |
 | Photos you add, without the location and other details a camera puts in the file | To show them with the record they belong to |

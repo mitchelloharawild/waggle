@@ -156,7 +156,7 @@ export function GroupSettings() {
   return (
     <div className="flex flex-col gap-4">
       {locked && <UnlockCard onUnlock={setPin} />}
-      <GeneralSettings key={`${group.name}|${group.timezone}|${group.joinFromTag}`} pin={pin} locked={locked} onPinRejected={onPinRejected} />
+      <GeneralSettings key={`${group.name}|${group.timezone}|${group.joinFromTag}|${group.contactPhone}|${group.registration}`} pin={pin} locked={locked} onPinRejected={onPinRejected} />
       <PinSettings pin={pin} locked={locked} onPinChange={setPin} />
     </div>
   );
@@ -244,12 +244,16 @@ function GeneralSettings({
     name: group.name,
     timezone: group.timezone,
     joinFromTag: group.joinFromTag,
+    contactPhone: group.contactPhone ?? "",
+    registration: group.registration ?? "",
   });
   const update = useMutation(trpc.groups.update.mutationOptions());
   const dirty =
     f.name.trim() !== group.name ||
     f.timezone !== group.timezone ||
-    f.joinFromTag !== group.joinFromTag;
+    f.joinFromTag !== group.joinFromTag ||
+    f.contactPhone.trim() !== (group.contactPhone ?? "") ||
+    f.registration.trim() !== (group.registration ?? "");
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -262,6 +266,8 @@ function GeneralSettings({
           name: f.name.trim(),
           timezone: f.timezone,
           joinFromTag: f.joinFromTag,
+          contactPhone: f.contactPhone,
+          registration: f.registration,
         },
       });
       await store.refresh();
@@ -291,6 +297,37 @@ function GeneralSettings({
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="group-tz">{t("timezone")}</Label>
             <TimezoneSelect id="group-tz" value={f.timezone} onChange={(timezone) => setF({ ...f, timezone })} disabled={locked} />
+          </div>
+        </Section>
+        <Section title={t("labelsSection")}>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="group-phone">{t("contactPhone")}</Label>
+            <Input
+              id="group-phone"
+              type="tel"
+              value={f.contactPhone}
+              onChange={(e) => setF({ ...f, contactPhone: e.target.value })}
+              maxLength={20}
+              aria-describedby="group-phone-hint"
+              className="h-10"
+            />
+            <p id="group-phone-hint" className="text-xs text-muted-foreground">
+              {t("contactPhoneHint")}
+            </p>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="group-registration">{t("registration")}</Label>
+            <Input
+              id="group-registration"
+              value={f.registration}
+              onChange={(e) => setF({ ...f, registration: e.target.value })}
+              maxLength={20}
+              aria-describedby="group-registration-hint"
+              className="h-10"
+            />
+            <p id="group-registration-hint" className="text-xs text-muted-foreground">
+              {t("labelsHint")}
+            </p>
           </div>
         </Section>
         <Section title={t("tagsSection")}>

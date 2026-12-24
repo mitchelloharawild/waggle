@@ -23,15 +23,18 @@ datasource db {
 }
 
 model Group {
-  id          String    @id // nanoid; knowing it grants full access
-  name        String
-  timezone    String    @default("UTC")
+  id           String    @id // nanoid; knowing it grants full access
+  name         String
+  timezone     String    @default("UTC")
   // Whether an unknown device may pick an identity from a tag scan.
-  joinFromTag Boolean   @default(false)
-  settingsPin String? // optional scrypt-hashed PIN protecting group settings (see src/lib/ids.ts)
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
-  deletedAt   DateTime? // soft delete; purged by cron
+  joinFromTag  Boolean   @default(false)
+  // Printed on labels, for whoever finds a problem with a hive.
+  contactPhone String?
+  registration String? // the beekeeper's own registration number
+  settingsPin  String? // optional scrypt-hashed PIN protecting group settings (see src/lib/ids.ts)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime? // soft delete; purged by cron
 
   members    Member[]
   sites      Site[]

@@ -107,6 +107,8 @@ export async function buildSnapshot(groupId: string, now = new Date()): Promise<
       name: group.name,
       timezone: group.timezone,
       joinFromTag: group.joinFromTag,
+      contactPhone: group.contactPhone,
+      registration: group.registration,
       hasSettingsPin: Boolean(group.settingsPin),
     },
     members: toWire(members),

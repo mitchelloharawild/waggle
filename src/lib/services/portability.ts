@@ -18,7 +18,7 @@ import { DomainError } from "@/lib/errors";
 import { ASSET_KINDS, ASSET_STATUSES, DEPTHS, END_REASONS, HIVE_DRAWINGS } from "@/lib/hive/types";
 import { STAGES } from "@/lib/hive/schedule";
 import { isPlausibleTagToken, newGroupId, newTagToken } from "@/lib/ids";
-import { colourSchema, memberNameSchema, requireGroup, timezoneSchema } from "@/lib/services/groups";
+import { colourSchema, labelTextSchema, memberNameSchema, requireGroup, timezoneSchema } from "@/lib/services/groups";
 import { exportPhotos } from "@/lib/services/photos";
 import { toWire } from "@/lib/services/hive";
 import { goodDaySchema } from "@/lib/services/sites";
@@ -252,7 +252,7 @@ export const groupExportSchema = z.object({
   format: z.literal(GROUP_EXPORT_FORMAT),
   version: z.literal(GROUP_EXPORT_VERSION),
   exportedAt: date,
-  group: z.object({ name: z.string().trim().min(1).max(80), timezone: timezoneSchema, joinFromTag: z.boolean() }),
+  group: z.object({ name: z.string().trim().min(1).max(80), timezone: timezoneSchema, joinFromTag: z.boolean(), contactPhone: labelTextSchema, registration: labelTextSchema }),
   ...(Object.fromEntries(NAMES.map((n) => [n, z.array(TABLES[n].row).max(MAX_ROWS)])) as {
     [K in TableName]: z.ZodArray<(typeof TABLES)[K]["row"]>;
   }),
@@ -336,7 +336,7 @@ export async function exportGroup(groupId: string, opts: { photos?: boolean } = 
     format: GROUP_EXPORT_FORMAT,
     version: GROUP_EXPORT_VERSION,
     exportedAt: new Date().toISOString(),
-    group: { name: group.name, timezone: group.timezone, joinFromTag: group.joinFromTag },
+    group: { name: group.name, timezone: group.timezone, joinFromTag: group.joinFromTag, contactPhone: group.contactPhone, registration: group.registration },
     ...tables,
     ...(opts.photos && env().PHOTOS_ENABLED ? { photos: await exportPhotos(groupId) } : {}),
   } as unknown as GroupExport;

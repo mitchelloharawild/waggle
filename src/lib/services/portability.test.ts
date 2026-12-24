@@ -57,8 +57,11 @@ describe("group export and import", () => {
     resetEnvCache();
     const doc = JSON.parse(JSON.stringify(await exportGroup(demo.groupId)));
     doc.group.joinFromTag = true;
+    doc.group.contactPhone = " 0400 000 000 ";
+    // A file from before there was one.
+    delete doc.group.registration;
     const { id } = await importGroup(doc, {}, "one");
-    expect((await prisma.group.findUniqueOrThrow({ where: { id } })).joinFromTag).toBe(false);
+    expect(await prisma.group.findUniqueOrThrow({ where: { id } })).toMatchObject({ joinFromTag: false, contactPhone: "0400 000 000", registration: null });
     doc.sites.push(...Array.from({ length: 30 }, (_, i) => ({ ...doc.sites[0], id: `far-${i}`, lat: -30 - i / 5, lon: 120 })));
     await expect(importGroup(doc, {}, "two")).rejects.toMatchObject({ reason: "TOO_MANY_PLACES" });
   });

@@ -249,7 +249,16 @@ export const SNAPSHOT_VERSION = 2;
 export interface Snapshot {
   version: typeof SNAPSHOT_VERSION;
   generatedAt: string;
-  group: { id: string; name: string; timezone: string; joinFromTag: boolean; hasSettingsPin: boolean };
+  group: {
+    id: string;
+    name: string;
+    timezone: string;
+    joinFromTag: boolean;
+    hasSettingsPin: boolean;
+    /** Printed on labels. Missing from a copy made before there were any. */
+    contactPhone?: string | null;
+    registration?: string | null;
+  };
   members: MemberRow[];
   sites: SiteRow[];
   types: HiveTypeRow[];
