@@ -31,8 +31,8 @@ function followUpAnswers(data: VisitData, colonyId: string): ColonyVisit["follow
   });
 }
 
-/** Work out one colony's visit, without looking at its neighbours. */
-export function colonyVisit(data: VisitData, colony: ColonyRow, today: string): ColonyVisit {
+/** Work out one colony's visit, without looking at its neighbours. `hour` is the local hour now. */
+export function colonyVisit(data: VisitData, colony: ColonyRow, today: string, hour = 0): ColonyVisit {
   const site = data.sites.find((s) => s.id === colony.siteId) ?? null;
   const type = data.types.find((t) => t.id === colony.typeId);
   const timezone = site?.timezone ?? data.group.timezone;
@@ -52,16 +52,16 @@ export function colonyVisit(data: VisitData, colony: ColonyRow, today: string): 
     lastTested: lastTest ? localDay(lastTest.at, timezone) : null,
   };
   const due = dueDate(input);
-  const recommendation = due.date && site ? recommendDay(due.date, today, site.forecast?.days ?? null, site.goodDay) : null;
+  const recommendation = due.date && site ? recommendDay(due.date, today, site.forecast?.days ?? null, site.goodDay, hour) : null;
   const visitDay = recommendation?.kind === "day" ? recommendation.date : due.date && due.date > today ? due.date : today;
   return { colony, due, followUp, recommendation, shareDay: null, testDue: Boolean(varroaDue({ ...input, today: visitDay })?.testNow) };
 }
 
 /** Every living colony of a site, the next visit first. `null` lists colonies without a site. */
-export function siteVisits(data: VisitData, site: Pick<SiteRow, "id"> | null, today: string): ColonyVisit[] {
+export function siteVisits(data: VisitData, site: Pick<SiteRow, "id"> | null, today: string, hour = 0): ColonyVisit[] {
   const visits = data.hive.colonies
     .filter((c) => !c.endedAt && c.siteId === (site?.id ?? null))
-    .map((colony) => colonyVisit(data, colony, today));
+    .map((colony) => colonyVisit(data, colony, today, hour));
   const shared = combineVisits(
     visits.flatMap((v) => (v.due.date && v.recommendation ? [{ colonyId: v.colony.id, due: v.due.date, recommendation: v.recommendation }] : [])),
   );

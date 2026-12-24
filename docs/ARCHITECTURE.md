@@ -210,7 +210,7 @@ The hours from 2 after sunrise to 1.5 before sunset are kept (`inspectHours`), o
 middle 3 of a short day, not a daily total. `judgeDay` calls a day
 good when 3 hours in a row suit, so a shower at one end of the day or an overcast
 sky does not rule it out. An hour is wet above the site's chance of rain, or from
-0.5 mm.
+0.5 mm. Today counts only the hours still to come.
 
 `sites.suggestStages` turns ten years of daily highs into suggested seasons.
 

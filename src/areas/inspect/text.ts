@@ -36,6 +36,8 @@ export function useDates(timeZone: string) {
       if (day === addDays(today, 1)) return t("tomorrow");
       return t("weekday", words(noon(day), "UTC"));
     },
+    /** A local day with its weekday: "Thu 24 Dec". */
+    weekday: (day: string) => t("weekday", words(noon(day), "UTC")),
     /** A local day without its weekday: "12 Jan". */
     plainDay: (day: string) => words(noon(day), "UTC").date,
     /** "12 min ago" */

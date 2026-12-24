@@ -1,9 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
+import { fromLocalInput, localDay } from "../src/lib/time";
 import { join, seedGroup, type Seeded } from "./seed";
 
 const colonyPath = (seeded: Seeded, name: string) => `/groups/${seeded.groupId}/colonies/${seeded.colonies[name]}`;
 const row = (page: Page, name: string) => page.getByRole("group", { name, exact: true });
 const section = (page: Page, name: string) => page.getByRole("button", { name: new RegExp(`^${name}`), expanded: false });
+
+/** Today in Melbourne, at an hour. */
+const atHour = (hour: number) => fromLocalInput(`${localDay(new Date(), "Australia/Melbourne")}T${String(hour).padStart(2, "0")}:00`, "Australia/Melbourne")!;
 
 interface Saved {
   inspectedAt: string;
@@ -23,6 +27,7 @@ async function onServer(page: Page, seeded: Seeded): Promise<Saved> {
 test("the colony screen shows what to check, and no empty sensor areas", async ({ page }, info) => {
   const seeded = await seedGroup();
   await join(page, seeded);
+  await page.clock.setFixedTime(atHour(9));
   await page.goto(`/t/${seeded.tags["014"]}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Banksia");
   await expect(page.getByText("Scanned Deep 014")).toBeVisible();
@@ -31,15 +36,22 @@ test("the colony screen shows what to check, and no empty sensor areas", async (
   await expect(check).toContainText("Up from low. First seen");
   await expect(check).toContainText("Varroa test 8 days overdue");
   await expect(check).toContainText("Bring a beetle trap for the top box");
-  await expect(page.getByText("Good day to inspect.")).toBeVisible();
-  await expect(page.getByText(/Inspection due today\.|Inspection .* overdue\./)).toBeVisible();
-  await expect(page.getByText("Best day: today, 8:00 to 19:00.")).toBeVisible();
+  await expect(page.getByText("Good day to inspect")).toBeVisible();
+  await expect(page.getByText("9:00 to 19:00, 24 °C")).toBeVisible();
+  // It is the test that is overdue, not the inspection.
+  await expect(page.getByText(/Inspection .* overdue/)).toHaveCount(0);
   const sensors = page.getByRole("region", { name: "Sensors" });
   await expect(sensors).toContainText("41.2 kg");
   await expect(sensors).toContainText("61%");
   await expect(sensors).toContainText("Weight up 3.4 kg since the last inspection");
   await page.screenshot({ path: info.outputPath("colony.png"), fullPage: true });
   await expect(page.getByRole("link", { name: "Edit hive" })).toHaveAttribute("href", `${colonyPath(seeded, "banksia")}/edit`);
+
+  // In the evening the next good day is another one.
+  await page.clock.setFixedTime(atHour(20));
+  await page.reload();
+  await expect(page.getByText("Next good day: tomorrow")).toBeVisible();
+  await expect(page.getByText("Good day to inspect")).toHaveCount(0);
 
   await page.goto(colonyPath(seeded, "wattle"));
   await expect(sensors).toContainText("34.9 °C");

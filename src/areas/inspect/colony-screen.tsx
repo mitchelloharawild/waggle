@@ -1,6 +1,7 @@
 "use client";
 
 /** One colony: what to check today, the hive, sensors and the last inspection. */
+import { ChevronRightIcon } from "lucide-react";
 import { useNow, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { AppLink, useLocation } from "@/components/app/navigation";
@@ -64,8 +65,8 @@ function Colony({ colony }: { colony: ColonyRow }) {
         </Card>
       ) : (
         <>
+          <NextVisit status={status} />
           <CheckToday status={status} base={base} />
-          <DueLines status={status} />
           <AppLink href={`${base}/inspect${scanned ? `?scanned=${scanned.id}` : ""}`} className={action()}>
             {drafted ? t("continue") : t("start")}
           </AppLink>
@@ -151,39 +152,57 @@ function CheckToday({ status, base }: { status: ColonyStatus; base: string }) {
   );
 }
 
-/** Whether today suits, when the colony is due and which day is best. */
-function DueLines({ status }: { status: ColonyStatus }) {
+/** The next good time to open the hive and what is due, leading to the forecast. */
+function NextVisit({ status }: { status: ColonyStatus }) {
   const t = useTranslations("inspect.due");
+  const { data } = useHive();
   const dates = useDates(status.timezone);
-  const { due, recommendation, weather, nextGoodDay, site } = status;
+  const { due, recommendation, weather, nextGoodDay, today } = status;
+  const good =
+    weather?.from != null && weather.to !== null
+      ? { date: today, title: t("goodToday"), hours: t("hours", { from: weather.from, to: weather.to, high: Math.round(weather.high) }) }
+      : nextGoodDay
+        ? {
+            date: nextGoodDay.date,
+            title: t("next", { day: dates.day(nextGoodDay.date) }),
+            hours: t("hoursOn", { date: dates.weekday(nextGoodDay.date), from: nextGoodDay.from, to: nextGoodDay.to, high: Math.round(nextGoodDay.high) }),
+          }
+        : null;
+  const overdue = due.overdueDays > 0;
+  // An overdue test is named under Check today.
   const dueText = !due.date
     ? t("shut")
-    : due.reason === "never"
-      ? t("now")
-      : due.overdueDays > 0
-        ? t("overdue", { days: due.overdueDays })
-        : t("on", { date: dates.day(due.date), today: due.date === status.today ? "yes" : "no" });
+    : due.reason === "varroa"
+      ? null
+      : due.reason === "never"
+        ? t("now")
+        : overdue
+          ? t("overdue", { days: due.overdueDays })
+          : t("on", { date: dates.day(due.date), today: due.date === today ? "yes" : "no" });
   const best =
-    recommendation?.kind === "day"
+    recommendation?.kind === "day" && recommendation.date !== good?.date
       ? t("best", { day: dates.day(recommendation.date), from: recommendation.from, to: recommendation.to })
-      : recommendation
-        ? t(recommendation.kind)
-        : null;
+      : null;
   return (
-    <div className="flex flex-col gap-1">
-      {weather && !status.shut && (
-        <p>
-          <strong>{weather.verdict === "good" ? t("goodToday") : nextGoodDay ? t("better", { day: dates.day(nextGoodDay) }) : t("notToday")}</strong>{" "}
-          {weather.from !== null && weather.to !== null
-            ? t("weather", { from: weather.from, to: weather.to, high: Math.round(weather.high), wind: Math.round(weather.wind) })
-            : t("todayIs", { verdict: weather.verdict, high: Math.round(weather.high), wind: Math.round(weather.wind) })}
-        </p>
-      )}
-      <p>
-        <strong>{dueText}</strong> {best}
-      </p>
-      {weather && site?.forecast && <p className="text-sm text-muted-foreground">{t("source", { age: dates.ago(site.forecast.fetchedAt) })}</p>}
-    </div>
+    <AppLink href={`/groups/${data.group.id}/timing`} className="flex items-center gap-3 rounded-[14px] border bg-card p-4 no-underline">
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        {!status.shut && good && (
+          <span>
+            <strong className="block text-lg leading-snug">{good.title}</strong>
+            {good.hours}
+          </span>
+        )}
+        {!status.shut && !good && weather && <strong className="text-lg leading-snug">{t("noGoodDay")}</strong>}
+        {/* Nothing is known without a site, or while only a test is overdue. */}
+        {!good && !weather && !dueText && !best && <strong>{t("forecast")}</strong>}
+        {(dueText || best) && (
+          <span>
+            {dueText && <span className={cn(overdue && "font-bold text-problem")}>{dueText}</span>} {best}
+          </span>
+        )}
+      </span>
+      <ChevronRightIcon aria-hidden className="size-5 flex-none text-muted-foreground" />
+    </AppLink>
   );
 }
 

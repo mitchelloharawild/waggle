@@ -91,8 +91,16 @@ describe("colonyStatus", () => {
     ];
     const status = colonyStatus(snapshot(null, { forecast: { days, fetchedAt: NOW.toISOString() } }), colony, NOW);
     expect(status.weather?.verdict).toBe("windy");
-    expect(status.nextGoodDay).toBe("2026-12-24");
+    expect(status.nextGoodDay).toMatchObject({ date: "2026-12-24", from: 10, to: 16 });
     expect(status.recommendation).toEqual({ kind: "day", date: "2026-12-24", from: 10, to: 16 });
+  });
+
+  it("leaves today out once too few of its hours are left", () => {
+    const days = [forecastDay("2026-12-22"), forecastDay("2026-12-23")];
+    const at = (time: string) => colonyStatus(snapshot(null, { forecast: { days, fetchedAt: NOW.toISOString() } }), colony, new Date(time));
+    // 13:00 and 14:00 in Melbourne. Three hours are left, then two.
+    expect(at("2026-12-22T02:00:00.000Z")).toMatchObject({ weather: { verdict: "good", from: 13 }, recommendation: { date: "2026-12-22", from: 13, to: 16 } });
+    expect(at("2026-12-22T03:00:00.000Z")).toMatchObject({ weather: { verdict: "late", from: null }, recommendation: { date: "2026-12-23", from: 10 } });
   });
 
   it("works for a colony without a site", () => {

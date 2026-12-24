@@ -11,11 +11,14 @@ import type { ColonyRow, Snapshot } from "@/lib/hive/types";
 import { siteVisits, type ColonyVisit } from "@/lib/hive/visits";
 import { resolveApiMember } from "@/lib/integrations/api-members";
 import { saveInspection } from "@/lib/services/inspections";
-import { localDay } from "@/lib/time";
+import { localDay, localHour } from "@/lib/time";
 
 /** The visits of every living colony, by colony id. */
 function visitsById(data: Snapshot, now: Date): Map<string, ColonyVisit> {
-  const visits = [null, ...data.sites].flatMap((site) => siteVisits(data, site, localDay(now, site?.timezone ?? data.group.timezone)));
+  const visits = [null, ...data.sites].flatMap((site) => {
+    const timezone = site?.timezone ?? data.group.timezone;
+    return siteVisits(data, site, localDay(now, timezone), localHour(now, timezone));
+  });
   return new Map(visits.map((v) => [v.colony.id, v]));
 }
 

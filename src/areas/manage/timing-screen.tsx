@@ -21,13 +21,13 @@ export function TimingScreen() {
   const group = useGroup();
   const { data } = useHive();
   const format = useFormatter();
-  const { today, full, dayMonth } = useDays();
+  const { today, hour, full, dayMonth } = useDays();
   const root = `/groups/${group.id}`;
 
   const sites = data.sites
-    .map((site) => ({ site, today: today(site.timezone), visits: siteVisits(data, site, today(site.timezone)) }))
+    .map((site) => ({ site, today: today(site.timezone), visits: siteVisits(data, site, today(site.timezone), hour(site.timezone)) }))
     .filter(({ site, visits }) => !site.archivedAt || visits.length > 0);
-  const homeless = siteVisits(data, null, today(group.timezone));
+  const homeless = siteVisits(data, null, today(group.timezone), hour(group.timezone));
 
   const oldest = sites
     .filter(({ site, today }) => site.forecast?.days.some((d) => d.date >= today))
@@ -82,7 +82,7 @@ export function TimingScreen() {
 function Week({ site, today }: { site: SiteRow; today: string }) {
   const t = useTranslations("manage.timing");
   const group = useGroup();
-  const { weekday } = useDays();
+  const { weekday, hour } = useDays();
   const days = (site.forecast?.days ?? []).filter((d) => d.date >= today).slice(0, 7);
   if (site.lat === null) {
     return (
@@ -95,7 +95,7 @@ function Week({ site, today }: { site: SiteRow; today: string }) {
   return (
     <ol aria-label={t("forecastDays", { site: site.name })} className="grid grid-cols-7 gap-1">
       {days.map((day) => {
-        const { verdict, high, from, to } = judgeDay(day, site.goodDay);
+        const { verdict, high, from, to } = judgeDay(day, site.goodDay, day.date === today ? hour(site.timezone) : 0);
         return (
           <li
             key={day.date}

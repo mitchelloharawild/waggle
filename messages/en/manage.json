@@ -57,6 +57,7 @@
     "noColonies": "No colonies here yet.",
     "verdict": {
       "good": "Good",
+      "late": "Over",
       "rain": "Rain",
       "hot": "Hot",
       "cold": "Cold",

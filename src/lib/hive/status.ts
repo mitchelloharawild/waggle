@@ -1,5 +1,5 @@
 /** Where one colony stands today: what to check, when it is due and whether today suits. Worked out on read. */
-import { daysBetween, localDay, monthOf } from "@/lib/time";
+import { daysBetween, localDay, localHour, monthOf } from "@/lib/time";
 import { openIssues, questionsFor, type AnswerState, type Issue } from "./answers";
 import { DEFAULT_GOOD_DAY, judgeDay, stageOfMonth, type DayJudgement, type Due, type Recommendation } from "./schedule";
 import type { ColonyRow, HiveTypeRow, InspectionSummary, QuestionRow, SiteRow, Snapshot, TreatmentRow } from "./types";
@@ -21,10 +21,10 @@ export interface ColonyStatus {
   due: Due;
   /** Null without a site or a due date. */
   recommendation: Recommendation | null;
-  /** Today's weather, when the forecast covers it. */
+  /** What is left of today, when the forecast covers it. */
   weather: DayJudgement | null;
   /** The first good day after today in the forecast. */
-  nextGoodDay: string | null;
+  nextGoodDay: { date: string; from: number; to: number; high: number } | null;
   /** Hives are left shut in the stage today falls in. */
   shut: boolean;
   /** Treatments still in the hive that have a date to come out. */
@@ -37,12 +37,13 @@ export function colonyStatus(data: Snapshot, colony: ColonyRow, now: Date): Colo
   const type = data.types.find((t) => t.id === colony.typeId) ?? null;
   const timezone = site?.timezone ?? data.group.timezone;
   const today = localDay(now, timezone);
+  const hour = localHour(now, timezone);
   const questions = questionsFor(data.questions, colony.typeId);
   const states = data.answers[colony.id] ?? [];
   const last = data.inspections[colony.id] ?? null;
   const lastInspected = last && localDay(last.inspectedAt, timezone);
   const goodDay = site?.goodDay ?? DEFAULT_GOOD_DAY;
-  const { due, recommendation } = colonyVisit(data, colony, today);
+  const { due, recommendation } = colonyVisit(data, colony, today, hour);
   const forecast = site?.forecast?.days ?? [];
   const day = forecast.find((d) => d.date === today);
   return {
@@ -57,12 +58,14 @@ export function colonyStatus(data: Snapshot, colony: ColonyRow, now: Date): Colo
     issues: openIssues(questions, states),
     due,
     recommendation,
-    weather: day ? judgeDay(day, goodDay) : null,
+    weather: day ? judgeDay(day, goodDay, hour) : null,
     nextGoodDay:
       forecast
-        .filter((d) => d.date > today && judgeDay(d, goodDay).verdict === "good")
-        .map((d) => d.date)
-        .sort()[0] ?? null,
+        .flatMap((d) => {
+          const { from, to, high } = judgeDay(d, goodDay);
+          return d.date > today && from !== null && to !== null ? [{ date: d.date, from, to, high }] : [];
+        })
+        .sort((a, b) => a.date.localeCompare(b.date))[0] ?? null,
     shut: !type?.stingless && stageOfMonth(site?.stages ?? [], monthOf(today))?.everyDays === null,
     treatments: data.hive.treatments
       .filter((t) => t.colonyId === colony.id && t.removeBy && !t.removedAt)

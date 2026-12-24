@@ -26,13 +26,13 @@ export function ColoniesScreen() {
   const t = useTranslations("manage.home");
   const group = useGroup();
   const { data } = useHive();
-  const { today } = useDays();
+  const { today, hour } = useDays();
   const root = `/groups/${group.id}`;
 
   const sites = data.sites
-    .map((site) => ({ site: site as SiteRow | null, visits: siteVisits(data, site, today(site.timezone)) }))
+    .map((site) => ({ site: site as SiteRow | null, visits: siteVisits(data, site, today(site.timezone), hour(site.timezone)) }))
     .filter(({ site, visits }) => !site?.archivedAt || visits.length > 0);
-  const homeless = siteVisits(data, null, today(group.timezone));
+  const homeless = siteVisits(data, null, today(group.timezone), hour(group.timezone));
   const groups = homeless.length ? [...sites, { site: null, visits: homeless }] : sites;
   const visits = groups.flatMap((g) => g.visits);
   const attention = visits.filter((v) => v.due.overdueDays > 0 || openIssues(questionsFor(data.questions, v.colony.typeId), data.answers[v.colony.id] ?? []).length > 0);

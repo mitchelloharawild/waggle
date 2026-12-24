@@ -4,7 +4,7 @@
 import { useFormatter, useNow, useTranslations, type DateTimeFormatOptions } from "next-intl";
 import type { VarroaValue } from "@/lib/hive/answers";
 import type { QuestionRow } from "@/lib/hive/types";
-import { localDay } from "@/lib/time";
+import { localDay, localHour } from "@/lib/time";
 
 /** Local days as text, and today in any time zone. */
 export function useDays() {
@@ -16,6 +16,7 @@ export function useDays() {
   return {
     now,
     today: (timezone: string) => localDay(now, timezone),
+    hour: (timezone: string) => localHour(now, timezone),
     weekday: (d: string, length: "short" | "long" = "short") => at(d, { weekday: length }),
     month: (month: number, length: "short" | "narrow" | "long" = "short") => at(`2001-${String(month).padStart(2, "0")}-01`, { month: length }),
     dayMonth: (d: string) => t("dayMonth", { day: day(d), month: at(d, { month: "short" }) }),

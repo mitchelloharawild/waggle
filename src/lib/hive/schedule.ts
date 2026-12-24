@@ -53,7 +53,8 @@ export interface WeatherDay {
   hours: WeatherHour[];
 }
 
-export type DayVerdict = "good" | "rain" | "hot" | "cold" | "windy";
+/** `late`: a good day with too few of its hours left. */
+export type DayVerdict = "good" | "late" | "rain" | "hot" | "cold" | "windy";
 
 export interface DayJudgement {
   verdict: DayVerdict;
@@ -231,16 +232,19 @@ function longestRun(hours: WeatherHour[], passes: (h: WeatherHour) => boolean): 
   return best.length >= GOOD_HOURS ? best : [];
 }
 
-/** Whether a day has enough suitable hours to open a hive, or the first reason it does not. */
-export function judgeDay(day: WeatherDay, good: GoodDay): DayJudgement {
+/** Whether a day has enough suitable hours to open a hive, or the first reason it does not. `hour` is the local hour now, when the day is today. */
+export function judgeDay(day: WeatherDay, good: GoodDay, hour = 0): DayJudgement {
   const dry = (h: WeatherHour) => h.rain < WET_HOUR_MM && (h.chance ?? 0) <= good.maxRainChance;
   const mild = (h: WeatherHour) => dry(h) && h.temp <= good.maxHigh;
-  const suits = longestRun(day.hours, (h) => mild(h) && h.wind <= good.maxWind);
+  const suitable = (h: WeatherHour) => mild(h) && h.wind <= good.maxWind;
+  const whole = longestRun(day.hours, suitable);
+  const suits = longestRun(day.hours, (h) => h.hour >= hour && suitable(h));
   const warm = (hours: WeatherHour[]) => hours.some((h) => h.temp >= good.minHigh);
   const isGood = suits.length > 0 && warm(suits);
   const measured = isGood ? suits : day.hours;
   const verdict = (): DayVerdict => {
     if (isGood) return "good";
+    if (whole.length > 0 && warm(whole)) return "late";
     if (longestRun(day.hours, dry).length === 0) return "rain";
     const mildRun = longestRun(day.hours, mild);
     if (mildRun.length === 0) return "hot";
@@ -261,13 +265,13 @@ export type Recommendation =
   | { kind: "noGoodDay" }
   | { kind: "noForecast" };
 
-/** Pick a day for a due date from the forecast. */
-export function recommendDay(due: string, today: string, forecast: WeatherDay[] | null, good: GoodDay): Recommendation {
+/** Pick a day for a due date from the forecast. `hour` is the local hour now, so that a day nearly over is not picked. */
+export function recommendDay(due: string, today: string, forecast: WeatherDay[] | null, good: GoodDay, hour = 0): Recommendation {
   const days = (forecast ?? []).filter((d) => d.date >= today).sort((a, b) => a.date.localeCompare(b.date));
   if (days.length === 0) return { kind: "noForecast" };
   if (due > days[days.length - 1].date) return { kind: "tooFar" };
   const suits = days.flatMap((d) => {
-    const { from, to } = judgeDay(d, good);
+    const { from, to } = judgeDay(d, good, d.date === today ? hour : 0);
     return from !== null && to !== null && d.date >= addDays(due, -3) ? [{ kind: "day" as const, date: d.date, from, to }] : [];
   });
   if (suits.length === 0) return { kind: "noGoodDay" };
