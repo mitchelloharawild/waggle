@@ -7,20 +7,15 @@ import { useEffect, useRef, useState } from "react";
 import { SelectField, TextField } from "@/areas/gear/fields";
 import { action, CollapsedSection } from "@/components/hive/screen";
 import { Checkbox } from "@/components/ui/checkbox";
-import { drawLabel, labelBitmap, type LabelContent, type LabelSize } from "@/lib/labels/draw";
-import { placeLabel } from "@/lib/labels/layout";
+import { drawLabel, labelBitmap, useMeasure } from "@/lib/labels/draw";
+import { placeLabel, type LabelContent, type LabelSize } from "@/lib/labels/layout";
 import { printer } from "@/lib/labels/printer";
 import { LABEL_SIZES, MAX_SIDE, MIN_SIDE, printableSize, settingsFor, usePrinterSettings, widestLabel } from "@/lib/labels/settings";
 import { cn } from "@/lib/utils";
 import { useConnection, type Connection } from "./connection";
+import { useLabelContent, type PrintableTag } from "./label-content";
 
-export interface PhomemoTag {
-  id: string;
-  url: string;
-  code: string | null;
-}
-
-export function PhomemoLabels({ tags }: { tags: PhomemoTag[] }) {
+export function PhomemoLabels({ tags }: { tags: PrintableTag[] }) {
   const t = useTranslations("tags.phomemo");
   const print = useTranslations("tags.print");
   const connection = useConnection();
@@ -35,13 +30,15 @@ export function PhomemoLabels({ tags }: { tags: PhomemoTag[] }) {
 
   const { model, turned, darkness, speed, paperType } = setup;
   const size = printableSize(setup);
-  const contentOf = ({ url, code }: PhomemoTag): LabelContent => ({ url, code, hint: print("line"), blank: print("numberLine") });
-  // The addresses are all of one length, so one label speaks for all.
-  const placed = placeLabel(tags[0].url, size.width, size.height, size.dotsPerMm);
+  const contentOf = useLabelContent();
+  const measure = useMeasure();
+  // The addresses are all of one length, so the label with the longest number speaks for all.
+  const longest = tags.reduce((a, b) => ((b.asset?.code.length ?? 0) > (a.asset?.code.length ?? 0) ? b : a));
+  const placed = measure && placeLabel(contentOf(longest), size, measure);
   const left = tags.filter((tag) => !sent.has(tag.id));
   const next = left.length ? left : tags;
 
-  async function send(list: PhomemoTag[]) {
+  async function send(list: PrintableTag[]) {
     stop.current = false;
     setStopping(false);
     setEnded(null);
@@ -93,8 +90,8 @@ export function PhomemoLabels({ tags }: { tags: PhomemoTag[] }) {
   return (
     <>
       <PrinterSetup />
-      {!placed && <p className="font-bold text-problem">{t("tooSmall")}</p>}
-      {placed && !placed.area && <p className="font-bold text-problem">{t("noText")}</p>}
+      {measure && !placed && <p className="font-bold text-problem">{t("tooSmall")}</p>}
+      {placed && placed.missing !== "nothing" && <p className="font-bold text-problem">{t(placed.missing === "text" ? "noText" : "noDetails")}</p>}
       <p role="status" className={cn("font-bold", ended === "lost" && "text-problem", !ended && "sr-only")}>
         {ended && t(ended, { count: sent.size, total: tags.length })}
       </p>
@@ -130,7 +127,7 @@ export function PhomemoLabels({ tags }: { tags: PhomemoTag[] }) {
       {placed && (
         <section aria-label={print("preview")} className="flex flex-wrap justify-center gap-2 rounded-[14px] border bg-card p-3">
           {tags.map((tag) => (
-            <LabelPicture key={tag.id} content={contentOf(tag)} size={size} name={print("code", { code: tag.code ?? print("blank") })} />
+            <LabelPicture key={tag.id} content={contentOf(tag)} size={size} name={print("code", { code: tag.asset?.code ?? print("blank") })} />
           ))}
         </section>
       )}
@@ -139,12 +136,15 @@ export function PhomemoLabels({ tags }: { tags: PhomemoTag[] }) {
 }
 
 /** A label dot by dot, as it will be printed. */
-function LabelPicture({ content: { url, code, hint, blank }, size: { width, height, dotsPerMm }, name }: { content: LabelContent; size: LabelSize; name: string }) {
+function LabelPicture({ content, size, name }: { content: LabelContent; size: LabelSize; name: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const { width, height, dotsPerMm } = size;
+  /** In one piece, so it is drawn again only when something on it changes. */
+  const drawn = JSON.stringify([content, size]);
   useEffect(() => {
     // The size was checked before, so this fails only without a canvas.
-    void drawLabel(canvas.current!, { url, code, hint, blank }, { width, height, dotsPerMm }).catch(() => {});
-  }, [url, code, hint, blank, width, height, dotsPerMm]);
+    void drawLabel(canvas.current!, ...(JSON.parse(drawn) as [LabelContent, LabelSize])).catch(() => {});
+  }, [drawn]);
   return <canvas ref={canvas} data-label role="img" aria-label={name} width={width} height={height} className="h-auto max-w-full bg-white" style={{ width: `${width / dotsPerMm}mm` }} />;
 }
 

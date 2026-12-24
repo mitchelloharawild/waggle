@@ -13,10 +13,13 @@ import { NumberRow } from "@/components/hive/answer-row";
 import { action, Card, Screen } from "@/components/hive/screen";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useHive } from "@/lib/client/hive-store";
+import { darkRuns, useMeasure } from "@/lib/labels/draw";
+import { placeLabel } from "@/lib/labels/layout";
 import { webSerial } from "@/lib/labels/printer";
 import { usePrinterSettings } from "@/lib/labels/settings";
 import { cn } from "@/lib/utils";
 import { useTRPC } from "@/trpc/client";
+import { useLabelContent, type PrintableTag } from "./label-content";
 import { activeTags, untagged } from "./parts";
 import { PhomemoLabels } from "./phomemo";
 import { PinField } from "./pin-field";
@@ -123,10 +126,12 @@ const SIZES = ["sheet", "single"] as const;
 type Size = (typeof SIZES)[number];
 /** An A4 sheet of 21 labels, 63.5 by 38.1 mm (Avery L7160), or a roll of labels 57 by 32 mm. */
 const PER_SHEET = 21;
-const LABEL: Record<Size, React.CSSProperties> = {
-  sheet: { width: "63.5mm", height: "38.1mm" },
-  single: { width: "57mm", height: "32mm" },
+const LABEL: Record<Size, { widthMm: number; heightMm: number }> = {
+  sheet: { widthMm: 63.5, heightMm: 38.1 },
+  single: { widthMm: 57, heightMm: 32 },
 };
+/** Paper has no dots. These are as fine as those of the label printers, which the layout is made for. */
+const DOTS_PER_MM = 203 / 25.4;
 const PAGE: Record<Size, string> = { sheet: "size: A4 portrait; margin: 0", single: "size: 57mm 32mm; margin: 0" };
 
 function Labels({ ids }: { ids: string[] }) {
@@ -138,7 +143,7 @@ function Labels({ ids }: { ids: string[] }) {
   // Someone who connected a printer before most likely wants it again.
   const [size, setSize] = useState<Size | "phomemo">(serial && device ? "phomemo" : "sheet");
   const list = useQuery({ ...trpc.tags.printable.queryOptions({ groupId: data.group.id }), enabled: online });
-  const labels = ids.flatMap((id) => list.data?.find((x) => x.id === id && x.svg) ?? []);
+  const labels = ids.flatMap((id) => list.data?.find((x) => x.id === id) ?? []);
   return (
     <Screen title={t("ready", { count: labels.length || ids.length })} link={{ href: `/groups/${data.group.id}/tags`, label: t("allTags") }}>
       {labels.length === 0 ? (
@@ -152,8 +157,19 @@ function Labels({ ids }: { ids: string[] }) {
               </button>
             ))}
           </div>
+          {!data.group.contactPhone && !data.group.registration && (
+            <p className="text-sm text-muted-foreground">
+              {t.rich("contact", {
+                link: (text) => (
+                  <AppLink href={`/groups/${data.group.id}/settings/group`} className="underline">
+                    {text}
+                  </AppLink>
+                ),
+              })}
+            </p>
+          )}
           {!serial && <p className="text-sm text-muted-foreground">{t("noSerial")}</p>}
-          {size === "phomemo" ? <PhomemoLabels tags={labels.map((x) => ({ id: x.id, url: x.url, code: x.asset?.code ?? null }))} /> : <PaperLabels size={size} labels={labels} />}
+          {size === "phomemo" ? <PhomemoLabels tags={labels} /> : <PaperLabels size={size} labels={labels} />}
         </>
       )}
       <AppLink href={`/groups/${data.group.id}/tags/print`} className={action({ kind: "plain" })}>
@@ -164,9 +180,9 @@ function Labels({ ids }: { ids: string[] }) {
 }
 
 /** Labels printed by the browser, on a sheet or one to a page. */
-function PaperLabels({ size, labels }: { size: Size; labels: { id: string; svg: string | null; asset: { code: string } | null }[] }) {
+function PaperLabels({ size, labels }: { size: Size; labels: PrintableTag[] }) {
   const t = useTranslations("tags.print");
-  const label = (tag: (typeof labels)[number]) => <Label key={tag.id} size={size} svg={tag.svg!} code={tag.asset?.code ?? null} />;
+  const label = (tag: (typeof labels)[number]) => <Label key={tag.id} size={size} tag={tag} />;
   const sheets = Array.from({ length: Math.ceil(labels.length / PER_SHEET) }, (_, i) => labels.slice(i * PER_SHEET, (i + 1) * PER_SHEET));
   return (
     <>
@@ -202,22 +218,39 @@ function PaperLabels({ size, labels }: { size: Size; labels: { id: string; svg: 
   );
 }
 
-/** One label: the QR code, the number and what to do with it. Black on white in both themes. */
-function Label({ size, svg, code }: { size: Size; svg: string; code: string | null }) {
+/** One label, black on white in both themes. */
+function Label({ size, tag }: { size: Size; tag: PrintableTag }) {
   const t = useTranslations("tags.print");
+  const contentOf = useLabelContent();
+  const measure = useMeasure();
+  const { widthMm, heightMm } = LABEL[size];
+  const [width, height] = [widthMm, heightMm].map((mm) => Math.round(mm * DOTS_PER_MM));
+  const placed = measure && placeLabel(contentOf(tag), { width, height, dotsPerMm: DOTS_PER_MM }, measure);
   return (
-    <div data-label className="flex flex-none items-center bg-white text-black" style={{ ...LABEL[size], padding: "2mm", gap: "2mm" }}>
-      <div className="h-full flex-none [&_svg]:h-full [&_svg]:w-auto" role="img" aria-label={t("code", { code: code ?? t("blank") })} dangerouslySetInnerHTML={{ __html: svg }} />
-      <div className="min-w-0 flex-1" style={{ lineHeight: 1.15 }}>
-        {code ? (
-          <div className="font-bold break-all" style={{ fontSize: code.length > 4 ? "5mm" : "8mm" }}>
-            {code}
-          </div>
-        ) : (
-          <div style={{ borderBottom: "0.3mm solid black", height: "9mm", marginBottom: "1.5mm", fontSize: "3mm" }}>{t("numberLine")}</div>
-        )}
-        <div style={{ fontSize: "3.2mm" }}>{t("line")}</div>
-      </div>
-    </div>
+    <svg
+      data-label
+      role="img"
+      aria-label={t("code", { code: tag.asset?.code ?? t("blank") })}
+      viewBox={`0 0 ${width} ${height}`}
+      className="block max-w-full flex-none bg-white font-bold text-black"
+      style={{ width: `${widthMm}mm`, height: `${heightMm}mm` }}
+    >
+      {placed && (
+        <>
+          <path shapeRendering="crispEdges" d={darkRuns(placed.qr).map((r) => `M${r.x} ${r.y}h${r.width}v${r.height}h-${r.width}z`).join("")} />
+          {placed.logo && (
+            <svg x={placed.logo.x} y={placed.logo.y} width={placed.logo.width} height={placed.logo.height} viewBox={placed.logo.art.box.join(" ")} dangerouslySetInnerHTML={{ __html: placed.logo.art.markup }} />
+          )}
+          {placed.lines.map((line) => (
+            <text key={line.baseline} x={line.x} y={line.baseline} fontSize={line.size}>
+              {line.text}
+            </text>
+          ))}
+          {placed.rules.map((r) => (
+            <rect key={r.y} x={r.x} y={r.y} width={r.width} height={r.height} />
+          ))}
+        </>
+      )}
+    </svg>
   );
 }

@@ -23,6 +23,8 @@ export function useDates(timeZone: string) {
   return {
     /** "1 Dec", with the year when it is another one. */
     date: (at: string) => words(new Date(at), timeZone).date,
+    /** "1 Dec 2026", for what is read years later. */
+    fullDate: (at: string) => t("dayYear", words(new Date(at), timeZone)),
     /** "Tue 22 Dec, 10:42" */
     dateTime: (at: string) => {
       const time = format.dateTime(new Date(at), { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone });

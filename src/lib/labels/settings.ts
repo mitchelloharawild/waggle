@@ -4,7 +4,7 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { DEVICE_MODELS, mmToDots, PAPER_TYPE, type DeviceModel, type PaperType } from "phomemo-protocol";
 import { z } from "zod";
-import type { LabelSize } from "./draw";
+import type { LabelSize } from "./layout";
 
 const KEY = "beekeep:printer";
 const CHANGED = "beekeep:printer-changed";

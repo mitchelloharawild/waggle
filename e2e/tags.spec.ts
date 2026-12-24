@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import QRCode from "qrcode";
+import { writeFile } from "node:fs/promises";
 import { decode } from "./decode";
 import { fakePrinter, printedLabels, setPrinter } from "./printer";
 import { join, saveInspection, seedGroup, type Seeded } from "./seed";
@@ -422,6 +423,13 @@ test("prints labels whose codes hold the tags' addresses, for chosen parts and n
   await join(page, seeded);
   await page.goto(`/groups/${seeded.groupId}/tags`);
   await page.screenshot({ path: "test-results/screens/tags.png" });
+  await page.goto(`/groups/${seeded.groupId}/settings/group`);
+  await page.getByLabel("Phone number").fill("0400 000 000");
+  await page.getByLabel("Your beekeeper registration number").fill("V1234");
+  await page.screenshot({ path: "test-results/screens/label-settings.png", fullPage: true });
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Settings saved")).toBeVisible();
+  await page.goto(`/groups/${seeded.groupId}/tags`);
   await page.getByRole("link", { name: "Print labels" }).click();
   await page.getByRole("button", { name: "Choose all" }).click();
   for (let i = 0; i < 2; i++) await page.getByRole("button", { name: "More: New blank tags" }).click();
@@ -444,7 +452,9 @@ test("prints labels whose codes hold the tags' addresses, for chosen parts and n
     expect(await decode(page, await labels.nth(i).screenshot())).toBe(`${baseURL}/t/${chosen[i].token}`);
   }
   const code = hive.assets.find((a) => a.id === chosen[0].assetId)!.code;
-  await expect(labels.first()).toContainText(code);
+  await expect(labels.first()).toContainText(`No. ${code}`);
+  for (const text of ["0400 000 000", "Reg. V1234", /Added \d+ \w+ 20\d\d/]) await expect(labels.first()).toContainText(text);
+  await expect(labels.nth(ids.length - 1)).not.toContainText("null");
   const pages = async () => (await page.pdf({ preferCSSPageSize: true })).toString("latin1").match(/\/Type\s*\/Page\b/g)!.length;
   expect(await pages()).toBe(Math.ceil(ids.length / 21));
   await page.screenshot({ path: "test-results/screens/sheet.png" });
@@ -534,6 +544,7 @@ test("prints labels on a Phomemo printer, stops when it is lost, and goes on wit
   await expect(page.getByText("The printer could not be opened.")).toBeVisible();
   await setPrinter(page, { behaviour: "works" });
   await page.getByRole("button", { name: "Connect printer" }).or(page.getByRole("button", { name: "Connect again" })).click();
+  await expect(page.getByRole("link", { name: "Add them in Settings" })).toBeVisible();
   await page.screenshot({ path: "test-results/screens/phomemo.png", fullPage: true });
 
   await page.getByRole("button", { name: "Print only the first" }).click();
@@ -604,4 +615,34 @@ test("without Web Serial, paper is offered and the screen says where a Phomemo p
   await expect(page.getByText("Printing straight to a Phomemo label printer works in Chrome or Edge")).toBeVisible();
   await expect(page.getByRole("button", { name: "Phomemo printer" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Print", exact: true })).toBeVisible();
+});
+
+test("a Phomemo label holds the contact details where they fit, and says so where they do not", async ({ page }) => {
+  const seeded = await seedGroup();
+  await fakePrinter(page);
+  await join(page, seeded);
+  await page.goto(`/groups/${seeded.groupId}/settings/group`);
+  await page.getByLabel("Phone number").fill("0400 000 000");
+  await page.getByLabel("Your beekeeper registration number").fill("V1234");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Settings saved")).toBeVisible();
+  const { hive } = await onServer(page.request, seeded);
+  const ids = ["014", "blank"].map((code) => hive.tags.find((t) => t.token === seeded.tags[code])!.id);
+  await page.goto(`/groups/${seeded.groupId}/tags/print?tags=${ids.join(",")}`);
+  await page.getByRole("button", { name: "Phomemo printer" }).click();
+  const tooSmall = page.getByText("no room for your phone or registration number");
+  await expect(tooSmall).toBeVisible();
+  await page.getByRole("button", { name: /^Printer and label size/ }).click();
+  const canvases = page.locator("canvas[data-label]");
+  for (const [name, turn] of [["30 × 20 mm", false], ["40 × 30 mm", false], ["50 × 70 mm", false], ["50 × 70 mm", true]] as const) {
+    await page.getByLabel("Label size", { exact: true }).selectOption({ label: name });
+    await page.getByRole("checkbox", { name: /^Turn the label/ }).setChecked(turn);
+    await expect(tooSmall).toHaveCount(name === "30 × 20 mm" ? 1 : 0);
+    // Drawn anew: no longer one plain colour.
+    await expect.poll(() => canvases.first().evaluate((c: HTMLCanvasElement) => c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data.some((v) => v === 0))).toBe(true);
+    for (const [i, kind] of ["", "-blank"].entries()) {
+      const png = await canvases.nth(i).evaluate((c: HTMLCanvasElement) => c.toDataURL().split(",")[1]);
+      await writeFile(`test-results/screens/label-${name.replace(/\W+/g, "-")}${turn ? "turned" : ""}${kind}.png`, Buffer.from(png, "base64"));
+    }
+  }
 });

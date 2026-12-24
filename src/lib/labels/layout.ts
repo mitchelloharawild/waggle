@@ -1,5 +1,23 @@
 /** Where everything on a printed label goes, in printer dots. Pure. */
 import QRCode from "qrcode";
+import { BEE, WORDMARK, type Logo } from "./logo";
+
+/** Everything is already in words. */
+export interface LabelContent {
+  url: string;
+  /** Who to call about a problem, and the beekeeper's registration. Null when the group has none. */
+  phone: { ask: string; number: string } | null;
+  registration: string | null;
+  /** The words before the number, and the number: null on a blank tag, which gets a line to write on. */
+  number: { label: string; code: string | null };
+  added: { label: string; date: string | null };
+}
+export interface LabelSize {
+  /** Dots. */
+  width: number;
+  height: number;
+  dotsPerMm: number;
+}
 
 export interface Rect {
   x: number;
@@ -22,93 +40,209 @@ export interface TextLine {
   x: number;
   baseline: number;
 }
+export interface PlacedLabel {
+  qr: LabelQr;
+  logo: (Rect & { art: Logo }) | null;
+  lines: TextLine[];
+  /** Lines to write on. */
+  rules: Rect[];
+  /** What this size has no room for. */
+  missing: "nothing" | "details" | "text";
+}
 /** Width of a bold text at a size. */
 export type Measure = (text: string, size: number) => number;
 
-/** Dots to the millimetre at 203 dpi. A finer printer gets more dots, so nothing comes out smaller. */
+/** The sizes below are for 203 dpi. A finer printer gets more dots, so nothing comes out smaller. */
 const USUAL = 203 / 25.4;
-/** Clear modules on each side of a QR code. */
+/** Clear modules on each side of a QR code. At the edge of the label half a module less does. */
 export const QUIET = 4;
-/** Fewest dots in a module that scan well, and the smallest text. */
-const MIN_DOTS = 3;
+const AT_EDGE = 3.5;
 const MIN_TEXT = 14;
-/** A number in smaller letters than this is broken over lines instead. */
-const READABLE = 28;
 /** Height of a line for its size, and how far down its baseline is. */
-const LINE = 1.15;
-const BASELINE = 0.88;
+const LINE = 1.25;
+const BASELINE = 0.96;
+/** Least space between the logo, the contact details and the number. */
+const GAP = 8;
+const RULE = 3;
 
-/** The QR code, and the space for text beside or below it (null when there is none). Null when no code fits. */
-export function placeLabel(url: string, width: number, height: number, dotsPerMm: number): { qr: LabelQr; area: Rect | null } | null {
-  const { modules } = QRCode.create(url, { errorCorrectionLevel: "M" });
-  const scale = dotsPerMm / USUAL;
-  const side = modules.size + 2 * QUIET;
-  const fits = Math.floor(Math.min(width, height) / side);
-  const least = Math.ceil(MIN_DOTS * scale - 0.01);
-  if (fits < least) return null;
-  // Leaves about a third of the longer side for text.
-  const dots = Math.max(least, Math.min(fits, Math.floor((0.65 * Math.max(width, height)) / side)));
-  const size = side * dots;
-  const edge = Math.round(dotsPerMm);
-  const beside = width >= height;
-  const qr = { x: beside ? 0 : Math.floor((width - size) / 2), y: beside ? Math.floor((height - size) / 2) : 0, modules: modules.size, dots, dark: Array.from(modules.data, Boolean) };
-  const area = beside
-    ? { x: size, y: edge, width: width - size - edge, height: height - 2 * edge }
-    : { x: edge, y: size, width: width - 2 * edge, height: height - size - edge };
-  return { qr, area: area.width >= 40 * scale && area.height >= 24 * scale ? area : null };
+/** How much goes on a label. Widths are of the text beside or below the QR code, and `sizes` fit it at that width. */
+interface Tier {
+  width: number;
+  /** How far the text may shrink. */
+  shrink: number;
+  /** Fewest dots in a module. */
+  dots: number;
+  sizes: { text: number; phone: number; number: number };
+  date: boolean;
+}
+const TIERS: Tier[] = [
+  { width: 192, shrink: 0.9, dots: 5, sizes: { text: 21, phone: 27, number: 21 }, date: true },
+  { width: 122, shrink: 0.94, dots: 4, sizes: { text: 17, phone: 17, number: 20 }, date: false },
+];
+/** The smallest: a bee and a large number. */
+const TINY = { width: 70, dots: 3, bee: 58, label: 18, number: 36 };
+
+/** A block of the text column, placed once its top is known. */
+interface Block {
+  height: number;
+  place: (x: number, y: number) => Partial<Pick<PlacedLabel, "lines" | "rules" | "logo">>;
 }
 
-/** The number as large as fits, with the hint under it where there is room. Without a number: a line to write one on. */
-export function placeText({ code, hint, blank }: { code: string | null; hint: string; blank: string }, area: Rect, dotsPerMm: number, measure: Measure): { lines: TextLine[]; rule: Rect | null } {
-  const scale = dotsPerMm / USUAL;
-  const smallest = Math.ceil(MIN_TEXT * scale);
-  const gap = Math.round(4 * scale);
-  const heightOf = (count: number, size: number) => Math.ceil(count * size * LINE);
-  const place = (texts: string[], size: number, top: number): TextLine[] =>
-    texts.map((text, i) => ({ text, size, x: area.x, baseline: Math.round(top + (i * LINE + BASELINE) * size) }));
+const logoBlock = (art: Logo, width: number): Block => {
+  const height = Math.round((width * art.box[3]) / art.box[2]);
+  return { height, place: (x, y) => ({ logo: { x, y, width, height, art } }) };
+};
 
-  /** The hint in the space left, from its largest size down. */
-  const hintIn = (height: number) => {
-    for (let size = Math.round(24 * scale); size >= smallest; size--) {
-      const texts = wrap(hint, size, area.width, measure);
-      if (texts && heightOf(texts.length, size) <= height) return { texts, size };
-    }
-    return null;
+/** Lines under each other. A text of null is a line to write on, after its label. */
+function textBlock(rows: { text: string | null; label?: string; size: number }[], width: number, scale: number, measure: Measure): Block | null {
+  const least = MIN_TEXT * scale;
+  const fitted = rows.map((row) => {
+    const size = Math.floor(Math.min(row.size, (100 * width) / measure(row.text ?? row.label!, 100)));
+    return { ...row, size, height: Math.ceil(size * (row.text === null ? 1.5 : LINE)) };
+  });
+  if (fitted.some((row) => row.size < Math.floor(least))) return null;
+  return {
+    height: fitted.reduce((sum, row) => sum + row.height, 0),
+    place: (x, top) => {
+      const lines: TextLine[] = [];
+      const rules: Rect[] = [];
+      let y = top;
+      for (const { text, label, size, height } of fitted) {
+        y += height;
+        // On the lower edge, so there is room to write above a rule.
+        lines.push({ text: text ?? label!, size, x, baseline: Math.round(y - (LINE - BASELINE) * size) });
+        if (text === null) {
+          const from = x + Math.ceil(measure(label!, size) + 0.35 * size);
+          const thick = Math.round(RULE * scale);
+          rules.push({ x: from, y: y - thick, width: x + width - from, height: thick });
+        }
+      }
+      return { lines, rules };
+    },
   };
+}
 
-  if (code === null) {
-    const rule = { x: area.x, y: area.y + Math.floor(area.height / 2), width: area.width, height: Math.max(2, Math.round(2 * scale)) };
-    const size = Math.min(Math.round(24 * scale), Math.floor(area.height / 2 / LINE));
-    const below = rule.y + rule.height + gap;
-    const under = hintIn(area.y + area.height - below);
-    return { lines: [...place([blank], size, rule.y - heightOf(1, size)), ...(under ? place(under.texts, under.size, below) : [])], rule };
+/** The logo, who to call, and the number, for a column of this width. Null when something does not fit in it. */
+function column(content: LabelContent, tier: Tier, width: number, height: number, logoWidth: number | null, scale: number, measure: Measure): Block[] | null {
+  const wide = width / (tier.width * scale);
+  const { phone, registration, number, added } = content;
+  // A little more space changes nothing. Much more makes everything larger, as far as the height allows.
+  for (let grow = Math.min(2, Math.max(Math.min(1, wide), wide / 1.25)); grow >= tier.shrink; grow -= 0.02) {
+    const size = (s: number) => Math.floor(s * grow * scale);
+    const across = Math.min(width, Math.floor(tier.width * grow * scale));
+    const contact = [
+      ...(phone ? [{ text: phone.ask, size: size(tier.sizes.text) }, { text: phone.number, size: size(tier.sizes.phone) }] : []),
+      ...(registration ? [{ text: registration, size: size(tier.sizes.text) }] : []),
+    ];
+    const which = [
+      { text: number.code === null ? null : `${number.label} ${number.code}`, label: number.label, size: size(tier.sizes.number) },
+      ...(tier.date ? [{ text: number.code === null ? null : `${added.label} ${added.date}`, label: added.label, size: size(tier.sizes.text) }] : []),
+    ];
+    const texts = [contact, which].filter((rows) => rows.length).map((rows) => textBlock(rows, across, scale, measure));
+    if (texts.includes(null)) return null;
+    const blocks = [logoBlock(WORDMARK, logoWidth ?? across), ...(texts as Block[])];
+    if (stackHeight(blocks, GAP * scale) <= height) return blocks;
   }
+  return null;
+}
 
-  let best = { texts: [code], size: 1 };
-  for (let count = 1; count <= 3 && best.size < READABLE * scale; count++) {
-    const letters = [...code];
+/** A bee where there is room, and the number as large as fits, over up to three lines. */
+function tinyColumn({ number: { label, code } }: LabelContent, width: number, height: number, bee: boolean, scale: number, measure: Measure): Block[] | null {
+  const small = Math.round(TINY.label * scale);
+  const above = bee ? [logoBlock(BEE, Math.min(width, Math.round(TINY.bee * scale)))] : [];
+  const space = height - above.reduce((sum, b) => sum + b.height + GAP * scale, 0);
+  if (code === null) {
+    const tall = Math.round(56 * scale);
+    if (space < tall) return null;
+    const thick = Math.round(RULE * scale);
+    return [...above, { height: tall, place: (x, y) => ({ lines: [{ text: label, size: small, x, baseline: Math.round(y + BASELINE * small) }], rules: [{ x, y: y + tall - thick, width, height: thick }] }) }];
+  }
+  const letters = [...code];
+  let best: { texts: string[]; size: number } | null = null;
+  for (let count = 1; count <= 3 && (best?.size ?? 0) < 24 * scale; count++) {
     const each = Math.ceil(letters.length / count);
     const texts = Array.from({ length: Math.ceil(letters.length / each) }, (_, i) => letters.slice(i * each, (i + 1) * each).join(""));
-    const wide = Math.max(...texts.map((text) => measure(text, 100))) / 100;
-    // Rounding up a line's height can take one dot more.
-    const size = Math.floor(Math.min(area.width / wide, (area.height * (count === 1 ? 0.6 : 1) - 1) / (texts.length * LINE)));
-    if (size > best.size) best = { texts, size };
+    const widest = Math.max(...texts.map((text) => measure(text, 100))) / 100;
+    // Each line's height is rounded up.
+    const size = Math.floor(Math.min(TINY.number * scale, width / widest, (space - Math.ceil(small * LINE) - texts.length) / (texts.length * LINE)));
+    if (size > (best?.size ?? 0)) best = { texts, size };
   }
-  const used = heightOf(best.texts.length, best.size);
-  const under = hintIn(area.height - used - gap);
-  const total = used + (under ? gap + heightOf(under.texts.length, under.size) : 0);
-  const top = area.y + Math.floor((area.height - total) / 2);
-  return { lines: [...place(best.texts, best.size, top), ...(under ? place(under.texts, under.size, top + used + gap) : [])], rule: null };
+  if (!best || best.size < Math.floor(MIN_TEXT * scale)) return null;
+  const rows = [{ text: label, size: small }, ...best.texts.map((text) => ({ text, size: best.size }))];
+  const block = textBlock(rows, width, scale, measure);
+  return block && [...above, block];
 }
 
-/** Break between words. Null when a word is wider than the line. */
-function wrap(text: string, size: number, width: number, measure: Measure): string[] | null {
-  const lines: string[] = [];
-  for (const word of text.split(/\s+/).filter(Boolean)) {
-    if (measure(word, size) > width) return null;
-    const longer = lines.length ? `${lines.at(-1)} ${word}` : word;
-    if (lines.length && measure(longer, size) <= width) lines[lines.length - 1] = longer;
-    else lines.push(word);
+const stackHeight = (blocks: Block[], gap: number) => Math.ceil(blocks.reduce((sum, b) => sum + b.height, 0) + gap * (blocks.length - 1));
+
+/** Blocks one under the other, spread over a height. */
+function spread(blocks: Block[], x: number, top: number, height: number): Pick<PlacedLabel, "lines" | "rules" | "logo"> {
+  const gap = blocks.length > 1 ? (height - stackHeight(blocks, 0)) / (blocks.length - 1) : 0;
+  const out: Pick<PlacedLabel, "lines" | "rules" | "logo"> = { lines: [], rules: [], logo: null };
+  let y = top;
+  for (const block of blocks) {
+    const placed = block.place(x, Math.floor(y));
+    out.lines.push(...(placed.lines ?? []));
+    out.rules.push(...(placed.rules ?? []));
+    out.logo ??= placed.logo ?? null;
+    y += block.height + gap;
   }
-  return lines;
+  return out;
+}
+
+/** The QR code with the text beside it or below it, whichever leaves the code larger. Null when no code fits. */
+export function placeLabel(content: LabelContent, { width, height, dotsPerMm }: LabelSize, measure: Measure): PlacedLabel | null {
+  const { modules } = QRCode.create(content.url, { errorCorrectionLevel: "M" });
+  const scale = dotsPerMm / USUAL;
+  const edge = Math.round(8 * scale);
+  const least = (dots: number) => Math.ceil(dots * scale - 0.01);
+  const fits = Math.floor(Math.min(width, height) / (modules.size + 2 * AT_EDGE));
+  if (fits < least(TINY.dots)) return null;
+  const qrAt = (x: number, y: number, dots: number): LabelQr => ({ x: Math.floor(x), y: Math.floor(y), modules: modules.size, dots, dark: Array.from(modules.data, Boolean) });
+
+  const beside = (dots: number, make: (width: number, height: number) => Block[] | null) => {
+    const size = modules.size * dots;
+    // One module more than the clear space.
+    const x = size + (2 * QUIET + 1) * dots;
+    const blocks = make(width - x - edge, height - 2 * edge);
+    if (!blocks) return null;
+    // As tall as the code, or more where the text needs it.
+    const tall = Math.max(size, stackHeight(blocks, GAP * scale));
+    return { qr: qrAt(QUIET * dots, (height - size) / 2, dots), ...spread(blocks, x, (height - tall) / 2, tall) };
+  };
+  /** `head`: whether the first block goes above the code. */
+  const stacked = (dots: number, needs: number, head: boolean, make: (width: number, size: number) => Block[] | null) => {
+    const size = modules.size * dots;
+    const across = Math.min(width - 2 * edge, Math.max(size, Math.round(needs * scale)));
+    const blocks = make(across, size);
+    if (!blocks) return null;
+    const [above, below] = head ? [blocks.slice(0, 1), blocks.slice(1)] : [[], blocks];
+    const [aboveTall, belowTall] = [stackHeight(above, 0), stackHeight(below, 2 * GAP * scale)];
+    const clear = QUIET * dots;
+    const total = (head ? aboveTall + clear : AT_EDGE * dots - edge) + size + clear + belowTall;
+    if (total > height - 2 * edge) return null;
+    const top = (height - total) / 2;
+    const y = top + total - belowTall - clear - size;
+    const x = Math.floor((width - size) / 2);
+    const text = spread(below, Math.floor((width - across) / 2), y + size + clear, belowTall);
+    return { qr: qrAt(x, y, dots), ...text, logo: head ? spread(above, x, top, aboveTall).logo : text.logo };
+  };
+
+  for (const tier of TIERS) {
+    for (let dots = fits; dots >= least(tier.dots); dots--) {
+      const placed =
+        beside(dots, (w, h) => column(content, tier, w, h, null, scale, measure)) ??
+        stacked(dots, tier.width, true, (w, size) => column(content, tier, w, Infinity, size, scale, measure));
+      if (placed) return { ...placed, missing: "nothing" };
+    }
+  }
+  const small = (bee: boolean) => (w: number, h: number) => (w < TINY.width * scale ? null : tinyColumn(content, w, h, bee, scale, measure));
+  for (let dots = fits; dots >= least(TINY.dots); dots--) {
+    const placed =
+      beside(dots, small(true)) ??
+      beside(dots, small(false)) ??
+      stacked(dots, TINY.width, false, (w) => small(false)(w, height - (modules.size + QUIET + AT_EDGE) * dots - edge));
+    if (placed) return { ...placed, missing: content.phone || content.registration ? "details" : "nothing" };
+  }
+  return { qr: qrAt((width - modules.size * fits) / 2, (height - modules.size * fits) / 2, fits), logo: null, lines: [], rules: [], missing: "text" };
 }

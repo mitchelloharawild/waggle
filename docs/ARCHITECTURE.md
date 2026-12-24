@@ -168,9 +168,10 @@ indexed. An optional PIN guards settings.
 The browser prints labels on A4 sheets and rolls (`print-screen.tsx`). A Phomemo
 printer gets them directly over Web Serial, by Bluetooth or USB
 (`phomemo.tsx`), which only Chrome and Edge have. In `src/lib/labels`,
-`layout.ts` places everything in printer dots, `draw.ts` draws it on a canvas,
-for the preview and the printer alike, and `printer.ts` holds the one
-connection. `phomemo-protocol` makes the commands. Each label is its own
+`layout.ts` places everything in printer dots, for paper too, and leaves out the
+date and then the contact details where a size has no room. `draw.ts` draws it on
+a canvas, for the preview and the printer alike, and `printer.ts` holds the one
+connection. The phone and registration number come from the group's settings. `phomemo-protocol` makes the commands. Each label is its own
 transfer, so a run can stop between two. A size is the width of the label
 across the roll, then its length along it, whichever way it is read. The M110
 takes labels of 50 mm but its head prints 48, so `settings.ts` keeps rows to the head. The printer never says whether a label

@@ -123,12 +123,17 @@
     "print": "Print",
     "preview": "Labels",
     "chooseOthers": "Choose other labels",
+    "contact": "Your phone and registration number can be on the labels too. <link>Add them in Settings</link>.",
     "code": "QR code of {code}",
     "blank": "a blank tag",
-    "numberLine": "No.",
-    "line": "Scan to open this hive",
     "phomemo": "Phomemo printer",
     "noSerial": "Printing straight to a Phomemo label printer works in Chrome or Edge on a computer, and in Chrome on Android."
+  },
+  "label": {
+    "problem": "Problem? Call",
+    "registration": "Reg. {number}",
+    "number": "No.",
+    "added": "Added"
   },
   "phomemo": {
     "connect": "Connect printer",
@@ -154,6 +159,7 @@
     "lost": "The printer stopped answering. {count} of {total} sent. Check that it is on, near and has labels, then connect again.",
     "tooSmall": "This size is too small for a code that can be scanned. Choose a larger one.",
     "noText": "This size has no room for the number. Only the code is printed.",
+    "noDetails": "This size has no room for your phone or registration number.",
     "setup": "Printer and label size",
     "summary": "{model}, {size}",
     "model": "Model",

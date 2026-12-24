@@ -1,5 +1,4 @@
 /** Tags on assets. A token gives nothing away to a device that has not joined the group. */
-import QRCode from "qrcode";
 import { z } from "zod";
 import type { Prisma, Tag } from "@/generated/prisma/client";
 import { logActivity, type Actor } from "@/lib/activity";
@@ -13,11 +12,6 @@ import { groupFingerprint, tagPath } from "@/lib/tags";
 /** Full public URL of a tag. */
 export function tagUrl(token: string): string {
   return `${env().BASE_URL}${tagPath(token)}`;
-}
-
-/** SVG markup of a QR code. */
-export async function qrSvg(text: string): Promise<string> {
-  return QRCode.toString(text, { type: "svg", errorCorrectionLevel: "M", margin: 1 });
 }
 
 export const tagTokenSchema = z.string().min(1).max(64);
@@ -111,10 +105,21 @@ export async function updateTag(groupId: string, tagId: string, input: z.input<t
   });
 }
 
-/** Tags that can be printed, with their QR codes. */
+/** Tags with a QR code to print, and since when each part is known. */
 export async function printableTags(groupId: string) {
   const tags = await listTags(groupId, { activeOnly: true });
-  return Promise.all(tags.filter((t) => t.qr || t.nfc).map(async (t) => ({ ...t, svg: t.qr ? await qrSvg(t.url) : null })));
+  const assets = await prisma.asset.findMany({
+    where: { groupId, tags: { some: { revokedAt: null } } },
+    select: {
+      id: true,
+      createdAt: true,
+      events: { where: { undoneAt: null }, orderBy: { at: "asc" }, take: 1, select: { at: true } },
+      placements: { orderBy: { fromAt: "asc" }, take: 1, select: { fromAt: true } },
+    },
+  });
+  // A part may be entered, or its group imported, long after it was first used.
+  const since = new Map(assets.map((a) => [a.id, new Date(Math.min(+a.createdAt, ...a.events.map((e) => +e.at), ...a.placements.map((p) => +p.fromAt)))]));
+  return tags.filter((t) => t.qr).map(({ id, url, asset }) => ({ id, url, asset: asset && { code: asset.code, since: since.get(asset.id)! } }));
 }
 
 /** What a scan tells a device that could not find the tag in its own copy. */
