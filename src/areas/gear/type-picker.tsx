@@ -19,8 +19,8 @@ const EXAMPLE_BOXES: Partial<Record<DrawingName, number>> = { warre: 3, sugarbag
 
 /** An example hive of one type. */
 export function exampleParts(drawing: DrawingName, size: Size): DrawnPart[] {
-  const part = (id: string, kind: DrawnPart["asset"]["kind"], role: DrawnPart["role"] = null): DrawnPart => ({ id, drawing, role, asset: { kind, ...size } });
-  const boxes = Array.from({ length: EXAMPLE_BOXES[drawing] ?? 1 }, (_, i) => part(`box${i}`, "box", drawing === "sugarbag" && i === 0 ? "brood" : null));
+  const part = (id: string, kind: DrawnPart["asset"]["kind"]): DrawnPart => ({ id, drawing, asset: { kind, ...size } });
+  const boxes = Array.from({ length: EXAMPLE_BOXES[drawing] ?? 1 }, (_, i) => part(`box${i}`, "box"));
   const flow = drawing === "flow" ? [{ ...part("flow", "flowSuper"), asset: { kind: "flowSuper" as const, frames: 6, depth: null } }] : [];
   if (hasBuiltInEnds(drawing)) return boxes;
   return [part("base", "base"), ...boxes, ...flow, part("lid", "lid")];

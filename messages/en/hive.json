@@ -31,10 +31,6 @@
     "shallow": "Shallow",
     "custom": "Custom"
   },
-  "roles": {
-    "brood": "Brood",
-    "honey": "Honey"
-  },
   "statuses": {
     "use": "In use",
     "storage": "In storage",

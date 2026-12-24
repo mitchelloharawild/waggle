@@ -93,6 +93,7 @@ arrives first:
 | File in `src/lib/hive` | Decides |
 |---|---|
 | `answers.ts` | What an inspection starts with, issues, what a saved answer means |
+| `brood.ts` | Which boxes hold brood, from the excluder and their order |
 | `events.ts` | What each change does |
 | `resolve.ts` | Where a scan leads |
 | `schedule.ts` | Season stages, due dates, good days |

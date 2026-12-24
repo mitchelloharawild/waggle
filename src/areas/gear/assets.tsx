@@ -128,7 +128,7 @@ export function AssetScreen({ params: { assetId } }: { params: Record<string, st
   const placement = data.hive.placements.find((p) => p.assetId === asset.id && !p.toAt);
   const colony = data.hive.colonies.find((c) => c.id === placement?.colonyId);
   const type = data.types.find((x) => x.id === asset.typeId);
-  const piece = partPiece(drawnPart(data.types, asset, null));
+  const piece = partPiece(drawnPart(data.types, asset));
   const live = data.hive.colonies.filter((c) => !c.endedAt);
   const tag = activeTags(data.hive).find((x) => x.asset?.id === asset.id)?.tag;
   const size = text.size(asset);

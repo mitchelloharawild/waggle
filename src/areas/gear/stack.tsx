@@ -7,8 +7,8 @@ import { action } from "@/components/hive/screen";
 import { mixedFrames } from "@/lib/hive/resolve";
 import type { Snapshot } from "@/lib/hive/types";
 import { cn } from "@/lib/utils";
-import { stackParts, type StackPart } from "./changes";
-import { drawnHive, drawnPart } from "./parts";
+import { excluderAsset, stackParts, type StackPart } from "./changes";
+import { BOX_KINDS, drawnHive, drawnPart } from "./parts";
 import { usePartText } from "./text";
 
 /** A colony's hive with its name and boxes below it. */
@@ -80,7 +80,7 @@ export function StackPicker({
 }) {
   const t = useTranslations("gear.stack");
   const text = usePartText();
-  const pieces = new Map(hivePieces(stack.map((p) => drawnPart(data.types, p.asset, p.role))).map((p) => [p.id, p]));
+  const pieces = new Map(hivePieces(stack.map((p) => drawnPart(data.types, p.asset)), excluderAsset(data.hive, stack[0]?.placement.colonyId ?? "")).map((p) => [p.id, p]));
   const where = (gap: number) => {
     const above = stack[gap] && text.inStack(stack[gap].asset);
     const below = stack[gap - 1] && text.inStack(stack[gap - 1].asset);
@@ -105,11 +105,11 @@ export function StackPicker({
     <div>
       {gapRow(stack.length)}
       {stack.map((_, i) => stack.length - 1 - i).map((i) => {
-        const { asset, role } = stack[i];
+        const { asset } = stack[i];
         const piece = pieces.get(asset.id);
         return (
           <div key={asset.id}>
-            <PartLine label={text.inStack(asset)} role={role}>
+            <PartLine label={text.inStack(asset)} strong={BOX_KINDS.includes(asset.kind)}>
               {piece && <PieceDrawing piece={piece} />}
             </PartLine>
             {gapRow(i)}
@@ -120,16 +120,12 @@ export function StackPicker({
   );
 }
 
-/** One part's drawing with its name and what it holds. */
-function PartLine({ label, role, children }: { label: string; role: StackPart["role"]; children: React.ReactNode }) {
-  const roles = useTranslations("hive.roles");
+/** One part's drawing with its name. */
+function PartLine({ label, strong, children }: { label: string; strong: boolean; children: React.ReactNode }) {
   return (
     <div className="flex items-center gap-3.5">
       <div className="w-[140px] flex-none">{children}</div>
-      <div className="min-w-0 text-sm leading-[18px]">
-        {role ? <strong className="text-base">{label}</strong> : <span className="text-muted-foreground">{label}</span>}
-        {role && <span className="block">{roles(role)}</span>}
-      </div>
+      <div className="min-w-0 text-sm leading-[18px]">{strong ? <strong className="text-base">{label}</strong> : <span className="text-muted-foreground">{label}</span>}</div>
     </div>
   );
 }

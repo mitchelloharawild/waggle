@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useLocation } from "@/components/app/navigation";
 import { partPiece, PieceDrawing } from "@/components/hive/hive-drawing";
 import { action, Card } from "@/components/hive/screen";
-import type { HiveTypeRow, ReleasedStatus, Role, Snapshot } from "@/lib/hive/types";
+import type { HiveTypeRow, ReleasedStatus, Snapshot } from "@/lib/hive/types";
 import { excluderAsset, nextAboveExcluder, previewEvents, stackParts, toEvents, type Change } from "../changes";
 import { usePartsMissing } from "../colony-fields";
 import { Choice, ReleaseChoice, SaveButton, TickList } from "../fields";
@@ -40,7 +40,6 @@ export function AddPartForm({ data, colonyId, at, onSave, busy }: ChangeFormProp
     return free && wanted ? { assetId: wanted } : null;
   });
   const [gap, setGap] = useState<number | null>(null);
-  const [role, setRole] = useState<Role | null>(null);
   if (!part) {
     return (
       <Card title={t("which")}>
@@ -50,7 +49,7 @@ export function AddPartForm({ data, colonyId, at, onSave, busy }: ChangeFormProp
   }
   const info = pickedInfo(data.hive.assets, part);
   const isBox = BOX_KINDS.includes(info.kind);
-  const change: Change = { type: "box.added", colonyId, data: { part: { ...part, ...(gap === null ? {} : { position: gap }), ...(role ? { role } : {}) } } };
+  const change: Change = { type: "box.added", colonyId, data: { part: { ...part, ...(gap === null ? {} : { position: gap }) } } };
   const { data: after, problem } = previewEvents(data, toEvents([change], at));
   const placed = stackParts(after.hive, colonyId).findIndex((p) => p.asset.id === info.id);
   return (
@@ -64,23 +63,13 @@ export function AddPartForm({ data, colonyId, at, onSave, busy }: ChangeFormProp
       </Card>
       {isBox && stack.length > 0 && (
         <Card title={t("where")}>
-          <StackPicker data={data} stack={stack} ends value={problem ? gap : placed} onChange={setGap} labels={{ place: t("place"), here: t("here") }} mark={<PieceDrawing piece={partPiece(drawnPart(types, info, stackParts(after.hive, colonyId)[placed]?.role ?? null))!} />} />
-        </Card>
-      )}
-      {isBox && (
-        <Card>
-          <RoleChoice label={t("role")} value={stackParts(after.hive, colonyId)[placed]?.role ?? null} onChange={setRole} />
+          <StackPicker data={data} stack={stack} ends value={problem ? gap : placed} onChange={setGap} labels={{ place: t("place"), here: t("here") }} mark={<PieceDrawing piece={partPiece(drawnPart(types, info))!} />} />
         </Card>
       )}
       <MixedWarning data={after} colonyId={colonyId} />
       <SaveButton label={t("save")} missing={isBox ? missing(data.hive.assets, [part]) : null} problem={problem} busy={busy} onSave={() => onSave([change])} />
     </>
   );
-}
-
-function RoleChoice({ label, value, onChange }: { label: string; value: Role | null; onChange: (role: Role) => void }) {
-  const roles = useTranslations("hive.roles");
-  return <Choice label={label} columns={2} options={(["brood", "honey"] as const).map((r) => ({ value: r, label: roles(r) }))} value={value} onChange={onChange} />;
 }
 
 export function RemovePartForm({ data, colonyId, at, onSave, busy }: ChangeFormProps) {

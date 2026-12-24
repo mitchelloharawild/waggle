@@ -159,7 +159,7 @@ function ColonyRow({ visit, timezone, href }: { visit: ColonyVisit; timezone: st
   const parts = stackOf(data.hive, colony.id).flatMap((p) => {
     const asset = data.hive.assets.find((a) => a.id === p.assetId);
     const drawing = data.types.find((type) => type.id === asset?.typeId)?.drawing;
-    return asset && drawing ? [{ id: p.id, asset, role: p.role, drawing }] : [];
+    return asset && drawing ? [{ id: p.id, asset, drawing }] : [];
   });
 
   return (

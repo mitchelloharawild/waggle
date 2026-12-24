@@ -28,7 +28,7 @@ import { usePartText } from "./text";
 /** A part's drawing beside its name and size. */
 export function PartRow({ types, part, detail, children }: { types: HiveTypeRow[]; part: PartInfo; detail?: string; children?: React.ReactNode }) {
   const text = usePartText();
-  const piece = partPiece(drawnPart(types, part, null));
+  const piece = partPiece(drawnPart(types, part));
   const size = text.size(part);
   return (
     <span className="flex min-h-14 w-full items-center gap-3">

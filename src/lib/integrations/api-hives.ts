@@ -4,6 +4,8 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { DomainError, notFound } from "@/lib/errors";
 import { openIssues, questionsFor } from "@/lib/hive/answers";
+import { nestsOf, roleOf } from "@/lib/hive/brood";
+import { stackOf } from "@/lib/hive/events";
 import { miteTestSchema, type InspectionInput } from "@/lib/hive/submission";
 import type { ColonyRow, Snapshot } from "@/lib/hive/types";
 import { siteVisits, type ColonyVisit } from "@/lib/hive/visits";
@@ -58,16 +60,24 @@ export function presentColonies(data: Snapshot, opts: { ended: boolean; now: Dat
 export function presentColonyDetail(data: Snapshot, colonyId: string, now: Date) {
   const colony = data.hive.colonies.find((c) => c.id === colonyId);
   if (!colony) throw notFound("COLONY_NOT_FOUND");
+  const stack = stackOf(data.hive, colony.id).flatMap((placement) => {
+    const asset = data.hive.assets.find((a) => a.id === placement.assetId);
+    return asset ? [{ id: placement.id, placement, asset }] : [];
+  });
+  const excluder = data.hive.excluders.find((e) => e.colonyId === colony.id && !e.toAt);
+  const nests = nestsOf(stack, excluder?.belowPlacementId ?? null);
   return {
     ...presentColony(data, colony, visitsById(data, now).get(colony.id)),
     note: data.inspections[colony.id]?.nextNote ?? null,
-    parts: data.hive.placements
-      .filter((p) => p.colonyId === colony.id && !p.toAt)
-      .sort((a, b) => a.position - b.position)
-      .flatMap((p) => {
-        const asset = data.hive.assets.find((a) => a.id === p.assetId);
-        return asset ? [{ id: asset.id, code: asset.code, kind: asset.kind, role: p.role, frames: asset.frames, depth: asset.depth, since: p.fromAt }] : [];
-      }),
+    parts: stack.map(({ placement, asset }, i) => ({
+      id: asset.id,
+      code: asset.code,
+      kind: asset.kind,
+      role: roleOf(asset.kind, nests[i]),
+      frames: asset.frames,
+      depth: asset.depth,
+      since: placement.fromAt,
+    })),
     answers: (data.answers[colony.id] ?? []).flatMap((a) => {
       const question = data.questions.find((q) => q.id === a.questionId);
       return question ? [{ key: question.key, question: question.label, value: a.value, observedAt: a.observedAt }] : [];

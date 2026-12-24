@@ -70,7 +70,7 @@ next visit.
 | Field | Holds |
 |---|---|
 | `note` | The note left for next time |
-| `parts` | `{ id, code, kind, role, frames, depth, since }`, from the bottom up |
+| `parts` | `{ id, code, kind, role, frames, depth, since }`, from the bottom up. `role` is `brood` or `honey`, worked out from the excluder and the order of the boxes |
 | `answers` | The latest observed answer to each question: `{ key, question, value, observedAt }` |
 | `treatments` | Those still in the hive: `{ id, product, amount, startedAt, removeBy }` |
 | `sensors` | `{ metric, label, unit, value, at }` |

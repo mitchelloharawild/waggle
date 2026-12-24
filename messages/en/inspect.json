@@ -83,7 +83,7 @@
     "and": " and ",
     "empty": "No parts recorded.",
     "excluder": "Queen excluder",
-    "placed": "{role, select, brood {Brood. Since {date}} honey {Honey. Added {date}} other {Added {date}}}"
+    "placed": "Since {date}"
   },
   "sensors": {
     "title": "Sensors",

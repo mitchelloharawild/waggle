@@ -1,14 +1,15 @@
 /**
  * Hives drawn from their assets. Width follows the frame count, height follows
- * the depth and one line stands for each frame. 140 units wide.
+ * the depth and one line stands for each frame. Brood is worked out from the
+ * excluder and the order of the boxes. 140 units wide.
  */
+import { nestsOf, type Nest } from "@/lib/hive/brood";
 import { frameWidth } from "@/lib/hive/resolve";
-import type { AssetRow, Depth, HiveDrawing as DrawingName, Role } from "@/lib/hive/types";
+import type { AssetRow, Depth, HiveDrawing as DrawingName } from "@/lib/hive/types";
 
 export interface DrawnPart {
   id: string;
   asset: Pick<AssetRow, "kind" | "frames" | "depth">;
-  role: Role | null;
   /** The hive type of this part; mixed stacks are fine. */
   drawing: DrawingName;
 }
@@ -26,7 +27,18 @@ export const DEFAULT_FRAMES: Record<DrawingName, number> = { nuc: 5, langstroth:
 const line = { stroke: "var(--drawing-line)", strokeWidth: 2 } as const;
 const thin = { stroke: "var(--drawing-line)", strokeWidth: 1.5 } as const;
 
-const fill = (role: Role | null) => (role === "brood" ? "var(--drawing-brood)" : "var(--drawing-box)");
+/** The brood in a box, drawn under its frames. */
+function Brood({ nest, x, width, height }: { nest: Nest; x: number; width: number; height: number }) {
+  if (nest === "none") return null;
+  const [left, right, bottom] = [x + 1, x + width - 1, height - 1];
+  const at = (part: number) => x + width * part;
+  const d = {
+    full: `M${left} 1H${right}V${bottom}H${left}Z`,
+    arch: `M${left} ${bottom}V${height * 0.62}C${at(0.14)} ${height * 0.1} ${at(0.86)} ${height * 0.1} ${right} ${height * 0.62}V${bottom}Z`,
+    dome: `M${at(0.09)} ${bottom}C${at(0.17)} ${height * 0.3} ${at(0.83)} ${height * 0.3} ${at(0.91)} ${bottom}Z`,
+  }[nest];
+  return <path data-nest={nest} d={d} fill="var(--drawing-brood)" />;
+}
 
 /** Outer width of a part in drawing units. */
 function widthOf(part: DrawnPart): number {
@@ -46,8 +58,8 @@ function Frames({ x, width, count, top, bottom }: { x: number; width: number; co
   });
 }
 
-function box(part: DrawnPart, scale: number): Piece {
-  const { asset, drawing, role } = part;
+function box(part: DrawnPart, scale: number, nest: Nest): Piece {
+  const { asset, drawing } = part;
   const width = widthOf(part);
   const x = 70 - width / 2;
   const frames = asset.frames ?? DEFAULT_FRAMES[drawing];
@@ -73,7 +85,8 @@ function box(part: DrawnPart, scale: number): Piece {
       height: 41,
       node: (
         <>
-          <polygon points="14,0 126,0 104,41 36,41" fill={fill(role)} {...line} strokeLinejoin="round" />
+          <polygon points="14,0 126,0 104,41 36,41" fill={nest === "full" ? "var(--drawing-brood)" : "var(--drawing-box)"} {...line} strokeLinejoin="round" />
+          {(nest === "arch" || nest === "dome") && <path data-nest={nest} d="M36.8 40L29.4 26C46 5 94 5 110.6 26L103.2 40Z" fill="var(--drawing-brood)" />}
           <Frames x={13.5} width={113} count={frames} top={0} bottom={7} />
           <line x1={58} x2={82} y1={33} y2={33} stroke="var(--drawing-line)" strokeWidth={4} />
         </>
@@ -87,8 +100,8 @@ function box(part: DrawnPart, scale: number): Piece {
       node: (
         <>
           <rect x={x} y={0} width={width} height={32} rx={1} fill="var(--drawing-box)" {...line} />
-          {role === "brood" && <circle cx={94} cy={24} r={3} fill="var(--drawing-line)" />}
-          {role === "brood" && (
+          {(nest === "full" || nest === "arch") && <circle cx={94} cy={24} r={3} fill="var(--drawing-line)" />}
+          {(nest === "full" || nest === "arch") && (
             <>
               <circle cx={70} cy={16} r={12} fill="var(--drawing-brood)" {...line} />
               <path d="M70 16c3.5 0 3.5 5 0 5-5.6 0-5.6-9 0-9 8.5 0 8.5 13.4 0 13.4" fill="none" {...thin} />
@@ -104,7 +117,8 @@ function box(part: DrawnPart, scale: number): Piece {
       height: 30,
       node: (
         <>
-          <rect x={x} y={0} width={width} height={30} rx={1} fill={fill(role)} {...line} />
+          <rect x={x} y={0} width={width} height={30} rx={1} fill="var(--drawing-box)" {...line} />
+          <Brood nest={nest} x={x} width={width} height={30} />
           <line x1={60} x2={80} y1={15} y2={15} stroke="var(--drawing-line)" strokeWidth={3} />
         </>
       ),
@@ -116,7 +130,8 @@ function box(part: DrawnPart, scale: number): Piece {
     height,
     node: (
       <>
-        <rect x={x} y={0} width={width} height={height} rx={1} fill={fill(role)} {...line} />
+        <rect x={x} y={0} width={width} height={height} rx={1} fill="var(--drawing-box)" {...line} />
+        <Brood nest={nest} x={x} width={width} height={height} />
         <Frames x={x} width={width} count={frames} top={6} bottom={height - 6} />
       </>
     ),
@@ -212,11 +227,11 @@ function enclosed(part: DrawnPart, piece: Piece, top: boolean, floor: boolean): 
   };
 }
 
-/** One part by itself, or null for a part that is not drawn. */
+/** One part by itself, without brood, or null for a part that is not drawn. */
 export function partPiece(part: DrawnPart): Piece | null {
   if (part.asset.kind === "other") return null;
   if (part.asset.kind === "lid") return lid(part, 102);
-  return part.asset.kind === "base" ? base(part, 102) : box(part, 1);
+  return part.asset.kind === "base" ? base(part, 102) : box(part, 1, "none");
 }
 
 /**
@@ -230,16 +245,17 @@ export function hivePieces(parts: DrawnPart[], excluderBelow: string | null = nu
   const top = boxes.length ? widthOf(boxes[boxes.length - 1]) : 102;
   const hasBase = parts.some((p) => p.asset.kind === "base");
   const hasLid = parts.some((p) => p.asset.kind === "lid");
+  const nests = nestsOf(parts, excluderBelow);
   const out: Piece[] = [];
-  for (const part of parts) {
+  parts.forEach((part, i) => {
     if (part.id === excluderBelow) {
       const half = widthOf(part) / 2 + 1;
       out.push({ id: "excluder", height: 10, node: <line x1={70 - half} x2={70 + half} y1={5} y2={5} stroke="var(--drawing-line)" strokeWidth={3} /> });
     }
     if (part.asset.kind === "lid") out.push(lid(part, top));
     else if (part.asset.kind === "base") out.push(base(part, widest));
-    else if (part.asset.kind !== "other") out.push(enclosed(part, box(part, scale), !hasLid && part === boxes.at(-1), !hasBase && part === boxes[0]));
-  }
+    else if (part.asset.kind !== "other") out.push(enclosed(part, box(part, scale, nests[i]), !hasLid && part === boxes.at(-1), !hasBase && part === boxes[0]));
+  });
   return out.reverse();
 }
 

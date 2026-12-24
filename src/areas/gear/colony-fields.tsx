@@ -65,7 +65,6 @@ export function ColonyFields({ data, value, onChange }: { data: Snapshot; value:
   const [picking, setPicking] = useState(value.hive === null);
   const { assets } = data.hive;
   const type = data.types.find((x) => x.id === value.hive?.typeId);
-  const firstBox = value.parts.find((p) => pickedInfo(assets, p).kind === "box");
   const pickType = (hive: TypeChoice) => {
     const next = data.types.find((x) => x.id === hive.typeId)!;
     onChange({ ...value, hive, parts: startingParts(assets, next, hive.size, value.parts.filter((p) => !p.asset)) });
@@ -92,7 +91,7 @@ export function ColonyFields({ data, value, onChange }: { data: Snapshot; value:
         <>
           <Card title={type.name}>
             <div className="flex justify-center">
-              <HiveDrawing parts={value.parts.map((p) => drawnPart(data.types, pickedInfo(assets, p), p === firstBox ? "brood" : null))} width={160} />
+              <HiveDrawing parts={value.parts.map((p) => drawnPart(data.types, pickedInfo(assets, p)))} width={160} />
             </div>
             <SizeFields value={value.hive.size} onChange={resize} />
             <button type="button" className={action({ kind: "plain" })} onClick={() => setPicking(true)}>

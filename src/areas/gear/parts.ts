@@ -3,7 +3,7 @@ import { nanoid } from "nanoid";
 import { DEFAULT_FRAMES, type DrawnPart } from "@/components/hive/hive-drawing";
 import type { EventData } from "@/lib/hive/events";
 import { nextCode } from "@/lib/hive/resolve";
-import type { AssetKind, AssetRow, Depth, HiveDrawing, HiveTypeRow, Role, Snapshot } from "@/lib/hive/types";
+import type { AssetKind, AssetRow, Depth, HiveDrawing, HiveTypeRow, Snapshot } from "@/lib/hive/types";
 import { excluderAsset, stackParts, type StackPart } from "./changes";
 
 /** A part going into a hive. `asset` is set for a new one. */
@@ -75,14 +75,14 @@ export function inStackOrder(assets: AssetRow[], parts: Picked[]): Picked[] {
   return [...parts].sort((a, b) => level(a) - level(b));
 }
 
-export function drawnPart(types: HiveTypeRow[], asset: PartInfo, role: Role | null): DrawnPart {
-  return { id: asset.id, asset, role, drawing: types.find((t) => t.id === asset.typeId)?.drawing ?? "custom" };
+export function drawnPart(types: HiveTypeRow[], asset: PartInfo): DrawnPart {
+  return { id: asset.id, asset, drawing: types.find((t) => t.id === asset.typeId)?.drawing ?? "custom" };
 }
 
 /** What the hive drawing needs to draw a colony's hive. */
 export function drawnHive(data: Snapshot, colonyId: string): { parts: DrawnPart[]; excluderBelow: string | null } {
   return {
-    parts: stackParts(data.hive, colonyId).map((p) => drawnPart(data.types, p.asset, p.role)),
+    parts: stackParts(data.hive, colonyId).map((p) => drawnPart(data.types, p.asset)),
     excluderBelow: excluderAsset(data.hive, colonyId),
   };
 }

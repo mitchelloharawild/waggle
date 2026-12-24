@@ -29,7 +29,6 @@ export function HiveCard({ colony, type, timezone }: { colony: ColonyRow; type: 
     stack.map(({ placement, asset }) => ({
       id: placement.id,
       asset,
-      role: placement.role,
       drawing: data.types.find((x) => x.id === asset.typeId)?.drawing ?? "custom",
     })),
     excluder?.belowPlacementId ?? null,
@@ -52,7 +51,7 @@ export function HiveCard({ colony, type, timezone }: { colony: ColonyRow; type: 
                 {!part && <span className="text-muted-foreground">{t("excluder")}</span>}
                 {part && <strong className={isBox(piece.id) ? "text-base leading-[18px]" : undefined}>{name(part.asset)}</strong>}
                 {part && isBox(piece.id) && (
-                  <span>{t("placed", { role: part.placement.role ?? "none", date: dates.date(part.placement.fromAt) })}</span>
+                  <span>{t("placed", { date: dates.date(part.placement.fromAt) })}</span>
                 )}
               </div>
             </li>
