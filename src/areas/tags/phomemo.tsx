@@ -2,7 +2,7 @@
 
 /** Printing labels straight to a Phomemo printer: connecting it, its settings, and sending the labels. */
 import { useTranslations } from "next-intl";
-import { DEVICE_MODELS, mmToDots, PAPER_TYPE, type DeviceModel } from "phomemo-protocol";
+import { DEVICE_MODELS, PAPER_TYPE, type DeviceModel } from "phomemo-protocol";
 import { useEffect, useRef, useState } from "react";
 import { SelectField, TextField } from "@/areas/gear/fields";
 import { action, CollapsedSection } from "@/components/hive/screen";
@@ -10,7 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { drawLabel, labelBitmap, type LabelContent, type LabelSize } from "@/lib/labels/draw";
 import { placeLabel } from "@/lib/labels/layout";
 import { printer } from "@/lib/labels/printer";
-import { LABEL_SIZES, MAX_SIDE, MIN_SIDE, settingsFor, usePrinterSettings } from "@/lib/labels/settings";
+import { LABEL_SIZES, MAX_SIDE, MIN_SIDE, printableSize, settingsFor, usePrinterSettings, widestLabel } from "@/lib/labels/settings";
 import { cn } from "@/lib/utils";
 import { useConnection, type Connection } from "./connection";
 
@@ -33,8 +33,8 @@ export function PhomemoLabels({ tags }: { tags: PhomemoTag[] }) {
   // Leaving the screen ends the run after the label being sent.
   useEffect(() => () => void (stop.current = true), []);
 
-  const { model, widthMm, heightMm, sideways, darkness, speed, paperType } = setup;
-  const size: LabelSize = { width: mmToDots(widthMm, model), height: mmToDots(heightMm, model), dotsPerMm: DEVICE_MODELS[model].dpi / 25.4 };
+  const { model, turned, darkness, speed, paperType } = setup;
+  const size = printableSize(setup);
   const contentOf = ({ url, code }: PhomemoTag): LabelContent => ({ url, code, hint: print("line"), blank: print("numberLine") });
   // The addresses are all of one length, so one label speaks for all.
   const placed = placeLabel(tags[0].url, size.width, size.height, size.dotsPerMm);
@@ -56,7 +56,7 @@ export function PhomemoLabels({ tags }: { tags: PhomemoTag[] }) {
         break;
       }
       try {
-        await printer.send(await labelBitmap(contentOf(tag), size, sideways), { deviceModel: model, darkness, speed, paperType });
+        await printer.send(await labelBitmap(contentOf(tag), size, turned), { deviceModel: model, darkness, speed, paperType });
       } catch {
         result = "lost";
         break;
@@ -181,12 +181,12 @@ function PrinterSetup() {
   const t = useTranslations("tags.phomemo");
   const [setup, store] = usePrinterSettings();
   const [open, setOpen] = useState(false);
-  const { widthMm, heightMm, sideways } = setup;
+  const { widthMm, heightMm, turned } = setup;
   const isUsual = LABEL_SIZES.some((s) => s.widthMm === widthMm && s.heightMm === heightMm);
   const [custom, setCustom] = useState(!isUsual);
   const model = DEVICE_MODELS[setup.model];
-  /** The side that follows from the width of the paper. */
-  const fixed = model.fixedPaperWidthMm === null ? null : sideways ? "heightMm" : "widthMm";
+  /** The paper comes in one width. */
+  const fixed = model.fixedPaperWidthMm !== null;
   const sizeName = (s: { widthMm: number; heightMm: number }) => t("size", { width: s.widthMm, height: s.heightMm });
   return (
     <CollapsedSection title={t("setup")} summary={t("summary", { model: model.label, size: sizeName(setup) })} open={open} onToggle={() => setOpen(!open)}>
@@ -214,16 +214,15 @@ function PrinterSetup() {
         )}
         {(custom || fixed) &&
           (["widthMm", "heightMm"] as const).map(
-            (side) => side !== fixed && <NumberField key={`${setup.model} ${side} ${sideways}`} label={t(side)} value={setup[side]} min={MIN_SIDE} max={MAX_SIDE} onChange={(value) => store({ [side]: value })} />,
+            (side) => !(fixed && side === "widthMm") && <NumberField key={`${setup.model} ${side}`} label={t(side)} value={setup[side]} min={MIN_SIDE} max={side === "widthMm" ? widestLabel(setup.model) : MAX_SIDE} onChange={(value) => store({ [side]: value })} />,
           )}
         <label className="flex min-h-12 items-center gap-3">
           <Checkbox
-            checked={sideways}
-            // Paper of one width lies across the label when that is turned.
-            onCheckedChange={(on) => store({ sideways: on === true, ...(fixed ? { widthMm: heightMm, heightMm: widthMm } : {}) })}
+            checked={turned}
+            onCheckedChange={(on) => store({ turned: on === true })}
             className="size-6"
           />
-          {t("sideways")}
+          {t("turned")}
         </label>
         {model.defaultPaperType !== null && (
           <SelectField

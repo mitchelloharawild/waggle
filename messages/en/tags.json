@@ -165,10 +165,10 @@
     "labelSize": "Label size",
     "size": "{width} × {height} mm",
     "custom": "Other size",
-    "widthMm": "Width of the label (mm)",
-    "heightMm": "Height of the label (mm)",
+    "widthMm": "Width of the label, across the roll (mm)",
+    "heightMm": "Length of the label, along the roll (mm)",
     "range": "{min} to {max}.",
-    "sideways": "Turn the label, for a roll where it comes out on its side",
+    "turned": "Turn the label, to read it along the roll",
     "paper": "Kind of roll",
     "papers": {
       "gaps": "Labels with gaps",

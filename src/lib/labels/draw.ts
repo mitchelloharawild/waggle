@@ -55,7 +55,7 @@ export function turned({ width, height, data }: RGBAImage): RGBAImage {
   return { width: height, height: width, data: new Uint8ClampedArray(to.buffer) };
 }
 
-/** `sideways`: the label leaves the printer on its side. */
+/** `sideways`: the label leaves the printer on its side, so its height goes across the roll. */
 export async function labelBitmap(content: LabelContent, size: LabelSize, sideways: boolean): Promise<MonochromeBitmap> {
   const canvas = document.createElement("canvas");
   await drawLabel(canvas, content, size);

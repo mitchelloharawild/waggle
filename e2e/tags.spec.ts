@@ -562,7 +562,15 @@ test("prints labels on a Phomemo printer, stops when it is lost, and goes on wit
   await page.getByRole("button", { name: "Print 4 labels" }).click();
   await expect(page.getByText("4 of 4 sent.")).toBeVisible();
   const [turned] = await printedLabels(page);
-  expect(turned).toMatchObject({ width: 240, height: 320, darkness: 12, text: `${baseURL}/t/${tags[0].token}` });
+  expect(turned).toMatchObject({ width: 320, height: 240, darkness: 12, text: `${baseURL}/t/${tags[0].token}` });
+
+  // A label wider than the print head, turned: no row is longer than the head's 384 dots.
+  await page.getByRole("button", { name: /^Printer and label size/ }).click();
+  await page.getByLabel("Label size", { exact: true }).selectOption({ label: "50 × 70 mm" });
+  await page.getByRole("button", { name: /^Print all 4/ }).click();
+  await expect(page.getByText("4 of 4 sent.")).toBeVisible();
+  const long = (await printedLabels(page)).at(-4);
+  expect(long).toMatchObject({ width: 384, height: 559, text: `${baseURL}/t/${tags[0].token}` });
 });
 
 test("a run on a Phomemo printer can be stopped, and one part's label is printed from its own screen", async ({ page, baseURL }) => {

@@ -171,7 +171,9 @@ printer gets them directly over Web Serial, by Bluetooth or USB
 `layout.ts` places everything in printer dots, `draw.ts` draws it on a canvas,
 for the preview and the printer alike, and `printer.ts` holds the one
 connection. `phomemo-protocol` makes the commands. Each label is its own
-transfer, so a run can stop between two. The printer never says whether a label
+transfer, so a run can stop between two. A size is the width of the label
+across the roll, then its length along it, whichever way it is read. The M110
+takes labels of 50 mm but its head prints 48, so `settings.ts` keeps rows to the head. The printer never says whether a label
 came out, only that it stopped taking data. Its settings stay on the phone.
 
 `e2e/printer.ts` is a printer that is not there, which reads the labels back
