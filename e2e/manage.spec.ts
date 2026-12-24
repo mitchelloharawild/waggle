@@ -2,6 +2,12 @@ import { expect, test, type Page } from "@playwright/test";
 import { createServer, type Server } from "node:http";
 import { join, seedGroup } from "./seed";
 
+const timing = (page: Page) => page.locator('a[href$="/timing"]');
+const add = async (page: Page, what: "colony" | "site") => {
+  await page.getByRole("button", { name: "Add a colony or site" }).click();
+  await page.getByRole("link", { name: `Add a ${what}` }).click();
+};
+
 /** A stand-in for the weather service, at the address in playwright.config.ts. It fails south of 60 degrees. */
 let service: Server;
 let asked: URL[] = [];
@@ -28,17 +34,19 @@ test.beforeEach(() => {
   asked = [];
 });
 
-const colony = (page: Page, name: string) => page.getByRole("link", { name: new RegExp(`^${name}|\\b${name}\\b`) });
+/** The row of a colony, not the card above that names it. */
+const colony = (page: Page, name: string) => page.getByRole("listitem").getByRole("link", { name: new RegExp(`^${name}|\\b${name}\\b`) });
 
 test("lists every colony by site, with the ways to everything else", async ({ page }) => {
   await join(page, await seedGroup());
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
   await expect(page.getByText(/2 sites, 5 colonies/)).toBeVisible();
   for (const site of ["Home site", "Creek site"]) await expect(page.getByRole("heading", { level: 2, name: site })).toBeVisible();
-  await expect(colony(page, "Grevillea")).toContainText("Crowded, inspect now");
-  for (const name of ["Scan a tag", "Add a site", "Settings"]) await expect(page.getByRole("link", { name, exact: true })).toHaveCount(1);
+  await expect(colony(page, "Grevillea")).toContainText(/Crowded, \d+ days overdue/);
+  for (const name of ["Scan a tag", "Settings"]) await expect(page.getByRole("link", { name, exact: true })).toHaveCount(1);
   await expect(page.getByRole("link", { name: "Scan a tag" })).toBeInViewport();
-  for (const name of [/^When to inspect/, /^Equipment/]) await expect(page.getByRole("link", { name })).toBeVisible();
+  await expect(timing(page)).toContainText(/Banksia.* need a visit/);
+  await expect(page.getByRole("link", { name: /^Equipment/ })).toBeVisible();
   for (const name of ["Tags", "Queens", "Members"]) await expect(page.getByRole("link", { name })).toHaveCount(0);
 });
 
@@ -85,10 +93,11 @@ test("puts the hives of a site in the order they stand, on the site's own screen
   await expect.poll(listed).toEqual(after);
 });
 
-test("starts a colony at the site it is added under", async ({ page }) => {
+test("adds a colony from the end of the list, at the first site unless another is chosen", async ({ page }) => {
   await join(page, await seedGroup());
-  await page.getByRole("link", { name: "Add a colony here, at Creek site" }).click();
-  await expect(page.getByLabel("Site").locator("option:checked")).toHaveText("Creek site");
+  await add(page, "colony");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("New colony");
+  await expect(page.getByLabel("Site").locator("option:checked")).toHaveText("Home site");
 });
 
 test("reaches queens from their colony, and tags and hive types from the equipment", async ({ page }) => {
@@ -121,7 +130,7 @@ test("opens every page of the settings", async ({ page }) => {
 
 test("an archived site can still be opened from the settings", async ({ page }) => {
   await join(page, await seedGroup());
-  await page.getByRole("link", { name: "Add a site" }).click();
+  await add(page, "site");
   await page.getByLabel("Name").fill("Orchard");
   await page.getByRole("button", { name: "Next: seasons" }).click();
   await page.getByRole("button", { name: "Save site" }).click();
@@ -140,7 +149,7 @@ test("shows a varroa test that is due where no mites were found, and asks nobody
     if (/^https?:/.test(r.url()) && !r.url().startsWith(baseURL!)) elsewhere.push(r.url());
   });
   await join(page, await seedGroup());
-  await page.getByRole("link", { name: "When to inspect" }).click();
+  await timing(page).click();
   await expect(colony(page, "Banksia")).toContainText(/Varroa test \d+ days overdue/);
   await expect(page.getByRole("list", { name: "Forecast for Home site" }).getByRole("listitem")).toHaveCount(7);
   await expect(page.getByRole("list", { name: "Forecast for Home site" }).getByRole("listitem").last()).toContainText("8–14");
@@ -163,7 +172,7 @@ test("adds a site from the phone's location, rounded before it is sent", async (
   const sent: string[] = [];
   page.on("request", (r) => sent.push(r.url() + (r.postData() ?? "")));
 
-  await page.getByRole("link", { name: "Add a site" }).click();
+  await add(page, "site");
   await page.getByLabel("Name").fill("Orchard");
   await expect(page.locator("html")).not.toHaveAttribute("data-located", "yes");
   await page.getByRole("button", { name: "Use my location" }).click();
@@ -187,7 +196,7 @@ test("shows due dates when there is no weather", async ({ page }) => {
   await page.getByRole("link", { name: "Edit Home site" }).click();
   await page.getByLabel("Latitude").fill("-70.04");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await page.getByRole("link", { name: "When to inspect" }).click();
+  await timing(page).click();
   await expect(page.getByText("No forecast right now. Due dates still show.")).toBeVisible();
   await expect(colony(page, "Banksia")).toContainText(/Varroa test \d+ days overdue/);
   await expect(page.getByRole("list", { name: "Forecast for Home site" })).toHaveCount(0);
@@ -232,7 +241,7 @@ test("keeps the new order of pests", async ({ page }) => {
 test("changes a site's timing, and only with reception", async ({ page, context }) => {
   const seeded = await seedGroup();
   await join(page, seeded);
-  await page.getByRole("link", { name: "When to inspect" }).click();
+  await timing(page).click();
   await page.getByRole("link", { name: "Change timing: Home site" }).click();
   const flow = page.getByRole("group", { name: "Honey flow" });
   await expect(flow).toContainText("3 weeks");

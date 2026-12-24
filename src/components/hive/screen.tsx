@@ -2,7 +2,7 @@
 
 /** The parts every screen is made of. */
 import { cva } from "class-variance-authority";
-import { ChevronRightIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useId } from "react";
 import { APP_NAME } from "@/lib/app-name";
@@ -23,44 +23,65 @@ export function LinkRow({ href, label, hint, icon }: { href: string; label: stri
   );
 }
 
-/** Honey header and page body. `eyebrow` is the small line above the title, `link` the one on its right. */
+/** Honey header and page body. `link` goes back, on the left. `side` leads elsewhere, on the right. `eyebrow` is a small line above the title. */
 export function Screen({
   title,
   eyebrow,
   link,
+  side,
   children,
   detail,
   footer,
+  wide = false,
 }: {
   title: string;
   eyebrow?: React.ReactNode;
   link?: { href: string; label: string };
+  side?: { href: string; label: string };
   /** The line under the title. */
   detail?: React.ReactNode;
   /** Stays at the bottom of the window. */
   footer?: React.ReactNode;
+  /** Uses the width of a large window. */
+  wide?: boolean;
   children: React.ReactNode;
 }) {
   useEffect(() => {
     document.title = `${title} · ${APP_NAME}`;
   }, [title]);
+  const width = wide ? "max-w-xl lg:max-w-5xl" : "max-w-xl";
+  const heading = <h1 className="min-w-0 flex-1 text-[28px] leading-[1.1] font-bold break-words">{title}</h1>;
+  const beside = side && (
+    <AppLink href={side.href} className="-mr-2 flex min-h-11 flex-none items-center px-2 font-bold underline">
+      {side.label}
+    </AppLink>
+  );
   return (
     <>
       <header data-print-hide className="bg-honey text-ink">
-        <div className="mx-auto flex max-w-xl flex-col gap-1.5 px-4 pt-[max(20px,env(safe-area-inset-top))] pb-4">
-          <div className="flex min-h-7 items-center justify-between gap-3 text-sm">
-            <span className="min-w-0 truncate">{eyebrow}</span>
-            {link && (
-              <AppLink href={link.href} className="flex-none py-2 font-bold underline">
-                {link.label}
+        <div className={cn("mx-auto flex flex-col px-4 pt-[max(6px,env(safe-area-inset-top))] pb-3", width)}>
+          {link && (
+            <div className="flex items-center justify-between gap-3">
+              <AppLink href={link.href} className="-ml-2 flex min-h-11 min-w-0 items-center gap-0.5 pr-2 font-bold">
+                <ChevronLeftIcon aria-hidden className="size-6 flex-none" />
+                <span className="truncate underline">{link.label}</span>
               </AppLink>
-            )}
-          </div>
-          <h1 className="text-[30px] leading-[1.1] font-bold break-words">{title}</h1>
-          {detail && <div>{detail}</div>}
+              {beside ?? (eyebrow && <span className="min-w-0 truncate text-sm">{eyebrow}</span>)}
+            </div>
+          )}
+          {eyebrow && (!link || side) && <span className={cn("text-sm", !link && "pt-2.5")}>{eyebrow}</span>}
+          {link ? (
+            heading
+          ) : (
+            <div className="flex min-h-11 items-center justify-between gap-3">
+              {heading}
+              {beside}
+            </div>
+          )}
+          {detail && <div className="pt-1">{detail}</div>}
         </div>
       </header>
-      <div className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-3.5 px-4 pt-3.5 pb-24">{children}</div>
+      <div className={cn("mx-auto flex w-full flex-1 flex-col gap-3.5 px-4 pt-3.5 pb-24", width)}>{children}</div>
       {footer && <BottomBar>{footer}</BottomBar>}
     </>
   );
@@ -175,7 +196,7 @@ export function LoadingScreen() {
   const t = useTranslations("hive.app");
   return (
     <div className="flex flex-1 flex-col" aria-busy="true">
-      <div className="h-32 bg-honey" />
+      <div className="h-24 bg-honey" />
       <p className="p-4 text-muted-foreground">{t("loading")}</p>
     </div>
   );

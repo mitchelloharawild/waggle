@@ -8,7 +8,7 @@ test("opens a group online, then any of its tags out of reception", async ({ pag
   await page.goto(`/t/${seeded.tags["014"]}`);
   await expect(page).toHaveURL(new RegExp(`/groups/${seeded.groupId}/colonies/${seeded.colonies.banksia}`));
   await page.goto(`/groups/${seeded.groupId}`);
-  await expect(page.getByRole("link", { name: "Banksia" })).toBeVisible();
+  await expect(page.getByRole("listitem").getByRole("link", { name: "Banksia" })).toBeVisible();
 });
 
 test("shows nothing about a colony to a device that has not joined", async ({ page }) => {

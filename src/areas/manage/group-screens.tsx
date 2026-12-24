@@ -39,7 +39,7 @@ export function HomeScreen() {
     for (const id of known.split(",").filter(Boolean)) void hiveStore(id).refresh().catch(() => {});
   }, [known]);
   return (
-    <Screen title={t(returning ? "yourGroups" : "title")} eyebrow={!returning && t("eyebrow")} link={{ href: "/docs", label: t("docs") }}>
+    <Screen title={t(returning ? "yourGroups" : "title")} eyebrow={!returning && t("eyebrow")} side={{ href: "/docs", label: t("docs") }}>
       <div className={roomy}>
         <HomeView />
       </div>

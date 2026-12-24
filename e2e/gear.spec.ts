@@ -127,7 +127,7 @@ test.describe("without reception", () => {
     await saveInspection(page);
     await savedOffline(page);
     await open(page, seeded, "");
-    await expect(page.getByRole("link", { name: /Banksia/ })).toBeVisible();
+    await expect(page.getByRole("listitem").getByRole("link", { name: /Banksia/ })).toBeVisible();
     await expect(page.getByText("Waratah")).toHaveCount(0);
     await context.setOffline(false);
     await expect.poll(async () => (await snapshot(page, seeded.groupId)).hive.colonies.find((c) => c.name === "Waratah")?.endReason).toBe("died");
