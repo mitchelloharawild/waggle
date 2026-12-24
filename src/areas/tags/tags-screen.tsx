@@ -9,6 +9,7 @@ import { useAssetName } from "@/areas/inspect/text";
 import { AppLink, navigate } from "@/components/app/navigation";
 import { useActor, useErrorMessage } from "@/components/group/group-context";
 import { action, Card, Screen } from "@/components/hive/screen";
+import { Input } from "@/components/ui/input";
 import { NfcWriteDialog } from "@/components/tag/nfc-write-dialog";
 import { useHive } from "@/lib/client/hive-store";
 import { useTRPC } from "@/trpc/client";
@@ -25,14 +26,25 @@ export function TagsScreen() {
   const [pin, setPin] = useState("");
   const tags = activeTags(data.hive);
   const missing = untagged(data.hive).length;
+  const name = useAssetName();
+  const [wanted, setWanted] = useState("");
+  const words = wanted.trim().toLocaleLowerCase();
+  const found = tags.filter(({ asset }) => !words || (asset && name(asset).toLocaleLowerCase().includes(words)));
   return (
     <Screen title={t("title")} detail={t("summary", { count: tags.length, missing })} link={{ href: `${base}/assets`, label: t("all") }}>
-      <AppLink href={`${base}/tags/print`} className={action()}>
-        {t("print")}
-      </AppLink>
-      <AppLink href={`${base}/scan`} className={action({ kind: "plain" })}>
-        {t("scan")}
-      </AppLink>
+      {tags.length > 0 && (
+        <Input type="search" aria-label={t("find")} placeholder={t("find")} autoComplete="off" value={wanted} onChange={(e) => setWanted(e.target.value)} className="min-h-[52px] rounded-[14px] bg-card px-4 text-base" />
+      )}
+      {!words && (
+        <>
+          <AppLink href={`${base}/tags/print`} className={action()}>
+            {t("print")}
+          </AppLink>
+          <AppLink href={`${base}/scan`} className={action({ kind: "plain" })}>
+            {t("scan")}
+          </AppLink>
+        </>
+      )}
       <WaitingNotice />
       {!online && <p>{t("offline")}</p>}
       <PinField value={pin} onChange={setPin} />
@@ -41,10 +53,11 @@ export function TagsScreen() {
       ) : (
         <Card title={t("tags")}>
           <ul className="flex flex-col divide-y">
-            {tags.map((tagged) => (
+            {found.map((tagged) => (
               <TagRow key={tagged.tag.id} tagged={tagged} pin={pin} />
             ))}
           </ul>
+          {found.length === 0 && <p>{t("noMatch")}</p>}
         </Card>
       )}
     </Screen>

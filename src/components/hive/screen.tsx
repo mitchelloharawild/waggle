@@ -90,7 +90,7 @@ export function Screen({
 /** Stays at the bottom of the window. */
 export function BottomBar({ children }: { children: React.ReactNode }) {
   return (
-    <div data-print-hide className="sticky bottom-0 z-30 border-t bg-background">
+    <div data-print-hide data-bottom-bar className="sticky bottom-0 z-30 border-t bg-background">
       <div className="mx-auto max-w-xl px-4 pt-2.5 pb-[max(14px,env(safe-area-inset-bottom))]">{children}</div>
     </div>
   );

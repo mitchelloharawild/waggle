@@ -59,8 +59,8 @@ export function ColonyRow({ visit }: { visit: ColonyVisit }) {
         <HiveDrawing parts={parts} excluderBelow={excluder?.belowPlacementId} width={56} scale={0.8} />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-sm">
-        <span className="flex items-baseline justify-between gap-3">
-          <strong className="min-w-0 text-lg leading-snug break-words">{colony.name}</strong>
+        <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+          <strong className="max-w-full text-lg leading-snug break-words">{colony.name}</strong>
           {last && <span className="flex-none text-muted-foreground">{t("seen", { count: since ?? 0 })}</span>}
         </span>
         {first ? <span className="text-[15px] font-bold text-problem">{first}</span> : <span className="text-[15px] text-muted-foreground">{calm}</span>}

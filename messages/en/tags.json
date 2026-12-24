@@ -86,6 +86,8 @@
     "offline": "Making, printing and replacing tags needs reception.",
     "none": "No tags yet. Print labels to make some.",
     "tags": "All tags",
+    "find": "Find a part by its number",
+    "noMatch": "No tag matches.",
     "blank": "Blank tag",
     "made": "{qr, select, true {{nfc, select, true {QR, NFC} other {QR}}} other {{nfc, select, true {NFC} other {}}}}",
     "write": "Write NFC",

@@ -423,6 +423,8 @@ test("prints labels whose codes hold the tags' addresses, for chosen parts and n
   await join(page, seeded);
   await page.goto(`/groups/${seeded.groupId}/tags`);
   await page.screenshot({ path: "test-results/screens/tags.png" });
+  await page.getByLabel("Find a part by its number").fill("014");
+  await expect(page.getByRole("region", { name: "All tags" }).getByRole("listitem")).toHaveText([/Deep 014/]);
   await page.goto(`/groups/${seeded.groupId}/settings/group`);
   await page.getByLabel("Phone number").fill("0400 000 000");
   await page.getByLabel("Your beekeeper registration number").fill("V1234");

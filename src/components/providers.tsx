@@ -1,10 +1,11 @@
 "use client";
 
 import { ThemeProvider } from "next-themes";
-import { useSyncExternalStore } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { TRPCReactProvider } from "@/trpc/client";
+
+const CLEAR = "calc(var(--toast-bottom) + env(safe-area-inset-bottom))";
 
 /** All client-side providers, mounted once in the root layout. */
 export function Providers({ children }: { children: React.ReactNode }) {
@@ -13,35 +14,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <TRPCReactProvider>
         <TooltipProvider>
           {children}
-          <ResponsiveToaster />
+          {/* At the bottom, or above the bar a screen has there. */}
+          <Toaster position="bottom-center" offset={{ bottom: CLEAR }} mobileOffset={{ bottom: CLEAR, left: 16, right: 16 }} visibleToasts={3} />
         </TooltipProvider>
       </TRPCReactProvider>
     </ThemeProvider>
-  );
-}
-
-const PHONE = "(max-width: 639px)";
-const subscribePhone = (cb: () => void) => {
-  const mq = window.matchMedia(PHONE);
-  mq.addEventListener("change", cb);
-  return () => mq.removeEventListener("change", cb);
-};
-
-/**
- * Toasts at the bottom on phones (thumb reach, and clear of the Scan bar), at the top-centre on larger screens.
- */
-function ResponsiveToaster() {
-  const phone = useSyncExternalStore(
-    subscribePhone,
-    () => window.matchMedia(PHONE).matches,
-    () => false,
-  );
-  return (
-    <Toaster
-      richColors
-      position={phone ? "bottom-center" : "top-center"}
-      mobileOffset={{ bottom: "calc(88px + env(safe-area-inset-bottom))", left: 16, right: 16 }}
-      visibleToasts={3}
-    />
   );
 }

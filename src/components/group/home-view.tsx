@@ -3,7 +3,6 @@
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRightIcon,
-  ChevronRightIcon,
   ClipboardPasteIcon,
   NfcIcon,
   PlusIcon,
@@ -16,8 +15,8 @@ import { AppLink, navigate } from "@/components/app/navigation";
 import { useNow, useTranslations, useFormatter } from "next-intl";
 import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
+import { action, Card, LinkRow } from "@/components/hive/screen";
 import { InstallPrompt } from "@/components/pwa/install-prompt";
-import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -37,8 +36,8 @@ import { useTRPC } from "@/trpc/client";
 
 /**
  * Home page. Returning visitors (groups remembered on this device) get their
- * groups first, so nobody mistakes the create CTA for "you need to set up
- * again". First-timers get the pitch and create CTA.
+ * groups and little else, so nobody mistakes the create button for "you need
+ * to set up again". First-timers get the pitch and that button.
  */
 export function HomeView() {
   const t = useTranslations("group.home");
@@ -60,30 +59,17 @@ export function HomeView() {
 
   if (returning) {
     return (
-      <div className="flex flex-col gap-8 pb-8">
-        <section className="flex flex-col gap-4">
-          <p className="text-muted-foreground">{t("yourGroupsHint", { count: groups.length })}</p>
-          <GroupList groups={groups} />
-        </section>
-
+      <div className="flex flex-col gap-3.5">
+        <GroupList groups={groups} />
         <InstallPrompt />
-
-        <section className="flex flex-col gap-4 rounded-2xl bg-muted/50 p-4 sm:p-6">
-          <div className="flex flex-col gap-1">
-            <h2 className="font-heading text-lg font-semibold">{t("anotherGroupTitle")}</h2>
-            <p className="text-sm text-muted-foreground">{t("anotherGroupBody")}</p>
-          </div>
-          <div>
-            <Button asChild variant="outline" className="rounded-full">
-              <AppLink href="/groups/create">
-                <PlusIcon /> {t("createAnother")}
-              </AppLink>
-            </Button>
-          </div>
+        <Card title={t("anotherGroupTitle")}>
+          <p className="text-sm text-muted-foreground">{t("anotherGroupBody")}</p>
+          <AppLink href="/groups/create" className={action({ kind: "plain" })}>
+            <PlusIcon aria-hidden className="size-5" />
+            {t("createAnother")}
+          </AppLink>
           <JoinGroupForm />
-        </section>
-
-        {features}
+        </Card>
         <PrivacyLink />
       </div>
     );
@@ -98,13 +84,10 @@ export function HomeView() {
         <img src="/brand/wordmark-dark.svg" alt="" className="hidden w-full max-w-sm dark:block" />
         <p className="font-heading text-2xl font-semibold">{t("tagline")}</p>
         <p className="max-w-prose text-lg text-muted-foreground">{t("pitch")}</p>
-        <div>
-          <Button asChild size="lg" className="h-12 rounded-full px-6 text-base">
-            <AppLink href="/groups/create">
-              <PlusIcon className="size-5" /> {t("createGroup")}
-            </AppLink>
-          </Button>
-        </div>
+        <AppLink href="/groups/create" className={action()}>
+          <PlusIcon aria-hidden className="size-6" />
+          {t("createGroup")}
+        </AppLink>
         <JoinGroupForm />
       </section>
 
@@ -237,8 +220,8 @@ function JoinGroupForm() {
 
 function Feature({ icon, title, body }: { icon: React.ReactNode; title: string; body: string }) {
   return (
-    <div className="flex flex-col gap-1.5 rounded-2xl bg-muted/50 p-4">
-      <span className="inline-flex size-9 items-center justify-center rounded-xl bg-background text-primary">{icon}</span>
+    <div className="flex flex-col gap-1.5 rounded-[14px] border bg-card p-4">
+      <span className="inline-flex size-9 items-center justify-center rounded-xl bg-honey text-ink">{icon}</span>
       <h3 className="font-medium">{title}</h3>
       <p className="text-sm text-muted-foreground">{body}</p>
     </div>
@@ -275,39 +258,21 @@ function GroupList({ groups }: { groups: LocalGroup[] }) {
   }
 
   return (
-    <ul className="flex flex-col gap-3">
+    <ul className="flex flex-col gap-2.5">
       {groups.map((g) => {
         const unavailable = byId !== null && !byId.has(g.id);
+        const opened = g.lastOpened ? t("openedAgo", { when: format.relativeTime(g.lastOpened, now) }) : t("neverOpened");
         return (
-          <li key={g.id} className={cn("flex items-center gap-1 rounded-2xl border bg-card pr-2 shadow-xs", unavailable && "opacity-60")}>
-            <AppLink href={`/groups/${g.id}`} className="flex min-w-0 flex-1 items-center gap-4 rounded-2xl p-4 hover:bg-muted/40 sm:p-5">
-              <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-primary/10 font-heading text-2xl font-semibold text-primary">
-                {(g.name || "?").slice(0, 1).toUpperCase()}
-              </span>
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="truncate font-heading text-lg font-semibold sm:text-xl">{g.name || t("unnamed")}</span>
-                <span className="text-sm text-muted-foreground">
-                  {unavailable
-                    ? t("unavailable")
-                    : g.lastOpened
-                      ? t("openedAgo", { when: format.relativeTime(g.lastOpened, now) })
-                      : t("neverOpened")}
-                </span>
-              </span>
-              <ChevronRightIcon className="size-5 text-muted-foreground" />
-            </AppLink>
-            <Button
-              variant="ghost"
-              size="icon-lg"
-              aria-label={g.starred ? t("unstar") : t("star")}
-              aria-pressed={g.starred}
-              onClick={() => setStarred(g.id, !g.starred)}
-            >
-              <StarIcon className={cn("size-5", g.starred && "fill-amber-400 text-amber-500")} />
-            </Button>
-            <Button variant="ghost" size="icon-lg" aria-label={t("remove")} onClick={() => remove(g)}>
-              <XIcon className="size-5" />
-            </Button>
+          <li key={g.id} className={cn("flex items-center rounded-[14px] border bg-card pr-1 pl-4", unavailable && "opacity-60")}>
+            <div className="min-w-0 flex-1">
+              <LinkRow href={`/groups/${g.id}`} label={g.name || t("unnamed")} hint={unavailable ? t("unavailable") : opened} />
+            </div>
+            <button type="button" aria-label={g.starred ? t("unstar") : t("star")} aria-pressed={g.starred} onClick={() => setStarred(g.id, !g.starred)} className="flex size-12 flex-none items-center justify-center">
+              <StarIcon aria-hidden className={cn("size-5", g.starred && "fill-honey")} />
+            </button>
+            <button type="button" aria-label={t("remove")} onClick={() => remove(g)} className="flex size-12 flex-none items-center justify-center text-muted-foreground">
+              <XIcon aria-hidden className="size-5" />
+            </button>
           </li>
         );
       })}

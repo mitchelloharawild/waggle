@@ -303,4 +303,8 @@ test("changes chosen in the form are kept in the draft and saved with the inspec
   expect((await onServer(page, seeded)).events).toMatchObject([{ type: "box.added" }]);
   await page.goto(page.url().split("?")[0]);
   await expect(page.getByText("Added Ideal 033")).toBeVisible();
+  // The history keeps the change under its inspection.
+  await page.goto(`${colonyPath(seeded, "banksia")}/history`);
+  const visit = page.locator("li li", { has: page.getByRole("link", { name: /^Inspection/ }) }).first();
+  await expect(visit).toContainText("Added Ideal 033");
 });

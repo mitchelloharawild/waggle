@@ -6,7 +6,6 @@
     "pitch": "Scan any part of a hive to see its colony and record an inspection. It works out of reception, and needs no sign-up.",
     "createGroup": "Create a group",
     "yourGroups": "Your groups",
-    "yourGroupsHint": "{count, plural, one {Your group is already set up. Tap it to open.} other {Your groups are already set up. Tap one to open.}}",
     "anotherGroupTitle": "Need another group?",
     "anotherGroupBody": "Only create a new group for different bees. To get into an existing one, open its link or paste it below.",
     "createAnother": "Create another group",

@@ -22,6 +22,27 @@ type Entry = HistoryEntry | { kind: "text"; id: string; at: string; text: string
 
 const timeOf = (e: Entry) => (e.kind === "inspection" ? e.inspectedAt : e.at);
 
+/** An entry with the changes made at the same visit. */
+interface Block {
+  entry: Entry;
+  changes: Entry[];
+}
+
+/** Put changes under their inspection, and what shares a day under one date. Entries come newest first. */
+function byDay(entries: Entry[], dateOf: (e: Entry) => string): { date: string; blocks: Block[] }[] {
+  const visits = entries.filter((e) => e.kind === "inspection");
+  // A change still waiting on this phone does not name its inspection, but has its time.
+  const visitOf = (e: Entry) => (e.kind === "event" ? visits.find((v) => v.id === e.inspectionId || Date.parse(v.inspectedAt) === Date.parse(e.at)) : undefined);
+  const days: { date: string; blocks: Block[] }[] = [];
+  for (const entry of entries.filter((e) => !visitOf(e))) {
+    const block = { entry, changes: entries.filter((e) => visitOf(e)?.id === entry.id) };
+    const day = days.at(-1);
+    if (day?.date === dateOf(entry)) day.blocks.push(block);
+    else days.push({ date: dateOf(entry), blocks: [block] });
+  }
+  return days;
+}
+
 export function HistoryScreen({ params }: { params: Record<string, string> }) {
   const { data } = useHive();
   const t = useTranslations("inspect");
@@ -83,16 +104,33 @@ function ColonyHistory({ colony }: { colony: ColonyRow }) {
   const entries = [...remote, ...[...local, ...family].filter((e) => !remoteIds.has(e.id) && Date.parse(timeOf(e)) >= oldest)].sort(
     (a, b) => Date.parse(timeOf(b)) - Date.parse(timeOf(a)),
   );
+  const days = byDay(entries, (e) => dates.date(timeOf(e)));
 
   return (
     <Screen title={t("title", { name: colony.name })} link={{ href: `${base}/colonies/${colony.id}`, label: colony.name }}>
       <Trends colony={colony} />
       <Card title={t("list")}>
         {entries.length === 0 && !history.isFetching && <p>{t("empty")}</p>}
-        <ol className="flex flex-col divide-y">
-          {entries.map((e) => (
-            <li key={`${e.kind}-${e.id}`} className="py-1">
-              <EntryRow entry={e} date={dates.date(timeOf(e))} base={base} />
+        <ol className="flex flex-col gap-4">
+          {days.map(({ date, blocks }) => (
+            <li key={blocks[0].entry.id} className="border-t pt-3">
+              <h3 className="text-sm font-bold text-muted-foreground">{date}</h3>
+              <ul>
+                {blocks.map(({ entry, changes }) => (
+                  <li key={`${entry.kind}-${entry.id}`}>
+                    <EntryRow entry={entry} base={base} />
+                    {changes.length > 0 && (
+                      <ul className="mb-1.5 ml-1 border-l-2 pl-3">
+                        {changes.map((e) => (
+                          <li key={e.id}>
+                            <EntryRow entry={e} base={base} />
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </li>
+                ))}
+              </ul>
             </li>
           ))}
         </ol>
@@ -111,7 +149,7 @@ function ColonyHistory({ colony }: { colony: ColonyRow }) {
   );
 }
 
-function EntryRow({ entry, date, base }: { entry: Entry; date: string; base: string }) {
+function EntryRow({ entry, base }: { entry: Entry; base: string }) {
   const t = useTranslations("inspect.history");
   const form = useTranslations("inspect.form");
   const { data } = useHive();
@@ -122,7 +160,6 @@ function EntryRow({ entry, date, base }: { entry: Entry; date: string; base: str
     return (
       <div className="flex flex-col gap-2.5">
         <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-12 w-full cursor-pointer items-center gap-3 text-left">
-          <span className="w-24 flex-none text-sm text-muted-foreground">{date}</span>
           <span className="min-w-0 flex-1 break-words">
             {eventText(entry)}
             <PhotoCount id={entry.id} />
@@ -136,7 +173,6 @@ function EntryRow({ entry, date, base }: { entry: Entry; date: string; base: str
   if (entry.kind !== "inspection") {
     return (
       <div className="flex min-h-12 items-center gap-3">
-        <span className="w-24 flex-none text-sm text-muted-foreground">{date}</span>
         <span className="min-w-0 break-words">{entry.kind === "text" ? entry.text : eventText(entry)}</span>
       </div>
     );
@@ -148,7 +184,6 @@ function EntryRow({ entry, date, base }: { entry: Entry; date: string; base: str
   });
   return (
     <AppLink href={`${base}/inspections/${entry.id}`} className="flex min-h-12 items-center gap-3 py-1.5">
-      <span className="w-24 flex-none text-sm text-muted-foreground">{date}</span>
       <span className="min-w-0 flex-1 break-words">
         <span className="font-bold underline">{t("inspection")}</span>
         <span className={problems.length ? "block text-[15px] font-bold text-problem" : "block text-[15px]"}>{problems.join(" ") || t("noProblems")}</span>

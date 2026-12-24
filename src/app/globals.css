@@ -87,6 +87,11 @@
   --drawing-brood: #ffe9ae;
   --drawing-lid: #f6b417;
   --radius: 0.625rem;
+  --toast-bottom: 16px;
+}
+
+:root:has([data-bottom-bar]) {
+  --toast-bottom: 124px;
 }
 
 .dark {
