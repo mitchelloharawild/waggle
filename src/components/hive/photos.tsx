@@ -136,7 +136,7 @@ function Picture({ photo, thumb = false, alt, className }: { photo: Shown; thumb
   if (small) return <img src={small} alt={alt} className={className} />;
   if (!blob) {
     return (
-      <span role="img" aria-label={alt} className={cn("flex items-center justify-center bg-last p-1 text-center text-sm", className)}>
+      <span role="img" aria-label={alt} className={cn("flex items-center justify-center bg-muted p-1 text-center text-sm", className)}>
         {query.isError ? t("offline") : t("loading")}
       </span>
     );

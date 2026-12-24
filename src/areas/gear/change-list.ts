@@ -21,11 +21,8 @@ export type ChangeKey = keyof typeof CHANGE_FORMS;
 
 /** The work of most visits. */
 export const MAIN_CHANGES = ["boxes", "treat", "feed", "harvest"] as const satisfies ChangeKey[];
-/** What happens less often, by what it happens to. */
-export const OTHER_CHANGES = {
-  queen: ["requeen", "swarmed"],
-  colony: ["split", "combine", "end"],
-} as const satisfies Record<string, ChangeKey[]>;
+/** What happens less often, to the queen or the whole colony. */
+export const OTHER_CHANGES = ["requeen", "swarmed", "split", "combine", "end"] as const satisfies ChangeKey[];
 
 /** Whether a change makes sense for a hive type. Queens of stingless bees are not handled. */
 export const offersChange = (key: string | null | undefined, type: HiveTypeRow | undefined): key is ChangeKey =>

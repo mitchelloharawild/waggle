@@ -107,7 +107,7 @@ export function SplitForm({ data, colonyId, at, onSave, busy }: ChangeFormProps)
         </Card>
       )}
       <MixedWarning data={after} colonyId={id} />
-      <SaveButton label={t("save")} missing={missing} problem={problem} busy={busy} onSave={() => onSave(changes)} />
+      <SaveButton missing={missing} problem={problem} busy={busy} onSave={() => onSave(changes)} />
     </>
   );
 }
@@ -180,7 +180,7 @@ export function CombineForm({ data, colonyId, at, onSave, busy }: ChangeFormProp
           <MixedWarning data={after} colonyId={into.id} />
         </Card>
       )}
-      <SaveButton label={t("save")} missing={!into ? t("intoMissing") : queen ? null : t("queenMissing")} problem={problem} busy={busy} onSave={() => onSave(changes)} />
+      <SaveButton missing={!into ? t("intoMissing") : queen ? null : t("queenMissing")} problem={problem} busy={busy} onSave={() => onSave(changes)} />
     </>
   );
 }
@@ -214,7 +214,7 @@ export function SwarmedForm({ data, colonyId, at, onSave, busy }: ChangeFormProp
         <NoteField label={t("note")} value={note} onChange={setNote} />
       </Card>
       {caught === "yes" && <ColonyFields data={data} value={draft} onChange={setDraft} />}
-      <SaveButton label={t("save")} missing={missing} problem={problem} busy={busy} onSave={() => onSave(changes)} />
+      <SaveButton missing={missing} problem={problem} busy={busy} onSave={() => onSave(changes)} />
     </>
   );
 }
@@ -273,7 +273,7 @@ export function EndColonyForm({ data, colonyId, at, onSave, busy }: ChangeFormPr
       <Card>
         <NoteField label={t("note")} value={note} onChange={setNote} />
       </Card>
-      <SaveButton label={t("save", { name: colony.name })} missing={missing} problem={problem} busy={busy} onSave={() => onSave(changes)} />
+      <SaveButton missing={missing} problem={problem} busy={busy} onSave={() => onSave(changes)} />
     </>
   );
 }

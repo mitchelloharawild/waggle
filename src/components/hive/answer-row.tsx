@@ -1,13 +1,13 @@
 "use client";
 
-/** One question on one line: its name on the left, the answers on the right. */
+/** One question: its name, and the answers below it as wide as they fit. */
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 
 /** How an answer button looks: chosen today, carried from last time, or neither. */
 const look = (state: "chosen" | "last" | "off") =>
   cn(
-    "min-w-0 flex-1 cursor-pointer rounded-[10px] px-0.5 text-sm leading-tight break-words",
+    "min-w-[70px] flex-1 cursor-pointer rounded-[10px] px-1 leading-tight break-words",
     state === "chosen" && "border-2 border-foreground bg-foreground text-background",
     state === "last" && "border-2 border-dashed border-last-border bg-last text-foreground",
     state === "off" && "border border-input bg-card text-foreground",
@@ -15,31 +15,26 @@ const look = (state: "chosen" | "last" | "off") =>
 
 interface RowProps {
   label: string;
-  /** Tapped or changed today. */
-  checked: boolean;
-  /** 52 px buttons in the checklist, 46 px in lists of pests. */
+  /** Said beside the name: checked today, or where the answer comes from. */
+  hint?: { text: string; checked?: boolean };
+  /** Smaller, for lists of pests. */
   compact?: boolean;
   children: React.ReactNode;
 }
 
-function Row({ label, checked, compact, children }: RowProps) {
-  const t = useTranslations("hive.answers");
+function Row({ label, hint, compact, children }: RowProps) {
   return (
-    <div
-      role="group"
-      aria-label={label}
-      className={cn("flex items-center gap-2 border-t py-1.5", compact ? "min-h-[58px]" : "min-h-16")}
-    >
-      <span className="flex-1 text-[15px] leading-tight font-bold">
-        {label}
-        {checked && (
-          <span role="img" aria-label={t("checked")} className="text-ok">
-            {" "}
-            ✓
+    <div role="group" aria-label={label} className={cn("flex flex-col border-t", compact ? "gap-1.5 py-2.5" : "gap-2 py-3")}>
+      <div className="flex items-baseline justify-between gap-3">
+        <span className={cn("leading-tight font-bold", !compact && "text-[17px]")}>{label}</span>
+        {hint && (
+          <span className={cn("flex-none text-sm", hint.checked ? "font-bold text-ok" : "text-muted-foreground")}>
+            {hint.checked && <span aria-hidden>✓ </span>}
+            {hint.text}
           </span>
         )}
-      </span>
-      <div className="flex w-[200px] flex-none gap-1">{children}</div>
+      </div>
+      <div className="flex flex-wrap gap-1.5">{children}</div>
     </div>
   );
 }
@@ -71,7 +66,7 @@ export function ChoiceRow({
 }) {
   const t = useTranslations("hive.answers");
   return (
-    <Row label={label} checked={checked} compact={compact}>
+    <Row label={label} hint={checked ? { text: t("checked"), checked } : { text: t(value === null ? "notChecked" : usual ? "usualHint" : "key") }} compact={compact}>
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -81,7 +76,7 @@ export function ChoiceRow({
             aria-pressed={on}
             aria-label={on && !checked ? t(usual ? "usual" : "lastTime", { answer: o.label }) : o.label}
             onClick={() => onPick(o.value)}
-            className={cn(look(on ? (checked ? "chosen" : "last") : "off"), compact ? "min-h-[46px]" : "min-h-[52px]")}
+            className={cn(look(on ? (checked ? "chosen" : "last") : "off"), compact ? "min-h-12 text-[15.5px]" : "min-h-[54px] text-[17px]")}
           >
             {o.short ?? o.label}
           </button>
@@ -100,6 +95,7 @@ export function NumberRow({
   step = 1,
   max = 100_000,
   compact,
+  plain = false,
 }: {
   label: string;
   value: number | null;
@@ -108,20 +104,23 @@ export function NumberRow({
   step?: number;
   max?: number;
   compact?: boolean;
+  /** A number that never comes from last time. */
+  plain?: boolean;
 }) {
   const t = useTranslations("hive.answers");
-  const height = compact ? "min-h-[46px]" : "min-h-[52px]";
+  const height = compact ? "min-h-12" : "min-h-[54px]";
+  const from = value === null ? "notChecked" : "key";
   const now = value ?? 0;
   return (
-    <Row label={label} checked={checked} compact={compact}>
+    <Row label={label} hint={plain ? undefined : checked ? { text: t("checked"), checked } : { text: t(from) }} compact={compact}>
       <button type="button" aria-label={t("fewer", { label })} onClick={() => onChange(Math.max(0, now - step))} className={cn(look("off"), height, "text-2xl")}>
         −
       </button>
       <button
         type="button"
-        aria-label={value === null ? t("notChecked") : checked ? String(value) : t("lastTime", { answer: String(value) })}
+        aria-label={value === null ? t("notChecked") : checked || plain ? String(value) : t("lastTime", { answer: String(value) })}
         onClick={() => onChange(now)}
-        className={cn(look(value === null ? "off" : checked ? "chosen" : "last"), height, "text-xl")}
+        className={cn(look(checked ? "chosen" : value === null || plain ? "off" : "last"), height, "text-xl")}
       >
         {value ?? "–"}
       </button>

@@ -103,8 +103,7 @@
     "newType": "{name} will be listed as {type}.",
     "chooseOld": "Choose what comes out.",
     "chooseNew": "Choose the new gear first.",
-    "empty": "This hive has no parts recorded. Add a box instead.",
-    "save": "Move the bees"
+    "empty": "This hive has no parts recorded. Add a box instead."
   },
   "excluder": {
     "place": "Place here",
@@ -128,8 +127,7 @@
     "noHive": "No parts",
     "nameMissing": "Name the new colony.",
     "leaveOne": "Leave at least one box behind.",
-    "queenMissing": "Choose which colony keeps the queen.",
-    "save": "Split the colony"
+    "queenMissing": "Choose which colony keeps the queen."
   },
   "combine": {
     "hint": "{name} ends, and its bees join another colony.",
@@ -144,8 +142,7 @@
     "noHive": "No parts",
     "noOthers": "There is no other colony to combine with.",
     "intoMissing": "Choose the colony to join.",
-    "queenMissing": "Choose which queen remains.",
-    "save": "Combine them"
+    "queenMissing": "Choose which queen remains."
   },
   "swarmed": {
     "hint": "The old queen left with a swarm, and {name} carries on without her. If every bee left, end the colony instead.",
@@ -153,8 +150,7 @@
     "no": "No",
     "yes": "Yes, start a colony",
     "note": "Note",
-    "choose": "Say whether you caught the swarm.",
-    "save": "Save"
+    "choose": "Say whether you caught the swarm."
   },
   "edit": {
     "title": "Edit hive",
@@ -191,8 +187,7 @@
     "goTo": "{parts} go to",
     "wentAlong": "Went along",
     "note": "Note",
-    "choose": "Choose what happened.",
-    "save": "End {name}"
+    "choose": "Choose what happened."
   },
   "requeen": {
     "replaces": "{queen} stops leading this colony. Her record is kept.",
@@ -202,7 +197,6 @@
     "bought": "Bought or given",
     "swarm": "Came with a swarm",
     "unknown": "Unknown",
-    "save": "Save the new queen",
     "goneOnly": "{queen} is gone, no new queen yet"
   },
   "queen": {
@@ -260,13 +254,11 @@
     "note": "Note",
     "label": "Follow the product's label for the dose and timing.",
     "productMissing": "Name the product.",
-    "tooSoon": "It cannot come out before it goes in.",
-    "save": "Save the treatment"
+    "tooSoon": "It cannot come out before it goes in."
   },
   "record": {
     "amount": "Amount",
     "note": "Note",
-    "save": "Save",
     "fed": {
       "what": "What did you feed?",
       "example": "Sugar syrup",
@@ -288,8 +280,9 @@
     "undo": "Undo",
     "undoNamed": "Undo: {change}",
     "over": "This colony ends with this inspection, so nothing more can change.",
-    "queen": "Queen",
-    "colony": "Colony"
+    "rare": "Queen or colony change",
+    "rareHint": "New queen, swarmed, split, combine, ended",
+    "add": "Add to inspection"
   },
   "colony": {
     "title": "New colony",
@@ -465,7 +458,6 @@
     "putBack": "Put back",
     "putBackNamed": "Put back {part}",
     "empty": "No parts recorded yet",
-    "save": "Save the boxes",
     "same": "Nothing has changed yet.",
     "moveAll": "Move the bees to a new hive",
     "oneByOne": "Change boxes one by one"

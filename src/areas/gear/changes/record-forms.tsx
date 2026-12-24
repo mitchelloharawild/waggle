@@ -42,7 +42,7 @@ export function RequeenForm({ data, colonyId, at, onSave, busy }: ChangeFormProp
           onChange={setDraft}
         />
       </Card>
-      <SaveButton label={t("save")} missing={queenMissing(draft)} problem={problem} busy={busy} onSave={() => onSave(changes)} />
+      <SaveButton missing={queenMissing(draft)} problem={problem} busy={busy} onSave={() => onSave(changes)} />
       {current && (
         <button type="button" disabled={busy} className={action({ kind: "plain" })} onClick={() => onSave([{ type: "queen.ended", colonyId, data: { queenId: current.id } }])}>
           {t("goneOnly", { queen: current.name })}
@@ -99,7 +99,7 @@ function TreatForm({ data, colonyId, at, onSave, busy }: ChangeFormProps) {
         <NoteField label={t("note")} value={note} onChange={setNote} />
       </Card>
       <p className="text-sm text-muted-foreground">{t("label")}</p>
-      <SaveButton label={t("save")} missing={!product.trim() ? t("productMissing") : tooSoon ? t("tooSoon") : null} problem={problem} busy={busy} onSave={() => onSave(changes)} />
+      <SaveButton missing={!product.trim() ? t("productMissing") : tooSoon ? t("tooSoon") : null} problem={problem} busy={busy} onSave={() => onSave(changes)} />
     </>
   );
 }
@@ -120,7 +120,7 @@ function RecordForm({ type, data, colonyId, at, onSave, busy }: ChangeFormProps 
         <TextField label={t("amount")} placeholder={t(`${key}.amountExample`)} value={amount} maxLength={80} onChange={setAmount} />
         <NoteField label={t("note")} value={note} onChange={setNote} />
       </Card>
-      <SaveButton label={t("save")} problem={problem} busy={busy} onSave={() => onSave(changes)} />
+      <SaveButton problem={problem} busy={busy} onSave={() => onSave(changes)} />
     </>
   );
 }

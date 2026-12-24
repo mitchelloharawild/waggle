@@ -37,6 +37,7 @@ export function FormChanges({
   const query = useLocation()?.searchParams;
   const [open, setOpen] = useState(first ?? query?.get("do") ?? null);
   const [asset, setAsset] = useState(query?.get("asset") ?? null);
+  const [rare, setRare] = useState(false);
   const form = useRef<HTMLElement>(null);
   const [linked] = useState(open !== null);
   useEffect(() => {
@@ -104,30 +105,36 @@ export function FormChanges({
             {MAIN_CHANGES.map((name) => {
               const Icon = ICONS[name];
               return (
-                <button key={name} type="button" onClick={() => setOpen(name)} className="flex min-h-[92px] cursor-pointer flex-col items-start justify-between gap-2 rounded-xl border border-input bg-secondary p-3 text-left font-bold">
-                  <Icon aria-hidden className="size-7" />
+                <button key={name} type="button" onClick={() => setOpen(name)} className={action({ kind: "plain", className: "justify-start px-3 text-left leading-tight" })}>
+                  <Icon aria-hidden className="size-6 flex-none" />
                   {t(`actions.${name}`)}
                 </button>
               );
             })}
           </div>
-          {(["queen", "colony"] as const).map((group) => (
-            <section key={group} aria-label={t(`form.${group}`)}>
-              <h3 className="pb-1 text-sm font-bold text-muted-foreground">{t(`form.${group}`)}</h3>
-              <ul className="divide-y border-t">
-                {OTHER_CHANGES[group]
-                  .filter((name) => offersChange(name, type))
-                  .map((name) => (
-                    <li key={name}>
-                      <button type="button" onClick={() => setOpen(name)} className={cn("flex min-h-13 w-full cursor-pointer items-center gap-3 text-left font-bold", name === "end" && "text-problem")}>
-                        <span className="flex-1">{t(`actions.${name}`)}</span>
-                        <ChevronRightIcon aria-hidden className="size-5 flex-none" />
-                      </button>
-                    </li>
-                  ))}
+          <div className="border-t pt-1">
+            <button type="button" aria-expanded={rare} onClick={() => setRare(!rare)} className="flex min-h-13 w-full items-center gap-3 text-left">
+              <span className="flex-1">
+                <strong className="block">{t("form.rare")}</strong>
+                <span className="text-sm text-muted-foreground">{t("form.rareHint")}</span>
+              </span>
+              <span aria-hidden className="text-[26px] leading-none">
+                {rare ? "−" : "+"}
+              </span>
+            </button>
+            {rare && (
+              <ul className="mt-1 divide-y border-t">
+                {OTHER_CHANGES.filter((name) => offersChange(name, type)).map((name) => (
+                  <li key={name}>
+                    <button type="button" onClick={() => setOpen(name)} className={cn("flex min-h-13 w-full items-center gap-3 text-left font-bold", name === "end" && "text-problem")}>
+                      <span className="flex-1">{t(`actions.${name}`)}</span>
+                      <ChevronRightIcon aria-hidden className="size-5 flex-none" />
+                    </button>
+                  </li>
+                ))}
               </ul>
-            </section>
-          ))}
+            )}
+          </div>
         </>
       )}
     </div>

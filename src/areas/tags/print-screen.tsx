@@ -82,7 +82,7 @@ function Choose({ first }: { first: string | null }) {
       {!online && <p>{t("offline")}</p>}
       <Card title={t("blanks")}>
         <p>{t("blanksHint")}</p>
-        <NumberRow label={t("newBlanks")} value={blank} checked={blank > 0} max={MAX_NEW} onChange={setBlank} />
+        <NumberRow label={t("newBlanks")} value={blank} checked={blank > 0} plain max={MAX_NEW} onChange={setBlank} />
         {unused.length > 0 && (
           <label className="flex min-h-12 items-center gap-3">
             <Checkbox checked={oldBlanks} onCheckedChange={(on) => setOldBlanks(on === true)} className="size-6" />

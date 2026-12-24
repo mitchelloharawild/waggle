@@ -86,6 +86,7 @@ export function VarroaRow({ question, value, due, onChange, children }: {
             label={t("count")}
             value={test.count}
             checked={test.count !== null}
+            plain
             max={MAX_MITES}
             onChange={(count) => setTest({ ...test, count })}
           />
@@ -93,6 +94,7 @@ export function VarroaRow({ question, value, due, onChange, children }: {
             label={t(drone ? "cells" : "bees")}
             value={test.sampled}
             checked
+            plain
             step={10}
             max={MAX_MITES}
             onChange={(sampled) => setTest({ ...test, sampled: Math.max(1, sampled) })}

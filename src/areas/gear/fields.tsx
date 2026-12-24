@@ -180,9 +180,10 @@ export function ReleaseChoice({ label, value, onChange }: { label: string; value
   return <Choice label={label} options={options} value={value} onChange={onChange} />;
 }
 
-/** The main button of a form, with what is missing or wrong above it. */
-export function SaveButton({ label, missing, problem, busy, onSave }: { label: string; missing?: string | null; problem?: string | null; busy?: boolean; onSave: () => void }) {
+/** The main button of a form, with what is missing or wrong above it. Without a label it adds to the inspection being filled in, which has its own Save. */
+export function SaveButton({ label, missing, problem, busy, onSave }: { label?: string; missing?: string | null; problem?: string | null; busy?: boolean; onSave: () => void }) {
   const t = useTranslations("hive.errors");
+  const form = useTranslations("gear.form");
   const trouble = missing ? null : problem;
   const id = useId();
   const text = missing ?? (trouble ? (t.has(trouble as never) ? t(trouble as never) : t("generic")) : null);
@@ -193,8 +194,8 @@ export function SaveButton({ label, missing, problem, busy, onSave }: { label: s
           {text}
         </p>
       )}
-      <button type="button" disabled={Boolean(text) || busy} aria-describedby={text ? id : undefined} onClick={onSave} className={action()}>
-        {label}
+      <button type="button" disabled={Boolean(text) || busy} aria-describedby={text ? id : undefined} onClick={onSave} className={action({ kind: label ? "main" : "plain" })}>
+        {label ?? form("add")}
       </button>
     </div>
   );

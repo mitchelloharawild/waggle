@@ -96,7 +96,7 @@ function MoveGearForm({ data, colonyId, at, onSave, busy }: ChangeFormProps) {
       <MixedWarning data={after} colonyId={colonyId} />
       <p>{t("stays", { name: colony.name })}</p>
       {ready && !problem && changes.length > 1 && <p>{t("newType", { name: colony.name, type: newType!.name })}</p>}
-      <SaveButton label={t("save")} missing={missing} problem={problem} busy={busy} onSave={() => onSave(changes)} />
+      <SaveButton missing={missing} problem={problem} busy={busy} onSave={() => onSave(changes)} />
     </>
   );
 }
@@ -127,7 +127,7 @@ export function BoxesForm(props: ChangeFormProps) {
     <>
       <StackEditor data={data} colonyId={colonyId} value={value} onChange={setValue} visit initial={here.some((p) => p.asset.id === wanted) ? wanted : null} />
       <MixedWarning data={after} colonyId={colonyId} />
-      <SaveButton label={t("save")} missing={changes.length === 0 ? t("same") : null} problem={problem} busy={busy} onSave={() => onSave(changes)} />
+      <SaveButton missing={changes.length === 0 ? t("same") : null} problem={problem} busy={busy} onSave={() => onSave(changes)} />
       {here.length > 0 && (
         <button type="button" className={action({ kind: "quiet" })} onClick={() => setMoving(true)}>
           {t("moveAll")}

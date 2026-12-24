@@ -52,7 +52,7 @@ export interface FieldsProps {
   beforePhoto?: () => Promise<void>;
   /** Placed above the questions. `goTo` opens the section of a question and brings it into view. */
   before?: (goTo: (questionId: string) => void) => React.ReactNode;
-  /** Placed after the sections that are always open. */
+  /** Placed after the sections that are always open and the pests. */
   children?: React.ReactNode;
 }
 
@@ -68,11 +68,9 @@ export function InspectionFields(props: FieldsProps) {
   const summaryOf = (list: QuestionRow[]) => {
     const known = list.map((q) => ({ q, value: entered(q, shown(q).value) })).filter((a) => a.value !== null);
     const flagged = known.filter((a) => isFlagged(a.q, a.value));
-    const named = [...flagged, ...known.filter((a) => !flagged.includes(a)).slice(0, Math.max(0, SUMMARY_ANSWERS - flagged.length))];
-    return {
-      summary: named.map(({ q, value }) => t("summary", { label: q.label, answer: text.inline(q, value) })).join(" ") || t("nothingChecked"),
-      problem: flagged.length > 0,
-    };
+    const others = known.filter((a) => !flagged.includes(a)).slice(0, Math.max(0, SUMMARY_ANSWERS - flagged.length));
+    const said = (named: typeof known) => named.map(({ q, value }) => t("summary", { label: q.label, answer: text.inline(q, value) })).join(" ");
+    return { summary: said(others) || (flagged.length > 0 ? "" : t("nothingChecked")), problem: said(flagged) };
   };
 
   const goTo = (questionId: string) => {
@@ -81,6 +79,24 @@ export function InspectionFields(props: FieldsProps) {
     const place = document.getElementById(placeOf(questionId));
     place?.scrollIntoView({ block: "center" });
     place?.focus({ preventScroll: true });
+  };
+
+  const isPests = ({ section }: (typeof asked)[number]) => !section.alwaysOpen && section.key === PESTS_SECTION_KEY;
+  const collapsed = ({ section, questions: list }: (typeof asked)[number]) => {
+    const toggle = () => setOpen((now) => new Set(now.has(section.id) ? [...now].filter((id) => id !== section.id) : [...now, section.id]));
+    const shared = { title: section.title, open: open.has(section.id), onToggle: toggle };
+    if (section.key === PESTS_SECTION_KEY) return <PestsSection key={section.id} {...props} {...shared} questions={list} />;
+    return (
+      <CollapsedSection key={section.id} {...shared} {...summaryOf(list)}>
+        <div>
+          {list.map((q) => (
+            <Place key={q.id} questionId={q.id}>
+              <AnswerRow question={q} {...props} />
+            </Place>
+          ))}
+        </div>
+      </CollapsedSection>
+    );
   };
 
   return (
@@ -99,25 +115,9 @@ export function InspectionFields(props: FieldsProps) {
             </div>
           </Card>
         ))}
+      {asked.filter(isPests).map(collapsed)}
       {children}
-      {asked
-        .filter((s) => !s.section.alwaysOpen)
-        .map(({ section, questions: list }) => {
-          const toggle = () => setOpen((now) => new Set(now.has(section.id) ? [...now].filter((id) => id !== section.id) : [...now, section.id]));
-          const shared = { title: section.title, open: open.has(section.id), onToggle: toggle };
-          if (section.key === PESTS_SECTION_KEY) return <PestsSection key={section.id} {...props} {...shared} questions={list} />;
-          return (
-            <CollapsedSection key={section.id} {...shared} {...summaryOf(list)}>
-              <div>
-                {list.map((q) => (
-                  <Place key={q.id} questionId={q.id}>
-                    <AnswerRow question={q} {...props} />
-                  </Place>
-                ))}
-              </div>
-            </CollapsedSection>
-          );
-        })}
+      {asked.filter((s) => !s.section.alwaysOpen && !isPests(s)).map(collapsed)}
     </>
   );
 }
@@ -170,12 +170,14 @@ function PestsSection(props: FieldsProps & { title: string; open: boolean; onTog
 
   const found = questions.filter((q) => isFound(q, entered(q, shown(q).value)));
   const looked = questions.some((q) => shown(q).checked);
-  const summary = [
-    ...found.map((q) => form("summary", { label: q.label, answer: text.inline(q, shown(q).value) })),
+  const flagged = found.filter((q) => isFlagged(q, entered(q, shown(q).value)));
+  const said = (q: QuestionRow) => form("summary", { label: q.label, answer: text.inline(q, shown(q).value) });
+  const problem = [
+    ...flagged.map(said),
     ...(varroaValue?.test && !tested ? [t("noCount")] : []),
     ...(due ? [varroa!.overdueDays > 0 ? t("summaryOverdue") : t("summaryDue")] : []),
-  ];
-  const problem = Boolean(due) || (Boolean(varroaValue?.test) && !tested) || found.some((q) => isFlagged(q, entered(q, shown(q).value)));
+  ].join(" ");
+  const minor = found.filter((q) => !flagged.includes(q)).map(said).join(" ");
 
   const inTest = questions.filter(
     (q) => SEEN_IN_TEST.has(q.key) && !list.foundLastTime.includes(q) && (tested || (q.key === TROPILAELAPS_KEY && isFound(q, shown(q).value))),
@@ -235,7 +237,7 @@ function PestsSection(props: FieldsProps & { title: string; open: boolean; onTog
   return (
     <CollapsedSection
       title={title}
-      summary={summary.join(" ") || (looked ? t("nothingFound") : t("nothingReported"))}
+      summary={minor || (problem ? "" : looked ? t("nothingFound") : t("nothingReported"))}
       problem={problem}
       open={open}
       onToggle={onToggle}

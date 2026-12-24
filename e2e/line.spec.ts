@@ -11,7 +11,7 @@ test("a queen reared after a split keeps her mother when the first colony ends, 
   await page.getByLabel("New colony's name").fill("Hakea");
   await page.getByRole("checkbox", { name: /Box 027/ }).check();
   await page.getByRole("button", { name: "Banksia" }).click();
-  await page.getByRole("button", { name: "Split the colony" }).click();
+  await page.getByRole("button", { name: "Add to inspection" }).click();
   await saveInspection(page);
 
   await page.goto(base);
@@ -22,12 +22,12 @@ test("a queen reared after a split keeps her mother when the first colony ends, 
   await page.getByRole("button", { name: "Reared here" }).click();
   await expect(page.getByLabel("Mother")).toHaveValue(seeded.colonies.q2);
   await page.getByLabel("Name", { exact: true }).fill("Hakea's own");
-  await page.getByRole("button", { name: "Save the new queen" }).click();
+  await page.getByRole("button", { name: "Add to inspection" }).click();
   await saveInspection(page);
 
   await openChange(page, seeded, "banksia", "end");
   await page.getByRole("button", { name: "Died" }).click();
-  await page.getByRole("button", { name: "End Banksia" }).click();
+  await page.getByRole("button", { name: "Add to inspection" }).click();
   await saveInspection(page);
   await page.goto(base);
   await expect(page.getByRole("link", { name: /Hakea/ })).toBeVisible();

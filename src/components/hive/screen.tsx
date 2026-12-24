@@ -116,15 +116,15 @@ export function Card({
 export function CollapsedSection({
   title,
   summary,
-  problem = false,
+  problem,
   open,
   onToggle,
   children,
 }: {
   title: string;
   summary: string;
-  /** Shows the summary in red. */
-  problem?: boolean;
+  /** What needs attention, in red before the summary. */
+  problem?: string;
   open: boolean;
   onToggle: () => void;
   children: React.ReactNode;
@@ -137,7 +137,10 @@ export function CollapsedSection({
           <span className="flex-1">
             <span className="text-lg leading-snug font-bold">{title}</span>
             <br />
-            <span className={cn("text-sm", problem ? "font-bold text-problem" : "text-muted-foreground")}>{summary}</span>
+            <span className="text-sm text-muted-foreground">
+              {problem && <span className="font-bold text-problem">{problem} </span>}
+              {summary}
+            </span>
           </span>
           <span aria-hidden className="text-[26px] leading-none">
             {open ? "−" : "+"}

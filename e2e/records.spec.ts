@@ -18,7 +18,7 @@ test("treats a hive and takes the treatment out again, without reception", async
   await context.setOffline(true);
   await openChange(page, seeded, "banksia", "treat");
   await page.getByLabel("Product").fill("Oxalic acid");
-  await page.getByRole("button", { name: "Save the treatment" }).click();
+  await page.getByRole("button", { name: "Add to inspection" }).click();
   await saveInspection(page);
   await openChange(page, seeded, "banksia", "treat");
   await page.getByRole("button", { name: "Oxalic acid taken out" }).click();
@@ -32,7 +32,7 @@ test("keeps feeding, a harvest and a trap in the colony's history", async ({ pag
     await openChange(page, seeded, "banksia", path);
     if (path === "treat") await page.getByRole("button", { name: "Trap", exact: true }).click();
     await page.getByLabel(label).fill(what);
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByRole("button", { name: "Add to inspection" }).click();
     await saveInspection(page);
   }
   await open(page, `${colony("banksia")}/history`);
@@ -42,7 +42,7 @@ test("keeps feeding, a harvest and a trap in the colony's history", async ({ pag
 test("records a swarm, renames a colony and moves it to another site", async ({ page }) => {
   await openChange(page, seeded, "wattle", "swarmed");
   await page.getByRole("group", { name: "Did you catch the swarm?" }).getByRole("button", { name: "No", exact: true }).click();
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Add to inspection" }).click();
   await saveInspection(page);
   await open(page, `${colony("wattle")}/edit`);
   await page.getByLabel("Name", { exact: true }).fill("Golden wattle");

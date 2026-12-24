@@ -72,9 +72,12 @@ test("only the quick checklist is open, and a routine visit saves from it", asyn
   for (const name of ["Pests and diseases", "Brood and food", "Queen and genetics"]) await expect(section(page, name)).toBeVisible();
   await page.screenshot({ path: info.outputPath("inspect.png"), fullPage: true });
   const done = page.getByRole("region", { name: "What you did" });
-  for (const name of ["Change boxes", "Treat or trap", "Feed", "Harvest", "New queen", "Swarmed", "Split", "Combine", "Colony ended"]) await expect(done.getByRole("button", { name })).toBeVisible();
+  for (const name of ["Change boxes", "Treat or trap", "Feed", "Harvest"]) await expect(done.getByRole("button", { name })).toBeVisible();
+  await expect(done.getByRole("button", { name: "Colony ended" })).toHaveCount(0);
+  await done.getByRole("button", { name: /Queen or colony change/ }).click();
+  for (const name of ["New queen", "Swarmed", "Split", "Combine", "Colony ended"]) await expect(done.getByRole("button", { name, exact: true })).toBeVisible();
   await expect(page.getByRole("group")).toHaveCount(4);
-  await expect(section(page, "Pests and diseases")).toContainText("Small hive beetle medium. Ants low. Varroa test overdue.");
+  await expect(section(page, "Pests and diseases")).toContainText("Small hive beetle medium. Varroa test overdue. Ants low.");
 
   // Every answer fits on one line, so the buttons keep their height.
   for (const button of await page.getByRole("group").getByRole("button").all()) {
@@ -84,7 +87,7 @@ test("only the quick checklist is open, and a routine visit saves from it", asyn
   await row(page, "Eggs and larvae").getByRole("button", { name: "Yes" }).click();
   await row(page, "Queen cells").getByRole("button", { name: "None" }).click();
   await row(page, "Honey").getByRole("button", { name: "Medium, last time" }).click();
-  await expect(row(page, "Honey").getByRole("img", { name: "checked" })).toBeVisible();
+  await expect(row(page, "Honey")).toContainText("✓ Checked");
   await page.getByLabel("Note for next time").last().fill("Check the lid");
   await page.getByRole("button", { name: "Save inspection" }).click();
 

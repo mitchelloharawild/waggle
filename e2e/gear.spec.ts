@@ -41,7 +41,7 @@ test.describe("without reception", () => {
     await page.getByRole("checkbox", { name: /Box 027/ }).check();
     await page.getByRole("button", { name: "Banksia" }).click();
     await expect(page.getByText("After the split")).toBeVisible();
-    await page.getByRole("button", { name: "Split the colony" }).click();
+    await page.getByRole("button", { name: "Add to inspection" }).click();
     await saveInspection(page);
     await savedOffline(page);
     await open(page, seeded, `colonies/${seeded.colonies.banksia}/edit`);
@@ -60,7 +60,7 @@ test.describe("without reception", () => {
     await page.getByRole("button", { name: "Add box" }).click();
     await page.getByRole("button", { name: /Box 031/ }).click();
     await page.getByRole("button", { name: "Hakea", exact: true }).click();
-    await page.getByRole("button", { name: "Split the colony" }).click();
+    await page.getByRole("button", { name: "Add to inspection" }).click();
     await saveInspection(page);
     await savedOffline(page);
     await context.setOffline(false);
@@ -74,7 +74,7 @@ test.describe("without reception", () => {
     await page.getByLabel("Which colony do they join?").selectOption("Banksia");
     await page.getByRole("button", { name: /Grevillea 2026, from Grevillea/ }).click();
     await expect(page.getByText("do not sit flush")).toBeVisible();
-    await page.getByRole("button", { name: "Combine them" }).click();
+    await page.getByRole("button", { name: "Add to inspection" }).click();
     await saveInspection(page);
     await savedOffline(page);
     await context.setOffline(false);
@@ -92,7 +92,7 @@ test.describe("without reception", () => {
       await page.getByRole("button", { name: new RegExp(`${code}`) }).click();
     }
     await expect(page.getByText("✓ Base 046, Box 031, Lid 044 chosen")).toBeVisible();
-    await page.getByRole("button", { name: "Move the bees", exact: true }).click();
+    await page.getByRole("button", { name: "Add to inspection" }).click();
     await saveInspection(page);
     await savedOffline(page);
     // The new box now scans to the colony, still without reception.
@@ -113,7 +113,7 @@ test.describe("without reception", () => {
     await page.getByRole("button", { name: "Add to a colony" }).click();
     await page.getByRole("link", { name: /Banksia/ }).click();
     await expect(page.getByRole("button", { name: "Box 063" })).toBeVisible();
-    await page.getByRole("button", { name: "Save the boxes" }).click();
+    await page.getByRole("button", { name: "Add to inspection" }).click();
     await saveInspection(page);
     await savedOffline(page);
     await context.setOffline(false);
@@ -123,7 +123,7 @@ test.describe("without reception", () => {
   test("ends a colony and releases its boxes", async ({ page, context }) => {
     await openChange(page, seeded, "waratah", "end");
     await page.getByRole("button", { name: "Died" }).click();
-    await page.getByRole("button", { name: "End Waratah" }).click();
+    await page.getByRole("button", { name: "Add to inspection" }).click();
     await saveInspection(page);
     await savedOffline(page);
     await open(page, seeded, "");
@@ -138,7 +138,7 @@ test.describe("without reception", () => {
   test("sells a colony only with the new beekeeper's registration number", async ({ page, context }, info) => {
     await openChange(page, seeded, "waratah", "end");
     await page.getByRole("button", { name: "Sold" }).click();
-    const end = page.getByRole("button", { name: "End Waratah" });
+    const end = page.getByRole("button", { name: "Add to inspection" });
     await expect(end).toBeDisabled();
     await page.getByLabel("New beekeeper's registration number").fill("V1234");
     await expect(page.getByRole("button", { name: "Went along" })).toHaveAttribute("aria-pressed", "true");
@@ -163,7 +163,7 @@ test.describe("without reception", () => {
     await page.screenshot({ path: info.outputPath("change-boxes.png"), fullPage: true });
     await page.getByRole("button", { name: "Take out Box 027" }).click();
     await expect(page.getByRole("button", { name: "Queen excluder" })).toHaveCount(0);
-    await page.getByRole("button", { name: "Save the boxes" }).click();
+    await page.getByRole("button", { name: "Add to inspection" }).click();
     await saveInspection(page);
     await savedOffline(page);
     await context.setOffline(false);
@@ -217,7 +217,7 @@ test("a queen reared from another colony's eggs is listed under that colony's qu
   await page.getByLabel("Whose eggs or queen cell?").selectOption("Wattle");
   await expect(page.getByLabel("Mother")).toHaveValue(seeded.colonies.qw);
   await page.getByLabel("Name", { exact: true }).fill("Wattle's daughter");
-  await page.getByRole("button", { name: "Save the new queen" }).click();
+  await page.getByRole("button", { name: "Add to inspection" }).click();
   await saveInspection(page);
   await open(page, seeded, `queens/${seeded.colonies.qw}`);
   const line = page.getByRole("list").filter({ hasText: "Wattle's daughter" }).getByRole("listitem");
@@ -306,7 +306,7 @@ test("a change made in the inspection form can be undone, and is saved after the
     await page.getByRole("button", { name: "Change boxes" }).click();
     await page.getByRole("button", { name: "Add box", exact: true }).click();
     await page.getByRole("button", { name: new RegExp(code) }).click();
-    await page.getByRole("button", { name: "Save the boxes" }).click();
+    await page.getByRole("button", { name: "Add to inspection" }).click();
     await expect(recorded).toContainText(code);
   }
   await recorded.getByRole("button", { name: /Undo.*031/ }).click();
