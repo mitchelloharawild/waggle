@@ -3,9 +3,10 @@
 /** The hive drawn part by part, to rearrange by holding and dragging. */
 import { GripIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { hivePieces, PieceDrawing } from "@/components/hive/hive-drawing";
 import { action, Card } from "@/components/hive/screen";
+import { useDragOrder } from "@/components/hive/use-drag-order";
 import type { ReleasedStatus, Snapshot } from "@/lib/hive/types";
 import { cn } from "@/lib/utils";
 import { addExcluder, canExclude, canMove, EXCLUDER, kindsIn, partOf, putBack, putIn, step, takeOut, type Arrangement } from "./arrange";
@@ -14,10 +15,6 @@ import { PartPicker } from "./part-picker";
 import { drawnPart, hasBuiltInEnds } from "./parts";
 import { usePartText } from "./text";
 
-/** How long a finger rests on a part before it lifts. */
-const HOLD_MS = 250;
-/** How far it may move meanwhile. */
-const SLOP = 6;
 const GAP = 6;
 const MIN_ROW = 44;
 
@@ -42,11 +39,9 @@ export function StackEditor({
 }) {
   const t = useTranslations("gear.boxes");
   const text = usePartText();
-  const list = useRef<HTMLUListElement>(null);
   const [selected, setSelected] = useState(initial);
   const [adding, setAdding] = useState<"box" | "base" | "lid" | null>(null);
   const [to, setTo] = useState<ReleasedStatus>("storage");
-  const [lifted, setLifted] = useState<{ id: string; dy: number } | null>(null);
 
   const colony = data.hive.colonies.find((c) => c.id === colonyId)!;
   const type = data.types.find((x) => x.id === colony.typeId);
@@ -57,94 +52,16 @@ export function StackEditor({
   const heightOf = (id: string) => Math.max(MIN_ROW, pieces.get(id)?.height ?? 0);
   const has = (kind: string) => value.order.some((id) => kindOf(id) === kind);
 
-  // The drag outlives renders, so it reads what was drawn last.
-  const latest = useRef({ value, onChange, kindOf, heightOf });
-  useEffect(() => {
-    latest.current = { value, onChange, kindOf, heightOf };
+  const { list, lifted, press, keys, menu, wasDragged } = useDragOrder<Arrangement, HTMLUListElement>({
+    value,
+    onChange,
+    // The stack counts up from the bottom.
+    step: (from, id, way) => {
+      const next = step(from.order, kindOf, id, way === "up" ? 1 : -1);
+      return next && { value: { ...from, order: next.order }, far: next.past.reduce((sum, other) => sum + heightOf(other) + GAP, 0) };
+    },
+    onLift: () => setSelected(null),
   });
-  const drag = useRef<{ live: boolean; stop: () => void } | null>(null);
-  const dragged = useRef(false);
-
-  const press = (id: string, e: React.PointerEvent) => {
-    drag.current?.stop();
-    dragged.current = false;
-    if (e.button !== 0 || !canMove(kindOf(id))) return;
-    let y = e.clientY;
-    const { pointerId } = e;
-    const mouse = e.pointerType === "mouse";
-    const lift = () => {
-      now.live = true;
-      dragged.current = true;
-      setSelected(null);
-      setLifted({ id, dy: 0 });
-    };
-    const move = (m: PointerEvent) => {
-      if (m.pointerId !== pointerId) return;
-      if (!now.live) {
-        if (Math.abs(m.clientY - y) < SLOP) return;
-        // A finger that moves at once is scrolling.
-        if (!mouse) return now.stop();
-        lift();
-      }
-      const { current } = latest;
-      const by = m.clientY < y ? 1 : -1;
-      const next = step(current.value.order, current.kindOf, id, by);
-      const far = next ? next.past.reduce((sum, other) => sum + current.heightOf(other) + GAP, 0) : 0;
-      if (next && Math.abs(m.clientY - y) > far / 2) {
-        const moved = { ...current.value, order: next.order };
-        current.value = moved;
-        current.onChange(moved);
-        y -= by * far;
-      }
-      setLifted({ id, dy: m.clientY - y });
-    };
-    const end = (m: PointerEvent) => m.pointerId === pointerId && now.stop();
-    const timer = setTimeout(lift, HOLD_MS);
-    const now = {
-      live: false,
-      stop: () => {
-        clearTimeout(timer);
-        window.removeEventListener("pointermove", move);
-        window.removeEventListener("pointerup", end);
-        window.removeEventListener("pointercancel", end);
-        drag.current = null;
-        setLifted(null);
-      },
-    };
-    drag.current = now;
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", end);
-    window.addEventListener("pointercancel", end);
-  };
-
-  useEffect(() => {
-    const el = list.current;
-    // React listens passively, and a lifted part must keep the page from scrolling.
-    const still = (e: TouchEvent) => {
-      if (drag.current?.live) e.preventDefault();
-    };
-    el?.addEventListener("touchmove", still, { passive: false });
-    return () => {
-      el?.removeEventListener("touchmove", still);
-      drag.current?.stop();
-    };
-  }, []);
-
-  /** The part moved by a key, which loses its focus as it changes place. */
-  const focus = useRef<string | null>(null);
-  useEffect(() => {
-    if (!focus.current) return;
-    list.current?.querySelector<HTMLElement>(`[data-part="${focus.current}"]`)?.focus();
-    focus.current = null;
-  }, [value.order]);
-  const keys = (id: string, e: React.KeyboardEvent) => {
-    if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
-    e.preventDefault();
-    const next = step(value.order, kindOf, id, e.key === "ArrowUp" ? 1 : -1);
-    if (!next) return;
-    focus.current = id;
-    onChange({ ...value, order: next.order });
-  };
 
   const chosen = selected && value.order.includes(selected) ? selected : null;
   const isNew = value.added.some((p) => p.assetId === chosen);
@@ -195,11 +112,10 @@ export function StackEditor({
                 aria-pressed={chosen === id}
                 aria-label={name(id)}
                 aria-describedby={movable ? "stack-hint" : undefined}
-                onPointerDown={(e) => press(id, e)}
-                onContextMenu={(e) => drag.current && e.preventDefault()}
+                onPointerDown={(e) => press(id, e, movable)}
+                onContextMenu={menu}
                 onClick={() => {
-                  if (!dragged.current) setSelected(chosen === id ? null : id);
-                  dragged.current = false;
+                  if (!wasDragged()) setSelected(chosen === id ? null : id);
                 }}
                 onKeyDown={(e) => keys(id, e)}
                 className={cn(
