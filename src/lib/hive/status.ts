@@ -1,6 +1,7 @@
 /** Where one colony stands today: what to check, when it is due and whether today suits. Worked out on read. */
 import { daysBetween, localDay, localHour, monthOf } from "@/lib/time";
 import { openIssues, questionsFor, type AnswerState, type Issue } from "./answers";
+import { inSiteOrder } from "./site-order";
 import { DEFAULT_GOOD_DAY, judgeDay, stageOfMonth, type DayJudgement, type Due, type Recommendation } from "./schedule";
 import type { ColonyRow, HiveTypeRow, InspectionSummary, OpenNote, QuestionRow, SiteRow, Snapshot, TreatmentRow } from "./types";
 import { colonyVisit } from "./visits";
@@ -79,13 +80,13 @@ export function colonyStatus(data: Snapshot, colony: ColonyRow, now: Date): Colo
   };
 }
 
-/** How many living colonies at a site were inspected today. */
-export function siteProgress(data: Snapshot, site: SiteRow, now: Date): { done: number; total: number } {
+/** The living colonies of a site inspected today, and those still to go in the order they stand. */
+export function siteProgress(data: Snapshot, site: SiteRow, now: Date): { done: number; total: number; left: ColonyRow[] } {
   const today = localDay(now, site.timezone);
   const live = data.hive.colonies.filter((c) => c.siteId === site.id && !c.endedAt);
-  const done = live.filter((c) => {
+  const left = live.filter((c) => {
     const last = data.inspections[c.id];
-    return last && localDay(last.inspectedAt, site.timezone) === today;
+    return !last || localDay(last.inspectedAt, site.timezone) !== today;
   });
-  return { done: done.length, total: live.length };
+  return { done: live.length - left.length, total: live.length, left: inSiteOrder(left, site.colonyOrder) };
 }

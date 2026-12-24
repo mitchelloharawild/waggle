@@ -133,7 +133,7 @@ test("three weeks later and out of reception, a box never scanned here opens its
   await context.setOffline(false);
   await expect.poll(() => stored(page, "queue").then((q) => q.length), { timeout: 20_000 }).toBe(0);
   await page.reload();
-  await expect(page.getByText("Saved and uploaded.")).toBeVisible();
+  await expect(page.getByText("Uploaded.")).toBeVisible();
   const after = await inspections(page.request, seeded, "wattle");
   expect(after).toHaveLength(before + 1);
   expect(after.filter((i) => i.inspectedAt === draft.data.startedAt)).toHaveLength(1);
@@ -221,7 +221,7 @@ test("a refused inspection can be put right and sent again", async ({ page, cont
   await page.goto(`${colonyPath(seeded, "grevillea")}/inspect`);
   await row(page, "Queen cells").getByRole("button", { name: "Few" }).click();
   await page.getByRole("button", { name: "Save inspection" }).click();
-  await expect(title(page)).toHaveText("Grevillea inspected");
+  await expect(title(page)).toHaveText("Grevillea saved");
   await fromAnotherPhone(page.request, seeded, {
     clientId: `e2e-sold-${seeded.groupId}`,
     type: "colony.ended",
@@ -291,10 +291,10 @@ test("a page left open while the app is updated keeps its copy, and loads the ne
       }),
   );
   await page.waitForResponse("**/api/offline/snapshot");
-  await expect(page.getByRole("link", { name: "Banksia" })).toBeVisible();
+  await expect(page.getByRole("listitem").getByRole("link", { name: "Banksia" })).toBeVisible();
   await context.unrouteAll({ behavior: "ignoreErrors" });
   const loaded = page.waitForEvent("load");
-  await page.getByRole("link", { name: "Banksia" }).click();
+  await page.getByRole("listitem").getByRole("link", { name: "Banksia" }).click();
   await loaded;
   await expect(title(page)).toHaveText("Banksia");
   expect(await page.evaluate(() => "sameLoad" in window)).toBe(false);
@@ -374,7 +374,7 @@ test("a spare box scanned while an inspection is open can be added to that colon
   await expect(page.getByRole("list", { name: "Changes in this inspection" })).toContainText("Added Ideal 033");
   await row(page, "Queen cells").getByRole("button", { name: "None" }).click();
   await page.getByRole("button", { name: "Save inspection" }).click();
-  await expect(title(page)).toHaveText("Banksia inspected");
+  await expect(title(page)).toHaveText("Banksia saved");
   await page.goto(`/t/${seeded.tags["033"]}`);
   await expect(title(page)).toHaveText("Banksia");
   await context.setOffline(false);

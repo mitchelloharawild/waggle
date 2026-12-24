@@ -14,7 +14,7 @@ import { CheckToday, NotesCard } from "./check-today";
 import { readDraft } from "./draft";
 import { HiveCard } from "./hive-card";
 import { Line } from "./inspection-screen";
-import { QueenCard } from "./queen-card";
+import { Queens } from "./queen-card";
 import { SensorsCard } from "./sensors-card";
 import { useAnswerText, useAssetName, useDates } from "./text";
 
@@ -56,7 +56,15 @@ function Colony({ colony }: { colony: ColonyRow }) {
       title={colony.name}
       eyebrow={scanned && t("scanned", { part: name(scanned) })}
       link={{ href: `/groups/${groupId}`, label: t("all") }}
+      side={{ href: `${base}/history`, label: t("history") }}
       detail={`${place} ${inspected}`.trim()}
+      footer={
+        !colony.endedAt && (
+          <AppLink href={`${base}/inspect${scanned ? `?scanned=${scanned.id}` : ""}`} className={action()}>
+            {drafted ? t("continue") : t("start")}
+          </AppLink>
+        )
+      }
     >
       {colony.endedAt ? (
         <Card>
@@ -68,19 +76,26 @@ function Colony({ colony }: { colony: ColonyRow }) {
           <NextVisit status={status} />
           <CheckToday status={status} treatment={`${base}/inspect?do=treat`} />
           <NotesCard notes={status.notes} timezone={status.timezone} />
-          <AppLink href={`${base}/inspect${scanned ? `?scanned=${scanned.id}` : ""}`} className={action()}>
-            {drafted ? t("continue") : t("start")}
-          </AppLink>
-          <HiveCard colony={colony} type={status.type} timezone={status.timezone} />
+          <HiveCard colony={colony} type={status.type} timezone={status.timezone}>
+            {!status.type?.stingless && (
+              <div className="border-t pt-3">
+                <Queens colony={colony} timezone={status.timezone} />
+              </div>
+            )}
+          </HiveCard>
         </>
       )}
-      {!status.type?.stingless && <QueenCard colony={colony} timezone={status.timezone} />}
+      {colony.endedAt && !status.type?.stingless && (
+        <Card>
+          <Queens colony={colony} timezone={status.timezone} />
+        </Card>
+      )}
       <SensorsCard
         sensors={data.sensors.filter((s) => s.colonyId === colony.id)}
         lastInspected={status.last?.inspectedAt ?? null}
         timezone={status.timezone}
       />
-      <LastInspection status={status} base={base} />
+      <LastInspection status={status} />
     </Screen>
   );
 }
@@ -140,7 +155,7 @@ function NextVisit({ status }: { status: ColonyStatus }) {
 }
 
 /** Answers of the always open sections from the last visit. */
-function LastInspection({ status, base }: { status: ColonyStatus; base: string }) {
+function LastInspection({ status }: { status: ColonyStatus }) {
   const t = useTranslations("inspect.colony");
   const { data } = useHive();
   const dates = useDates(status.timezone);
@@ -153,16 +168,10 @@ function LastInspection({ status, base }: { status: ColonyStatus; base: string }
       const answer = last?.answers.find((a) => a.questionId === question.id && a.value !== null);
       return answer ? [{ question, answer }] : [];
     });
-  const history = (
-    <AppLink href={`${base}/history`} className={cn(action({ kind: "plain" }), "flex-1")}>
-      {t("history")}
-    </AppLink>
-  );
   if (!last) {
     return (
       <Card title={t("last")}>
         <p>{t("noInspections")}</p>
-        {history}
       </Card>
     );
   }
@@ -178,12 +187,9 @@ function LastInspection({ status, base }: { status: ColonyStatus; base: string }
           ))}
         </dl>
       )}
-      <div className="flex gap-2.5">
-        <AppLink href={`/groups/${data.group.id}/inspections/${last.id}`} className={cn(action({ kind: "plain" }), "flex-1")}>
-          {t("details")}
-        </AppLink>
-        {history}
-      </div>
+      <AppLink href={`/groups/${data.group.id}/inspections/${last.id}`} className={action({ kind: "plain" })}>
+        {t("details")}
+      </AppLink>
     </Card>
   );
 }

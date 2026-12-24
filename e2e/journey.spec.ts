@@ -32,6 +32,6 @@ test("from nothing to a printed tag, a scan and an inspection", async ({ page, b
   await page.getByRole("link", { name: "Start inspection" }).click();
   await page.getByRole("group", { name: "Eggs and larvae", exact: true }).getByRole("button", { name: "Yes" }).click();
   await page.getByRole("button", { name: "Save inspection" }).click();
-  await expect(heading).toHaveText("Banksia inspected");
-  await expect(page.getByText("Saved and uploaded.")).toBeVisible();
+  await expect(heading).toHaveText("Banksia saved");
+  await expect(page.getByText("Uploaded.")).toBeVisible();
 });

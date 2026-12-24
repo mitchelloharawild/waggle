@@ -3,13 +3,13 @@
 /** The queens of a colony: the one leading it now, and those before her. */
 import { useTranslations } from "next-intl";
 import { AppLink } from "@/components/app/navigation";
-import { action, Card, LinkRow } from "@/components/hive/screen";
+import { action, LinkRow } from "@/components/hive/screen";
 import { useHive } from "@/lib/client/hive-store";
 import { currentQueen } from "@/lib/hive/lineage";
 import type { ColonyRow } from "@/lib/hive/types";
 import { useDates } from "./text";
 
-export function QueenCard({ colony, timezone }: { colony: ColonyRow; timezone: string }) {
+export function Queens({ colony, timezone }: { colony: ColonyRow; timezone: string }) {
   const t = useTranslations("inspect.queen");
   const { data } = useHive();
   const { hive } = data;
@@ -24,10 +24,18 @@ export function QueenCard({ colony, timezone }: { colony: ColonyRow; timezone: s
       return past ? [{ reign, past }] : [];
     });
   return (
-    <Card title={t("title")}>
+    <section aria-labelledby="queens" className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="queens" className="text-lg leading-snug font-bold">
+          {t("title")}
+        </h2>
+        <AppLink href={`${base}/queens`} className="-mr-2 inline-flex min-h-11 items-center px-2 font-bold underline">
+          {t("all")}
+        </AppLink>
+      </div>
       {!queen && <p>{t("none")}</p>}
       {(queen || earlier.length > 0) && (
-        <ul className="-my-2 flex flex-col divide-y">
+        <ul className="-mb-2 flex flex-col divide-y">
           {queen && (
             <li>
               <LinkRow href={`${base}/queens/${queen.id}`} label={queen.name} hint={[queen.year, queen.mark && t("marked", { mark: queen.mark })].filter(Boolean).join(", ")} />
@@ -45,9 +53,6 @@ export function QueenCard({ colony, timezone }: { colony: ColonyRow; timezone: s
           {t("add")}
         </AppLink>
       )}
-      <AppLink href={`${base}/queens`} className={action({ kind: "quiet" })}>
-        {t("all")}
-      </AppLink>
-    </Card>
+    </section>
   );
 }

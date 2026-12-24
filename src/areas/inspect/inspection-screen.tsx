@@ -1,15 +1,19 @@
 "use client";
 
 /** One inspection: just saved, or opened from the history. */
+import { ScanLineIcon } from "lucide-react";
 import { useNow, useTranslations } from "next-intl";
+import { ColonyRow } from "@/areas/manage/colony-row";
 import { AppLink, useLocation } from "@/components/app/navigation";
 import { Photos } from "@/components/hive/photos";
-import { action, Card, LoadingScreen, MessageScreen, Screen } from "@/components/hive/screen";
+import { action, BottomBar, Card, LoadingScreen, MessageScreen, Screen } from "@/components/hive/screen";
 import { useHive } from "@/lib/client/hive-store";
 import type { QueueItem } from "@/lib/client/offline-db";
 import { isFlagged } from "@/lib/hive/answers";
 import { colonyStatus, siteProgress } from "@/lib/hive/status";
-import type { ColonyRow, QuestionRow } from "@/lib/hive/types";
+import type { ColonyRow as Colony, QuestionRow } from "@/lib/hive/types";
+import { colonyVisit } from "@/lib/hive/visits";
+import { localHour } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { useEventText } from "./event-text";
 import { changesIn, questionsAsAsked, type InspectionView } from "./saved";
@@ -45,7 +49,7 @@ export function Line({ label, children, problem }: { label: string; children: Re
   );
 }
 
-function SavedScreen({ inspection, colony }: { inspection: InspectionView; colony: ColonyRow }) {
+function SavedScreen({ inspection, colony }: { inspection: InspectionView; colony: Colony }) {
   const t = useTranslations("inspect.saved");
   const reasons = useTranslations("inspect.colony");
   const { data, waiting } = useHive();
@@ -63,53 +67,82 @@ function SavedScreen({ inspection, colony }: { inspection: InspectionView; colon
   });
   const gear = useGearChanges(inspection);
   const progress = !colony.endedAt && status.site && siteProgress(data, status.site, now);
+  const open = new Set(data.sections.filter((x) => x.alwaysOpen).map((x) => x.id));
+  const checklist = data.questions.filter((q) => open.has(q.sectionId) && inspection.answers.some((a) => a.questionId === q.id));
+  const checked = checklist.filter((q) => inspection.answers.some((a) => a.questionId === q.id && a.origin === "observed")).length;
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-3.5 px-4 pt-12 pb-24">
-      <svg aria-hidden viewBox="0 0 92 92" width={92} height={92} className="self-center">
-        <circle cx={46} cy={46} r={46} fill="var(--ok)" />
-        <path d="M26 48l13 13 28-30" fill="none" stroke="var(--background)" strokeWidth={9} strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-      <div className="flex flex-col gap-2 px-6 text-center" role="status">
-        <h1 className="text-[28px] leading-tight font-bold">{t("title", { name: colony.name })}</h1>
-        <p>{onPhone ? t("onPhone") : t("sent")}</p>
+    <>
+      <div className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-3.5 px-4 pt-[max(20px,env(safe-area-inset-top))] pb-24">
+        <div className="flex items-center gap-3.5" role="status">
+          <svg aria-hidden viewBox="0 0 92 92" width={48} height={48} className="flex-none">
+            <circle cx={46} cy={46} r={46} fill="var(--ok)" />
+            <path d="M26 48l13 13 28-30" fill="none" stroke="var(--background)" strokeWidth={9} strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          <div>
+            <h1 className="text-[26px] leading-tight font-bold">{t("title", { name: colony.name })}</h1>
+            <p>
+              {onPhone ? t("onPhone") : t("sent")} {checklist.length > 0 && t("checked", { checked, total: checklist.length })}
+            </p>
+          </div>
+        </div>
+        <Card title={since ? t("changedSince", { date: dates.date(since) }) : t("next")}>
+          <dl className="flex flex-col gap-3">
+            {changed.map(({ question, line }) => (
+              <Line key={question.id} label={question.label}>
+                {line}
+              </Line>
+            ))}
+            {gear.map((g, i) => (
+              <Line key={i} label={g.label}>
+                {g.what}
+              </Line>
+            ))}
+            {since && changed.length === 0 && gear.length === 0 && <div>{t("noChanges")}</div>}
+            {colony.endedAt && (
+              <Line label={t("ended")}>
+                {reasons("endReason", { reason: colony.endReason ?? "other" })}
+                {colony.newKeeperRegistration && <span className="block text-sm font-normal">{reasons("newKeeper", { number: colony.newKeeperRegistration })}</span>}
+              </Line>
+            )}
+            {!colony.endedAt && status.due.date && <Line label={t("nextInspection")}>{status.due.overdueDays > 0 ? t("overdueNow", { reason: status.due.reason }) : t("about", { date: dates.plainDay(status.due.date) })}</Line>}
+          </dl>
+        </Card>
+        {status.site && progress && progress.left.length > 0 && (
+          <section aria-labelledby="still-to-inspect" className="flex flex-col gap-2.5">
+            <div className="flex items-baseline justify-between gap-3 pt-1.5">
+              <h2 id="still-to-inspect" className="text-lg leading-snug font-bold">
+                {t("stillToInspect")}
+              </h2>
+              <span className="text-right text-sm text-muted-foreground">{t("progress", { done: progress.done, total: progress.total, site: status.site.name })}</span>
+            </div>
+            <ul className="flex flex-col gap-2.5">
+              {progress.left.map((c) => (
+                <li key={c.id}>
+                  <ColonyRow visit={colonyVisit(data, c, status.today, localHour(now, status.timezone))} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {status.site && progress && progress.left.length === 0 && (
+          <p className="py-1.5 text-center font-bold">{t("allDone", { total: progress.total, site: status.site.name })}</p>
+        )}
+        <div className="flex gap-2.5">
+          <AppLink href={`${base}/inspections/${inspection.id}/edit`} className={cn(action({ kind: "plain" }), "flex-1")}>
+            {t("edit")}
+          </AppLink>
+          <AppLink href={base} className={cn(action({ kind: "plain" }), "flex-1")}>
+            {t("allColonies")}
+          </AppLink>
+        </div>
       </div>
-      <Card title={since ? t("changedSince", { date: dates.date(since) }) : t("next")}>
-        <dl className="flex flex-col gap-3">
-          {changed.map(({ question, line }) => (
-            <Line key={question.id} label={question.label}>
-              {line}
-            </Line>
-          ))}
-          {gear.map((g, i) => (
-            <Line key={i} label={g.label}>
-              {g.what}
-            </Line>
-          ))}
-          {since && changed.length === 0 && gear.length === 0 && <div>{t("noChanges")}</div>}
-          {colony.endedAt && (
-            <Line label={t("ended")}>
-              {reasons("endReason", { reason: colony.endReason ?? "other" })}
-              {colony.newKeeperRegistration && <span className="block text-sm font-normal">{reasons("newKeeper", { number: colony.newKeeperRegistration })}</span>}
-            </Line>
-          )}
-          {!colony.endedAt && status.due.date && <Line label={t("nextInspection")}>{status.due.overdueDays > 0 ? t("overdueNow", { reason: status.due.reason }) : t("about", { date: dates.plainDay(status.due.date) })}</Line>}
-        </dl>
-      </Card>
-      <AppLink href={`${base}/scan`} className={action()}>
-        {t("scanNext")}
-      </AppLink>
-      <div className="flex gap-2.5">
-        <AppLink href={`${base}/inspections/${inspection.id}/edit`} className={cn(action({ kind: "plain" }), "flex-1")}>
-          {t("edit")}
+      <BottomBar>
+        <AppLink href={`${base}/scan`} className={action()}>
+          <ScanLineIcon aria-hidden className="size-6" />
+          {t("scanNext")}
         </AppLink>
-        <AppLink href={base} className={cn(action({ kind: "plain" }), "flex-1")}>
-          {t("allColonies")}
-        </AppLink>
-      </div>
-      {status.site && progress && (
-        <p className="text-center text-sm text-muted-foreground">{t("progress", { ...progress, site: status.site.name })}</p>
-      )}
-    </div>
+      </BottomBar>
+    </>
   );
 }
 
@@ -135,7 +168,7 @@ function useGearChanges(inspection: InspectionView): { label: string; what: stri
   ];
 }
 
-function SavedInspectionScreen({ inspection, colony, problems }: { inspection: InspectionView; colony: ColonyRow; problems: QueueItem[] }) {
+function SavedInspectionScreen({ inspection, colony, problems }: { inspection: InspectionView; colony: Colony; problems: QueueItem[] }) {
   const t = useTranslations("inspect.saved");
   const { data, photos } = useHive();
   const site = data.sites.find((s) => s.id === colony.siteId);

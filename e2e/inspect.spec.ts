@@ -43,7 +43,19 @@ test("the colony screen shows what to check, and no empty sensor areas", async (
   const sensors = page.getByRole("region", { name: "Sensors" });
   await expect(sensors).toContainText("41.2 kg");
   await expect(sensors).toContainText("61%");
-  await expect(sensors).toContainText("Weight up 3.4 kg since the last inspection");
+  // The graph of a value opens above it and leaves it where it was.
+  await expect(page.getByRole("figure")).toHaveCount(0);
+  const weight = sensors.getByRole("button", { name: /41.2 kg/ });
+  await weight.scrollIntoViewIfNeeded();
+  const before = (await weight.boundingBox())!.y;
+  await weight.click();
+  await expect(page.getByRole("figure")).toContainText("Up 3.4 kg since the last inspection");
+  expect(Math.abs((await weight.boundingBox())!.y - before)).toBeLessThan(2);
+  await sensors.getByRole("button", { name: /61%/ }).click();
+  await expect(page.getByRole("figure")).toHaveCount(1);
+  await expect(page.getByRole("figure")).toContainText("Humidity");
+  await sensors.getByRole("button", { name: /61%/ }).click();
+  await expect(page.getByRole("figure")).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("colony.png"), fullPage: true });
   await expect(page.getByRole("link", { name: "Edit hive" })).toHaveAttribute("href", `${colonyPath(seeded, "banksia")}/edit`);
 
@@ -91,9 +103,14 @@ test("only the quick checklist is open, and a routine visit saves from it", asyn
   await page.getByLabel("Note for next time").last().fill("Check the lid");
   await page.getByRole("button", { name: "Save inspection" }).click();
 
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Banksia inspected");
-  await expect(page.getByText("Saved and uploaded.")).toBeVisible();
-  await expect(page.getByText("2 of 3 colonies done at Home site")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Banksia saved");
+  await expect(page.getByText("Uploaded.")).toBeVisible();
+  await expect(page.getByText("Uploaded. 3 of 4 checked.")).toBeVisible();
+  const left = page.getByRole("region", { name: "Still to inspect" });
+  await expect(left).toContainText("Home site, 2 of 3 done");
+  await expect(left.getByRole("link")).toHaveCount(1);
+  await expect(left.getByRole("link", { name: /Sugarbag|Waratah|Grevillea/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Scan next colony" })).toBeInViewport();
   // The test is still overdue, so its past date is not shown as the next one.
   await expect(page.locator("dl > div").filter({ hasText: "Next inspection" })).toContainText("Now, for the varroa test");
 
@@ -127,7 +144,7 @@ test("answers what to check from the top of the form, and ticks off the note", a
   await expect(check).toContainText("✓ Answered");
   await page.getByRole("button", { name: "Done: Bring a beetle trap for the top box" }).click();
   await page.getByRole("button", { name: "Save inspection" }).click();
-  await expect(page.getByText("Saved and uploaded.")).toBeVisible();
+  await expect(page.getByText("Uploaded.")).toBeVisible();
   await page.goto(colonyPath(seeded, "banksia"));
   await expect(check).not.toContainText("Small hive beetle");
   await expect(page.getByText("Bring a beetle trap")).toHaveCount(0);
@@ -213,7 +230,7 @@ test("a draft survives a reload, saves out of reception with the time of the vis
 
   await context.setOffline(false);
   await page.goto(savedAt);
-  await expect(page.getByText("Saved and uploaded.")).toBeVisible();
+  await expect(page.getByText("Uploaded.")).toBeVisible();
   const { inspectedAt } = await onServer(page, seeded);
   expect(Math.abs(Date.parse(inspectedAt) - visit.getTime())).toBeLessThan(5 * 60_000);
 });
@@ -282,7 +299,7 @@ test("changes chosen in the form are kept in the draft and saved with the inspec
   await expect(page.getByRole("list", { name: "Changes in this inspection" })).toContainText("Added Ideal 033");
   await page.getByRole("button", { name: "Save inspection" }).click();
   await expect(page.locator("dl > div").filter({ hasText: "Added" })).toContainText("Ideal 033");
-  await expect(page.getByText("Saved and uploaded.")).toBeVisible();
+  await expect(page.getByText("Uploaded.")).toBeVisible();
   expect((await onServer(page, seeded)).events).toMatchObject([{ type: "box.added" }]);
   await page.goto(page.url().split("?")[0]);
   await expect(page.getByText("Added Ideal 033")).toBeVisible();

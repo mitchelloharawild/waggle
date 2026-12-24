@@ -1,6 +1,6 @@
 "use client";
 
-/** The hive drawn part by part. */
+/** The hive drawn part by part, with its queen below. */
 import { useTranslations } from "next-intl";
 import { AppLink } from "@/components/app/navigation";
 import { hivePieces, PieceDrawing } from "@/components/hive/hive-drawing";
@@ -15,7 +15,7 @@ const LABEL_HEIGHT = 36;
 const WIDTH = 140;
 const WIDE = 168;
 
-export function HiveCard({ colony, type, timezone }: { colony: ColonyRow; type: HiveTypeRow | null; timezone: string }) {
+export function HiveCard({ colony, type, timezone, children }: { colony: ColonyRow; type: HiveTypeRow | null; timezone: string; children?: React.ReactNode }) {
   const t = useTranslations("inspect.hive");
   const { data } = useHive();
   const { hive } = data;
@@ -43,7 +43,7 @@ export function HiveCard({ colony, type, timezone }: { colony: ColonyRow; type: 
     <Card
       title={t("title")}
       aside={
-        <AppLink href={`/groups/${data.group.id}/colonies/${colony.id}/edit`} aria-label={t("editNamed")} className="-my-2 inline-flex min-h-11 items-center px-2 text-base font-bold text-foreground underline">
+        <AppLink href={`/groups/${data.group.id}/colonies/${colony.id}/edit`} aria-label={t("editNamed")} className="-my-2 -mr-2 inline-flex min-h-11 items-center px-2 text-base font-bold text-foreground underline">
           {t("edit")}
         </AppLink>
       }
@@ -70,6 +70,7 @@ export function HiveCard({ colony, type, timezone }: { colony: ColonyRow; type: 
           <li key={placement.id}>{name(asset)}</li>
         ))}
       </ul>
+      {children}
     </Card>
   );
 }

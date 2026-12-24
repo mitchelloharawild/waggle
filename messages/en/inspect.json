@@ -32,7 +32,7 @@
     "continue": "Continue inspection",
     "ended": "{reason} {date}",
     "last": "Last inspection",
-    "noInspections": "None yet. Start the first one above.",
+    "noInspections": "None yet. Start the first one below.",
     "notCheckedThen": "Not checked that day",
     "details": "Details",
     "history": "History",
@@ -92,8 +92,9 @@
     "title": "Sensors",
     "value": "{value, number}{tight, select, yes {{unit}} other { {unit}}}",
     "stale": "Old: {age}",
-    "change": "{label} {direction, select, up {up {amount} {unit}} down {down {amount} {unit}} other {unchanged}} since the last inspection",
-    "since": "{label} since {date}"
+    "range": "High {high}, low {low}.",
+    "change": "{direction, select, up {Up {amount}} down {Down {amount}} other {Unchanged}} since the last inspection.",
+    "now": "Now"
   },
   "form": {
     "title": "Inspect {name}",
@@ -160,9 +161,12 @@
     "rateCells": "{rate, plural, one {# mite} other {# mites}} per 100 cells"
   },
   "saved": {
-    "title": "{name} inspected",
+    "title": "{name} saved",
     "onPhone": "Saved on this phone. It will upload when you have reception.",
-    "sent": "Saved and uploaded.",
+    "sent": "Uploaded.",
+    "checked": "{checked} of {total} checked.",
+    "stillToInspect": "Still to inspect",
+    "allDone": "{total, plural, one {Every colony} other {All # colonies}} done at {site}",
     "changedSince": "What changed since {date}",
     "next": "What next",
     "fromTo": "{from} to {to}",
@@ -178,7 +182,7 @@
     "scanNext": "Scan next colony",
     "edit": "Edit",
     "allColonies": "All colonies",
-    "progress": "{done} of {total, plural, one {# colony} other {# colonies}} done at {site}",
+    "progress": "{site}, {done} of {total} done",
     "inspectionOf": "{name} inspection",
     "by": "By {name}",
     "changes": "What you did",

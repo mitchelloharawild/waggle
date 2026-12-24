@@ -43,7 +43,7 @@ test("two photos added out of reception arrive once each, after their inspection
   await page.reload();
   await expect(page.getByRole("list", { name: "Photos" }).getByRole("img")).toHaveCount(2);
   await page.getByRole("button", { name: "Save inspection" }).click();
-  await expect(page.getByRole("status").first()).toContainText("inspected");
+  await expect(page.getByRole("status").first()).toContainText("saved");
   const calls = record(context);
   await context.setOffline(false);
   await expect.poll(() => files(seeded.groupId).length, { timeout: 30_000 }).toBe(2);

@@ -120,7 +120,10 @@ describe("colonyStatus", () => {
   });
 
   it("counts the colonies done today at a site", () => {
-    expect(siteProgress(snapshot(inspection(NOW.toISOString(), { honey: "full" })), site, NOW)).toEqual({ done: 1, total: 1 });
-    expect(siteProgress(snapshot(null), site, NOW)).toEqual({ done: 0, total: 1 });
+    expect(siteProgress(snapshot(inspection(NOW.toISOString(), { honey: "full" })), site, NOW)).toEqual({ done: 1, total: 1, left: [] });
+    expect(siteProgress(snapshot(null), site, NOW)).toEqual({ done: 0, total: 1, left: [colony] });
+    const data = snapshot(null, { colonyOrder: ["wattle", "banksia"] });
+    data.hive.colonies = [colony, { ...colony, id: "wattle" }, { ...colony, id: "gone", endedAt: NOW.toISOString() }];
+    expect(siteProgress(data, data.sites[0], NOW).left.map((c) => c.id)).toEqual(["wattle", "banksia"]);
   });
 });
