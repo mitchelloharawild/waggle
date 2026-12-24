@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { AppLink, navigate, useLocation } from "@/components/app/navigation";
 import { action, Card, Screen } from "@/components/hive/screen";
+import { FIRST_COLONY_DAY } from "@/lib/hive/submission";
 import type { AssetRow, Snapshot } from "@/lib/hive/types";
 import { previewEvents, toEvents, type Change } from "./changes";
 import { ColonyFields, draftToColony, emptyColony, useColonyMissing } from "./colony-fields";
@@ -20,7 +21,7 @@ export function NewColonyForm({ data, save, busy, siteId, asset, onSaved }: { da
   const t = useTranslations("gear.colony");
   const requeen = useTranslations("gear.requeen");
   const { timezone } = data.group;
-  const when = useWhen(timezone);
+  const when = useWhen(timezone, FIRST_COLONY_DAY);
   const [draft, setDraft] = useState(() => emptyColony(data, nanoid(), siteId, asset));
   const [queenDraft, setQueenDraft] = useState<QueenDraft | null>(null);
   const colonyMissing = useColonyMissing();

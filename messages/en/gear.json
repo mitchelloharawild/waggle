@@ -364,7 +364,7 @@
     "builtInHint": "Add a base or lid only if it comes apart from the box.",
     "nameMissing": "Give the colony a name.",
     "typeMissing": "Choose a hive.",
-    "dayWrong": "The date must be within the last year.",
+    "dayWrong": "The date must be from 1900 on, and not ahead.",
     "queen": "Queen",
     "queenHint": "You can leave this out and add her later.",
     "addQueen": "Add her queen",

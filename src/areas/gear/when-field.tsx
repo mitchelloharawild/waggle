@@ -7,8 +7,8 @@ import { MAX_AGE_DAYS } from "@/lib/hive/submission";
 import { addDays, fromLocalInput, localDay } from "@/lib/time";
 import { TextField } from "./fields";
 
-/** The chosen day and its instant. `atSave` reads the clock again. */
-export function useWhen(timezone: string) {
+/** The chosen day and its instant. `atSave` reads the clock again. `first` is the earliest day, a year back when left out. */
+export function useWhen(timezone: string, first?: string) {
   const [opened] = useState(() => new Date());
   const today = localDay(opened, timezone);
   const [day, setDay] = useState(today);
@@ -17,7 +17,7 @@ export function useWhen(timezone: string) {
     day,
     setDay,
     today,
-    first: addDays(today, 1 - MAX_AGE_DAYS),
+    first: first ?? addDays(today, 1 - MAX_AGE_DAYS),
     at: (chosen ?? opened).toISOString(),
     atSave: () => (chosen ?? new Date()).toISOString(),
   };

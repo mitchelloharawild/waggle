@@ -68,7 +68,8 @@ export function draftToQueen(hive: HiveState, draft: QueenDraft, { colony, at, t
       ? { motherId: null, line: null }
       : suggestMother(hive, { origin, colonyId: known, sourceColonyId: draft.arrival === "other" ? draft.sourceColonyId : null, at });
   const arrivalYear = localDay(at, timezone).slice(0, 4);
-  const year = draft.year ?? (reared || draft.arrival === "bought" ? arrivalYear : "");
+  // Queens have no year before 1990, though a colony can be older.
+  const year = draft.year ?? ((reared || draft.arrival === "bought") && Number(arrivalYear) >= 1990 ? arrivalYear : "");
   const rearedHere = draft.rearedInColonyId === undefined ? (known ?? draft.sourceColonyId) : draft.rearedInColonyId;
   const rearedInColonyId = reared ? rearedHere : null;
   const motherId = origin === "bought" ? null : draft.motherId === undefined ? suggestion.motherId : draft.motherId;
