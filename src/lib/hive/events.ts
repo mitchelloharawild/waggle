@@ -67,6 +67,9 @@ export const queenPatchSchema = z.object(queenFields).partial();
 const parts = z.array(partSchema).max(40).default([]);
 const record = z.object({ what: short, amount: short, note });
 
+/** The first day a colony may start. Only there to catch mistyped years. */
+export const FIRST_COLONY_DAY = "1900-01-01";
+
 /** `data` of each event type. The event's colonyId is the colony it happened to. */
 export const EVENT_DATA = {
   "colony.started": z.object({ colony: newColonySchema, parts, queen: newQueenSchema.nullish() }),
@@ -74,6 +77,8 @@ export const EVENT_DATA = {
     name: newColonySchema.shape.name.optional(),
     typeId: idSchema.optional(),
     inspectEveryDays: newColonySchema.shape.inspectEveryDays,
+    /** Corrects when it started. Its first parts and queen move along. */
+    startedAt: instant.optional(),
   }),
   "colony.split": z.object({ colony: newColonySchema, parts, queen: z.enum(["stays", "moves"]) }),
   /** The event's colony ends and joins intoColonyId. Parts not listed are released. */
@@ -424,6 +429,50 @@ export function applyEvent(initial: HiveState, event: HiveEventInput, known: Kno
     });
   };
 
+  /**
+   * Correct when a colony started. What was there from the start moves along, but
+   * a part that came from another hive stays there until it left.
+   */
+  const moveStart = (row: ColonyRow, to: string) => {
+    const from = row.startedAt;
+    const same = (time: string) => Date.parse(time) === Date.parse(from);
+    if (same(to)) return;
+    if (row.parentId) throw new DomainError("CONFLICT", "START_FROM_PARENT");
+    // A day of room for time zones ahead of UTC.
+    if (isAfter(to) || Date.parse(to) < Date.parse(FIRST_COLONY_DAY) - 86_400_000) throw new DomainError("BAD_REQUEST", "TIME_OUT_OF_RANGE");
+    if (row.changedAt?.startedAt && later(row.changedAt.startedAt, at)) {
+      late = true;
+      return;
+    }
+    const spans = [...state.placements, ...state.excluders, ...state.reigns].filter((x) => x.colonyId === row.id);
+    const recorded = [
+      ...spans.flatMap((x) => [same(x.fromAt) ? null : x.fromAt, x.toAt]),
+      ...state.treatments.filter((x) => x.colonyId === row.id).map((x) => x.startedAt),
+      ...state.colonies.filter((c) => c.parentId === row.id).map((c) => c.startedAt),
+      ...state.colonies.filter((c) => c.combinedIntoId === row.id).map((c) => c.endedAt),
+      ...state.queens.filter((q) => q.rearedInColonyId === row.id).map((q) => q.createdAt),
+      row.changedAt?.siteId,
+    ];
+    if (later(to, from) && recorded.some((time) => time && later(to, time))) throw new DomainError("CONFLICT", "START_TOO_LATE");
+
+    for (const p of state.placements.filter((x) => x.colonyId === row.id && same(x.fromAt))) {
+      const before = state.placements.filter((x) => x.assetId === p.assetId && x.id !== p.id && later(from, x.fromAt));
+      const fromAt = before.reduce((time, x) => (x.toAt && later(x.toAt, time) ? x.toAt : time), to);
+      run({ table: "placements", op: "update", id: p.id, patch: { fromAt } });
+      for (const e of state.excluders.filter((x) => x.belowPlacementId === p.id && same(x.fromAt))) {
+        run({ table: "excluders", op: "update", id: e.id, patch: { fromAt } });
+      }
+      const asset = state.assets.find((a) => a.id === p.assetId);
+      if (asset?.status === "use" && same(asset.statusSince)) run({ table: "assets", op: "update", id: asset.id, patch: { statusSince: fromAt } });
+    }
+    for (const r of state.reigns.filter((x) => x.colonyId === row.id && same(x.fromAt))) {
+      run({ table: "reigns", op: "update", id: r.id, patch: { fromAt: to } });
+      const queen = state.queens.find((q) => q.id === r.queenId);
+      if (queen && same(queen.createdAt)) run({ table: "queens", op: "update", id: queen.id, patch: { createdAt: to } });
+    }
+    change("colonies", row, { startedAt: to });
+  };
+
   const reignsAfter = (colonyId: string) => state.reigns.filter((r) => r.colonyId === colonyId && later(r.fromAt, at));
   /** The colony's reign at the time of this event. */
   const reignThen = (colonyId: string) => state.reigns.find((r) => r.colonyId === colonyId && !later(r.fromAt, at) && (!r.toAt || later(r.toAt, at)));
@@ -477,14 +526,16 @@ export function applyEvent(initial: HiveState, event: HiveEventInput, known: Kno
       break;
     }
     case "colony.updated": {
-      const { name, typeId, inspectEveryDays } = event.data;
+      const { name, typeId, inspectEveryDays, startedAt } = event.data;
       if (typeId) checkType(typeId);
       const patch = {
         ...(name !== undefined ? { name } : {}),
         ...(typeId !== undefined ? { typeId } : {}),
         ...(inspectEveryDays !== undefined ? { inspectEveryDays } : {}),
       };
-      change("colonies", colony(), patch);
+      const row = colony();
+      change("colonies", row, patch);
+      if (startedAt) moveStart(find("colonies", row.id, "COLONY_NOT_FOUND"), startedAt);
       break;
     }
     case "colony.split": {

@@ -120,6 +120,18 @@ export async function knownMember(db: Db, groupId: string, memberId: string | nu
   return member?.id ?? null;
 }
 
+/** Move the "colony started" record along with a corrected start, unless something was recorded before the new one. */
+async function moveStartRecord(tx: Db, colonyId: string, to: string, from: string): Promise<void> {
+  if (Date.parse(to) > Date.parse(from)) {
+    const [inspection, event] = await Promise.all([
+      tx.inspection.findFirst({ where: { colonyId, deletedAt: null, inspectedAt: { lt: to } }, select: { id: true } }),
+      tx.hiveEvent.findFirst({ where: { colonyId, undoneAt: null, at: { lt: to }, type: { notIn: ["colony.started", "colony.updated"] } }, select: { id: true } }),
+    ]);
+    if (inspection || event) throw new DomainError("CONFLICT", "START_TOO_LATE");
+  }
+  await tx.hiveEvent.updateMany({ where: { colonyId, type: "colony.started" }, data: { at: to } });
+}
+
 /** Record one hive event. Sending the same clientId again changes nothing. */
 export async function recordEvent(raw: HiveEventInput, opts: RecordOptions): Promise<{ event: HiveEvent; duplicate: boolean }> {
   const input = hiveEventSchema.parse(raw) as HiveEventInput;
@@ -142,6 +154,8 @@ export async function recordEvent(raw: HiveEventInput, opts: RecordOptions): Pro
       if (!inspection) throw notFound("INSPECTION_NOT_FOUND");
     }
     const { ops, conflicts } = applyEvent(hive, input, known);
+    const started = ops.flatMap((op) => (op.table === "colonies" && op.op === "update" && op.patch.startedAt ? [{ id: op.id, at: op.patch.startedAt }] : []))[0];
+    if (started) await moveStartRecord(tx, started.id, started.at, hive.colonies.find((c) => c.id === started.id)!.startedAt);
 
     // The event refers to rows it creates, and treatments refer to the event.
     for (const op of ops) if (op.table !== "treatments") await writeOp(tx, group.id, op);

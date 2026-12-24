@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { AppLink, navigate, useLocation } from "@/components/app/navigation";
 import { action, Card, Screen } from "@/components/hive/screen";
-import { FIRST_COLONY_DAY } from "@/lib/hive/submission";
+import { FIRST_COLONY_DAY } from "@/lib/hive/events";
 import type { AssetRow, Snapshot } from "@/lib/hive/types";
 import { previewEvents, toEvents, type Change } from "./changes";
 import { ColonyFields, draftToColony, emptyColony, useColonyMissing } from "./colony-fields";

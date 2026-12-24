@@ -113,6 +113,34 @@ describe("starting a colony long ago", () => {
   });
 });
 
+describe("correcting when a colony started", () => {
+  it("moves the record in its history, and stops at the first inspection", async () => {
+    const { groupId, ids, question } = await setup();
+    const honey = await question("honey");
+    for (const days of [150, 20]) {
+      await saveInspection({ clientId: cid(), colonyId: ids.a, startedAt: ago(days), inspectedAt: ago(days), answers: [{ questionId: honey, value: "low", origin: "observed" }] }, { groupId });
+    }
+    const move = (startedAt: string) => recordEvent({ clientId: cid(), type: "colony.updated", at: ago(0), colonyId: ids.a, data: { startedAt } } as HiveEventInput, { groupId });
+    const dates = async () => {
+      const [colony, record, box, reign] = await Promise.all([
+        prisma.colony.findUniqueOrThrow({ where: { id: ids.a } }),
+        prisma.hiveEvent.findFirstOrThrow({ where: { colonyId: ids.a, type: "colony.started" } }),
+        prisma.placement.findFirstOrThrow({ where: { assetId: ids.boxA } }),
+        prisma.queenReign.findFirstOrThrow({ where: { colonyId: ids.a } }),
+      ]);
+      return [colony.startedAt, record.at, box.fromAt, reign.fromAt].map((d) => d.toISOString());
+    };
+    const early = ago(3 * 365);
+    await move(early);
+    expect(await dates()).toEqual([early, early, early, early]);
+    await expect(move(ago(100))).rejects.toMatchObject({ reason: "START_TOO_LATE" });
+    expect(await dates()).toEqual([early, early, early, early]);
+    const later = ago(160);
+    await move(later);
+    expect(await dates()).toEqual([later, later, later, later]);
+  });
+});
+
 describe("inspections in the database", () => {
   it("accepts one dated 60 days ago and refuses one over a year old or in the future", async () => {
     const { groupId, ids, question } = await setup();

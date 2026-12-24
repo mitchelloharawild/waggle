@@ -136,3 +136,44 @@ describe("a change dated before a newer one", () => {
     expect(reason(() => send(hive(), "asset.registered", 2, "elsewhere", { asset: box("x").asset }))).toBe("COLONY_NOT_FOUND");
   });
 });
+
+describe("correcting when a colony started", () => {
+  const move = (s: HiveState, day: number, colonyId = "a") => send(s, "colony.updated", 20, colonyId, { startedAt: at(day) });
+
+  it("moves its first parts and queen along, and leaves later ones", () => {
+    let s = send(hive(), "box.added", 12, "a", { part: box("x") }).state;
+    s = move(s, -400).state;
+    expect(s.colonies[0].startedAt).toBe(at(-400));
+    expect(placed(s, "a1")).toEqual([["a", at(-400), null]]);
+    expect(placed(s, "x")).toEqual([["a", at(12), null]]);
+    expect(reigns(s, "a")).toEqual([["q-a", at(-400), null]]);
+    expect(placed(s, "b1")).toEqual([["b", at(1), null]]);
+  });
+
+  it("leaves a part in the hive it came from until it left", () => {
+    const s = send(hive(), "colony.started", 10, "c", { colony: colony("c"), parts: [{ assetId: "a2", fromColonyId: "a" }, box("c1")] }).state;
+    const moved = move(s, 5, "c").state;
+    expect(placed(moved, "a2")).toEqual([["a", at(1), at(10)], ["c", at(10), null]]);
+    expect(placed(moved, "c1")).toEqual([["c", at(5), null]]);
+  });
+
+  it("moves later only up to the first thing recorded", () => {
+    const s = send(hive(), "treated", 8, "a", { product: "Strips" }).state;
+    expect(move(s, 7).state.colonies[0].startedAt).toBe(at(7));
+    expect(reason(() => move(s, 9))).toBe("START_TOO_LATE");
+  });
+
+  it("refuses a day ahead, one before 1900 and a colony that came from another", () => {
+    const s = send(hive(), "colony.split", 5, "a", { colony: colony("c"), parts: [], queen: "stays" }).state;
+    expect(reason(() => move(s, 25))).toBe("TIME_OUT_OF_RANGE");
+    expect(reason(() => send(s, "colony.updated", 20, "a", { startedAt: "1890-01-01T00:00:00.000Z" }))).toBe("TIME_OUT_OF_RANGE");
+    expect(reason(() => move(s, 3, "c"))).toBe("START_FROM_PARENT");
+  });
+
+  it("keeps the newest correction when an older one arrives late", () => {
+    const s = send(hive(), "colony.updated", 20, "a", { startedAt: at(-10) }).state;
+    const older = send(s, "colony.updated", 15, "a", { startedAt: at(-20) });
+    expect(older.late).toBe(true);
+    expect(older.state.colonies[0].startedAt).toBe(at(-10));
+  });
+});

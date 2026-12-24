@@ -6,7 +6,7 @@
  * Response: { at, results: SubmissionResult[] } (one per item, same order)
  */
 import { z } from "zod";
-import { hiveEventSchema, idSchema, type HiveEventInput, type HiveEventType } from "./events";
+import { FIRST_COLONY_DAY, hiveEventSchema, idSchema, type HiveEventInput, type HiveEventType } from "./events";
 
 export const MAX_REPLAY_BATCH = 50;
 
@@ -90,8 +90,6 @@ export interface ReplayResponse {
 
 /** Oldest inspection or event accepted, in days. Starting a colony may be older. */
 export const MAX_AGE_DAYS = 366;
-/** The first day a colony may start. Only there to catch mistyped years. */
-export const FIRST_COLONY_DAY = "1900-01-01";
 /** How far ahead a phone's clock may be. */
 export const MAX_AHEAD_MS = 5 * 60_000;
 

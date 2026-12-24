@@ -63,7 +63,8 @@ network) leaves the queue as it is. One page or worker sends at a time. A
 browser that refuses storage sends directly, and says so when that fails.
 
 Times may be up to a year old, except the start of a colony, which may be any
-day from 1900 on. Several items submitted together stay in order,
+day from 1900 on. `colony.updated` can correct that start (`startedAt`), but not
+past anything already recorded, nor for a colony that came from another. Several items submitted together stay in order,
 such as an inspection and the box added during it (`inspectionId`).
 
 ## 5. Hive rules
