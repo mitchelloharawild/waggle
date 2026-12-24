@@ -108,6 +108,25 @@ test("only the quick checklist is open, and a routine visit saves from it", asyn
   await expect(check).toContainText("Check the lid");
 });
 
+test("counts what was checked, and asks before saving nothing", async ({ page }) => {
+  const seeded = await seedGroup();
+  await join(page, seeded);
+  await page.goto(`${colonyPath(seeded, "banksia")}/inspect`);
+  const save = page.getByRole("button", { name: "Save inspection" });
+  await expect(save).toBeInViewport();
+  await expect(page.getByText("0 of 4 checked")).toBeVisible();
+  await save.click();
+  const ask = page.getByRole("alertdialog", { name: "Nothing is checked yet" });
+  await ask.getByRole("button", { name: "Go back" }).click();
+  await row(page, "Honey").getByRole("button", { name: "Medium, last time" }).click();
+  await expect(page.getByText("1 of 4 checked")).toBeVisible();
+  await row(page, "Honey").getByRole("button", { name: "Medium", exact: true }).click();
+  await expect(page.getByText("0 of 4 checked")).toBeVisible();
+  await save.click();
+  await ask.getByRole("button", { name: "Save anyway" }).click();
+  await expect(page).toHaveURL(/saved=1$/);
+});
+
 test("lists the pests found last time and keeps the others behind the button", async ({ page }) => {
   const seeded = await seedGroup();
   await join(page, seeded);

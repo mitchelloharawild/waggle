@@ -14,6 +14,7 @@ import {
   AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
+  AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
@@ -24,7 +25,7 @@ import { useHive } from "@/lib/client/hive-store";
 import { getActor } from "@/lib/client/local-groups";
 import { dropPhotosOf } from "@/lib/client/photos";
 import { colonyStatus } from "@/lib/hive/status";
-import type { ColonyRow } from "@/lib/hive/types";
+import type { ColonyRow, QuestionRow } from "@/lib/hive/types";
 import { localDay } from "@/lib/time";
 import { useDraft } from "./draft";
 import { InspectionFields } from "./fields";
@@ -45,7 +46,7 @@ export function FormScreen({ params }: { params: Record<string, string> }) {
 
 function ColonyForm({ colony }: { colony: ColonyRow }) {
   const t = useTranslations("inspect.form");
-  const { data, store } = useHive();
+  const { data, store, photos } = useHive();
   const groupId = data.group.id;
   const status = colonyStatus(data, colony, useNow({ updateInterval: 60_000 }));
   const scanned = useLocation()?.searchParams.get("scanned");
@@ -53,6 +54,7 @@ function ColonyForm({ colony }: { colony: ColonyRow }) {
   const { draft, stored, change, clear, start } = useDraft(groupId, colony.id, tagId);
   const dates = useDates(status.timezone);
   const [saving, setSaving] = useState(false);
+  const [asking, setAsking] = useState(false);
   const saved = useRef(false);
   const back = `/groups/${groupId}/colonies/${colony.id}`;
   if (!draft) return <LoadingScreen />;
@@ -79,17 +81,30 @@ function ColonyForm({ colony }: { colony: ColonyRow }) {
     navigate(`/groups/${groupId}/inspections/${draft.inspectionId}?saved=1`, { replace: true });
   }
 
+  const shown = (q: QuestionRow) => shownInNew(q, status.states, draft.touched);
+  const open = new Set(data.sections.filter((s) => s.alwaysOpen).map((s) => s.id));
+  const checklist = status.questions.filter((q) => open.has(q.sectionId));
+  const checked = checklist.filter((q) => shown(q).checked).length;
+  const pictures = [...(data.photos?.rows ?? []), ...photos].some(({ target }) => (target.kind === "inspection" || target.kind === "answer") && target.id === draft.inspectionId);
+  const nothing = !status.questions.some((q) => shown(q).checked) && draft.events.length === 0 && !draft.note.trim() && !pictures;
+
   const earlier = stored && localDay(draft.startedAt, status.timezone) !== status.today;
   return (
     <Screen
       title={t("title", { name: colony.name })}
-      eyebrow={
-        <span aria-live="polite">
-          {dates.dateTime(draft.startedAt)}
-          {stored && `. ${t("stored")}`}
-        </span>
-      }
+      eyebrow={dates.dateTime(draft.startedAt)}
       link={{ href: back, label: t("close") }}
+      footer={
+        <>
+          <p className="flex min-h-6 justify-between gap-3 pb-1.5 text-[15px]" aria-live="polite">
+            <strong>{checklist.length > 0 && t("checked", { checked, total: checklist.length })}</strong>
+            <span className="text-muted-foreground">{stored && t("stored")}</span>
+          </p>
+          <button type="button" className={action()} disabled={saving} onClick={() => (nothing ? setAsking(true) : void save())}>
+            {t("save")}
+          </button>
+        </>
+      }
     >
       {earlier && (
         <Card tone="problem" title={t("earlier.title", { day: dates.date(draft.startedAt) })}>
@@ -101,7 +116,7 @@ function ColonyForm({ colony }: { colony: ColonyRow }) {
         sections={data.sections}
         questions={status.questions}
         states={status.states}
-        shown={(q) => shownInNew(q, status.states, draft.touched)}
+        shown={shown}
         answers={draft}
         onChange={(answers) => update(answers)}
         varroa={status.due.varroa}
@@ -120,9 +135,20 @@ function ColonyForm({ colony }: { colony: ColonyRow }) {
       </InspectionFields>
       <NoteCard value={draft.note} onChange={(note) => update({ note })} />
       <Photos target={{ kind: "inspection", id: draft.inspectionId }} before={() => change({})} />
-      <button type="button" className={action()} disabled={saving} onClick={() => void save()}>
-        {t("save")}
-      </button>
+      <AlertDialog open={asking} onOpenChange={setAsking}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("empty.title")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("empty.body", { name: colony.name })}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="min-h-12">{t("empty.back")}</AlertDialogCancel>
+            <AlertDialogAction className="min-h-12" onClick={() => void save()}>
+              {t("empty.confirm")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {stored && (
         <AlertDialog>
           <AlertDialogTrigger className={action({ kind: "quiet", className: "min-h-12" })}>{t("discard.button")}</AlertDialogTrigger>

@@ -102,6 +102,13 @@
     "note": "Note for next time",
     "noteHint": "Shown at the next scan",
     "save": "Save inspection",
+    "checked": "{checked} of {total} checked",
+    "empty": {
+      "title": "Nothing is checked yet",
+      "body": "Saving now records that {name} was inspected today, with no answers of your own.",
+      "back": "Go back",
+      "confirm": "Save anyway"
+    },
     "earlier": {
       "title": "Unfinished inspection from {day}",
       "body": "It saves with that date. To start a new one, discard the draft at the bottom."

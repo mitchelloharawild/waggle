@@ -61,12 +61,17 @@ export function Screen({
         </div>
       </header>
       <div className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-3.5 px-4 pt-3.5 pb-24">{children}</div>
-      {footer && (
-        <div data-print-hide className="sticky bottom-0 z-30 border-t bg-background">
-          <div className="mx-auto max-w-xl px-4 pt-2.5 pb-[max(14px,env(safe-area-inset-bottom))]">{footer}</div>
-        </div>
-      )}
+      {footer && <BottomBar>{footer}</BottomBar>}
     </>
+  );
+}
+
+/** Stays at the bottom of the window. */
+export function BottomBar({ children }: { children: React.ReactNode }) {
+  return (
+    <div data-print-hide className="sticky bottom-0 z-30 border-t bg-background">
+      <div className="mx-auto max-w-xl px-4 pt-2.5 pb-[max(14px,env(safe-area-inset-bottom))]">{children}</div>
+    </div>
   );
 }
 
