@@ -363,7 +363,7 @@
     "partsHint": "Each part gets a number to write on it. Tags can come later.",
     "nameMissing": "Give the colony a name.",
     "typeMissing": "Choose a hive.",
-    "dayWrong": "The date must be within the last year.",
+    "dayWrong": "The date must be from 1900 on, and not ahead.",
     "queen": "Queen",
     "queenHint": "You can leave this out and add her later.",
     "addQueen": "Add her queen",

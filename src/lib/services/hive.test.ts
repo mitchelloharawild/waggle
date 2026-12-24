@@ -97,6 +97,22 @@ describe("placements in the database", () => {
   });
 });
 
+describe("starting a colony long ago", () => {
+  it("accepts a start years back, but not ahead, and keeps other events to a year", async () => {
+    const { groupId, ids } = await setup();
+    const type = await prisma.hiveType.findFirstOrThrow({ where: { groupId, key: "langstroth" } });
+    const start = (id: string, at: string) =>
+      recordEvent({ clientId: cid(), type: "colony.started", at, colonyId: id, data: { colony: { id, name: id.slice(-3), typeId: type.id }, parts: [] } } as HiveEventInput, { groupId });
+    const at = ago(10 * 365);
+    await start(`${groupId}-old`, at);
+    const old = await prisma.colony.findUniqueOrThrow({ where: { id: `${groupId}-old` } });
+    expect(old.startedAt.toISOString()).toBe(at);
+    await expect(start(`${groupId}-new`, ago(-1))).rejects.toMatchObject({ reason: "TIME_OUT_OF_RANGE" });
+    await expect(start(`${groupId}-typo`, "0202-05-01T02:00:00.000Z")).rejects.toMatchObject({ reason: "TIME_OUT_OF_RANGE" });
+    await expect(recordEvent({ ...add(ids.a, ids.spare), at: ago(400) } as HiveEventInput, { groupId })).rejects.toMatchObject({ reason: "TIME_OUT_OF_RANGE" });
+  });
+});
+
 describe("inspections in the database", () => {
   it("accepts one dated 60 days ago and refuses one over a year old or in the future", async () => {
     const { groupId, ids, question } = await setup();

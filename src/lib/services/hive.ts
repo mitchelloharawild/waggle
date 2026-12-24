@@ -123,7 +123,7 @@ export async function knownMember(db: Db, groupId: string, memberId: string | nu
 /** Record one hive event. Sending the same clientId again changes nothing. */
 export async function recordEvent(raw: HiveEventInput, opts: RecordOptions): Promise<{ event: HiveEvent; duplicate: boolean }> {
   const input = hiveEventSchema.parse(raw) as HiveEventInput;
-  if (!acceptableTime(input.at, opts.now ?? new Date())) throw new DomainError("BAD_REQUEST", "TIME_OUT_OF_RANGE");
+  if (!acceptableTime(input.at, opts.now ?? new Date(), input.type)) throw new DomainError("BAD_REQUEST", "TIME_OUT_OF_RANGE");
   const group = await requireGroup(opts.groupId);
 
   const result = await serializable(async (tx) => {

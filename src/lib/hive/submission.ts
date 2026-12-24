@@ -6,7 +6,7 @@
  * Response: { at, results: SubmissionResult[] } (one per item, same order)
  */
 import { z } from "zod";
-import { hiveEventSchema, idSchema, type HiveEventInput } from "./events";
+import { hiveEventSchema, idSchema, type HiveEventInput, type HiveEventType } from "./events";
 
 export const MAX_REPLAY_BATCH = 50;
 
@@ -88,13 +88,16 @@ export interface ReplayResponse {
   results: SubmissionResult[];
 }
 
-/** Oldest event accepted, in days. */
+/** Oldest inspection or event accepted, in days. Starting a colony may be older. */
 export const MAX_AGE_DAYS = 366;
+/** The first day a colony may start. Only there to catch mistyped years. */
+export const FIRST_COLONY_DAY = "1900-01-01";
 /** How far ahead a phone's clock may be. */
 export const MAX_AHEAD_MS = 5 * 60_000;
 
-/** Whether an event's time is acceptable. */
-export function acceptableTime(at: string | Date, now: Date): boolean {
+/** Whether the time of an inspection or event is acceptable. */
+export function acceptableTime(at: string | Date, now: Date, type?: HiveEventType): boolean {
   const t = new Date(at).getTime();
-  return t >= now.getTime() - MAX_AGE_DAYS * 86_400_000 && t <= now.getTime() + MAX_AHEAD_MS;
+  const first = type === "colony.started" ? Date.parse(FIRST_COLONY_DAY) : now.getTime() - MAX_AGE_DAYS * 86_400_000;
+  return t >= first && t <= now.getTime() + MAX_AHEAD_MS;
 }
