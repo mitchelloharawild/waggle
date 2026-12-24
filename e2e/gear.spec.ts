@@ -197,6 +197,29 @@ test("a part's screen shows where it has been, and records cleaning", async ({ p
   await expect(page.locator("header")).toContainText("In storage since");
 });
 
+test("a nuc is one part unless its lid comes off, also when split into", async ({ page }, info) => {
+  const seeded = await seedGroup();
+  await join(page, seeded);
+  await open(page, seeded, "colonies/new");
+  await page.getByLabel("Name", { exact: true }).fill("Corflute");
+  await page.getByRole("button", { name: /^Nuc/ }).click();
+  await expect(page.getByRole("button", { name: /^Leave out/ })).toHaveCount(1);
+  await page.screenshot({ path: info.outputPath("nuc-new.png"), fullPage: true });
+  await page.getByRole("button", { name: "Add the colony" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Corflute");
+  await expect.poll(async () => hiveOf(await snapshot(page, seeded.groupId), "Corflute")).toHaveLength(1);
+  await page.screenshot({ path: info.outputPath("nuc-colony.png"), fullPage: true });
+
+  await open(page, seeded, `colonies/${seeded.colonies.banksia}/split`);
+  await expect(page.getByRole("button", { name: /^Leave out/ })).toHaveCount(2);
+  await page.getByRole("button", { name: "Add box" }).click();
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await page.getByLabel("Hive type").selectOption({ label: "Nuc" });
+  await page.getByRole("button", { name: "Use this part" }).click();
+  await expect(page.getByRole("button", { name: /^Leave out/ })).toHaveCount(1);
+  await page.screenshot({ path: info.outputPath("nuc-split.png"), fullPage: true });
+});
+
 test("the hive picker draws every built-in type", async ({ page }, info) => {
   const seeded = await seedGroup();
   await join(page, seeded);

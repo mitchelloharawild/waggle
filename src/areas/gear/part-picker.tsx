@@ -3,7 +3,7 @@
 /** Choosing parts for a hive: from storage, from another hive, or a new one. */
 import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { hivePieces, PieceDrawing } from "@/components/hive/hive-drawing";
+import { partPiece, PieceDrawing } from "@/components/hive/hive-drawing";
 import { action } from "@/components/hive/screen";
 import { DEPTHS, type AssetKind, type Depth, type HiveTypeRow, type Snapshot } from "@/lib/hive/types";
 import { cn } from "@/lib/utils";
@@ -28,7 +28,7 @@ import { usePartText } from "./text";
 /** A part's drawing beside its name and size. */
 export function PartRow({ types, part, detail, children }: { types: HiveTypeRow[]; part: PartInfo; detail?: string; children?: React.ReactNode }) {
   const text = usePartText();
-  const [piece] = hivePieces([drawnPart(types, part, null)]);
+  const piece = partPiece(drawnPart(types, part, null));
   const size = text.size(part);
   return (
     <span className="flex min-h-14 w-full items-center gap-3">

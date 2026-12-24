@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { AppLink, navigate, useLocation } from "@/components/app/navigation";
-import { hivePieces, PieceDrawing } from "@/components/hive/hive-drawing";
+import { partPiece, PieceDrawing } from "@/components/hive/hive-drawing";
 import { Photos } from "@/components/hive/photos";
 import { action, Card, CollapsedSection, LinkRow, MessageScreen, Screen } from "@/components/hive/screen";
 import { activeTags, untagged } from "@/areas/tags/parts";
@@ -128,7 +128,7 @@ export function AssetScreen({ params: { assetId } }: { params: Record<string, st
   const placement = data.hive.placements.find((p) => p.assetId === asset.id && !p.toAt);
   const colony = data.hive.colonies.find((c) => c.id === placement?.colonyId);
   const type = data.types.find((x) => x.id === asset.typeId);
-  const [piece] = hivePieces([drawnPart(data.types, asset, null)]);
+  const piece = partPiece(drawnPart(data.types, asset, null));
   const live = data.hive.colonies.filter((c) => !c.endedAt);
   const tag = activeTags(data.hive).find((x) => x.asset?.id === asset.id)?.tag;
   const size = text.size(asset);

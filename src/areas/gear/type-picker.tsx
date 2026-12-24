@@ -4,7 +4,7 @@
 import { useTranslations } from "next-intl";
 import { HiveDrawing, type DrawnPart } from "@/components/hive/hive-drawing";
 import type { HiveDrawing as DrawingName, HiveTypeRow } from "@/lib/hive/types";
-import { startingSize, type Size } from "./parts";
+import { hasBuiltInEnds, startingSize, type Size } from "./parts";
 
 export interface TypeChoice {
   typeId: string;
@@ -22,6 +22,7 @@ export function exampleParts(drawing: DrawingName, size: Size): DrawnPart[] {
   const part = (id: string, kind: DrawnPart["asset"]["kind"], role: DrawnPart["role"] = null): DrawnPart => ({ id, drawing, role, asset: { kind, ...size } });
   const boxes = Array.from({ length: EXAMPLE_BOXES[drawing] ?? 1 }, (_, i) => part(`box${i}`, "box", drawing === "sugarbag" && i === 0 ? "brood" : null));
   const flow = drawing === "flow" ? [{ ...part("flow", "flowSuper"), asset: { kind: "flowSuper" as const, frames: 6, depth: null } }] : [];
+  if (hasBuiltInEnds(drawing)) return boxes;
   return [part("base", "base"), ...boxes, ...flow, part("lid", "lid")];
 }
 

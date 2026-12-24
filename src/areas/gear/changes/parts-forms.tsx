@@ -4,7 +4,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useLocation } from "@/components/app/navigation";
-import { hivePieces, PieceDrawing } from "@/components/hive/hive-drawing";
+import { partPiece, PieceDrawing } from "@/components/hive/hive-drawing";
 import { action, Card } from "@/components/hive/screen";
 import type { HiveTypeRow, ReleasedStatus, Role, Snapshot } from "@/lib/hive/types";
 import { excluderAsset, nextAboveExcluder, previewEvents, stackParts, toEvents, type Change } from "../changes";
@@ -64,7 +64,7 @@ export function AddPartForm({ data, colonyId, at, onSave, busy }: ChangeFormProp
       </Card>
       {isBox && stack.length > 0 && (
         <Card title={t("where")}>
-          <StackPicker data={data} stack={stack} ends value={problem ? gap : placed} onChange={setGap} labels={{ place: t("place"), here: t("here") }} mark={<PieceDrawing piece={hivePieces([drawnPart(types, info, stackParts(after.hive, colonyId)[placed]?.role ?? null)])[0]} />} />
+          <StackPicker data={data} stack={stack} ends value={problem ? gap : placed} onChange={setGap} labels={{ place: t("place"), here: t("here") }} mark={<PieceDrawing piece={partPiece(drawnPart(types, info, stackParts(after.hive, colonyId)[placed]?.role ?? null))!} />} />
         </Card>
       )}
       {isBox && (
@@ -152,7 +152,6 @@ export function MoveGearForm({ data, colonyId, at, onSave, busy }: ChangeFormPro
   const keepsBox = stack.some((p) => !leaving.has(p.asset.id) && BOX_KINDS.includes(p.asset.kind));
   const missing = leaving.size === 0 ? t("chooseOld") : parts.length === 0 ? t("chooseNew") : keepsBox ? null : missingPart(assets, parts);
   const names = (list: Parameters<typeof text.name>[0][]) => list.map(text.name).join(", ");
-  const kindsAfter = new Set(stackParts(after.hive, colonyId).map((p) => p.asset.kind));
   if (stack.length === 0) return <p>{t("empty")}</p>;
   return (
     <>
@@ -188,7 +187,6 @@ export function MoveGearForm({ data, colonyId, at, onSave, busy }: ChangeFormPro
       )}
       {ready && loose && !problem && <ExcluderQuestion data={after} colonyId={colonyId} value={excluderBelow} onChange={setBelow} />}
       <MixedWarning data={after} colonyId={colonyId} />
-      {ready && !problem && !(kindsAfter.has("base") && kindsAfter.has("lid")) && <p className="text-sm">{t("noBaseOrLid")}</p>}
       <p>{t("stays", { name: colony.name })}</p>
       {ready && !problem && changes.length > 1 && <p>{t("newType", { name: colony.name, type: newType!.name })}</p>}
       <SaveButton label={t("save")} missing={missing} problem={problem} busy={busy} onSave={() => onSave(changes)} />

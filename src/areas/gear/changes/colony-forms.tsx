@@ -11,7 +11,7 @@ import { excluderAsset, nextAboveExcluder, previewEvents, stackParts, toEvents, 
 import { ColonyFields, draftToColony, emptyColony, SiteField, useColonyMissing, usePartsMissing } from "../colony-fields";
 import { Choice, NoteField, ReleaseChoice, SaveButton, SelectField, TextField, TickList } from "../fields";
 import { PartsEditor } from "../part-picker";
-import { BOX_KINDS, inStackOrder, pickedInfo, startingParts, startingSize, type Picked } from "../parts";
+import { BOX_KINDS, hasBuiltInEnds, inStackOrder, pickedInfo, startingParts, startingSize, type Picked } from "../parts";
 import { ExcluderPicker, HiveFigure, HivePair, MixedWarning } from "../stack";
 import { usePartText } from "../text";
 import type { ChangeFormProps } from "./types";
@@ -30,16 +30,19 @@ export function SplitForm({ data, colonyId, at, onSave, busy }: ChangeFormProps)
   const [siteId, setSiteId] = useState(parent.siteId);
   const [going, setGoing] = useState<Set<string>>(new Set());
   // A new base and lid to start with; a box comes from this hive or is added.
-  const [extra, setExtra] = useState<Picked[]>(() => startingParts(hive.assets, type, startingSize(type.drawing), [], ["base", "lid"]));
+  const [ends] = useState<Picked[]>(() => startingParts(hive.assets, type, startingSize(type.drawing), [], ["base", "lid"]));
+  const [chosen, setChosen] = useState<Picked[]>(ends);
   const [queen, setQueen] = useState<"stays" | "moves" | null>(null);
   const [below, setBelow] = useState<string | null | undefined>(undefined);
   const partsMissing = usePartsMissing();
 
-  const parts = inStackOrder(hive.assets, [
-    ...boxes.filter((p) => going.has(p.asset.id)).map((p) => ({ assetId: p.asset.id, role: p.role, fromColonyId: colonyId })),
-    ...extra,
-  ]);
-  const firstBox = parts.map((p) => pickedInfo(hive.assets, p)).find((p) => BOX_KINDS.includes(p.kind));
+  const taken = boxes.filter((p) => going.has(p.asset.id)).map((p) => ({ assetId: p.asset.id, role: p.role, fromColonyId: colonyId }));
+  const firstBox = [...taken, ...chosen].map((p) => pickedInfo(hive.assets, p)).find((p) => BOX_KINDS.includes(p.kind));
+  // The new base and lid are set aside while the bees go into a hive with its own.
+  const builtIn = hasBuiltInEnds(data.types.find((x) => x.id === (firstBox?.typeId ?? parent.typeId))?.drawing ?? "custom");
+  const isAside = (p: Picked) => builtIn && ends.some((e) => e.assetId === p.assetId);
+  const extra = chosen.filter((p) => !isAside(p));
+  const parts = inStackOrder(hive.assets, [...taken, ...extra]);
   const excluder = excluderAsset(hive, colonyId);
   const loose = excluder !== null && going.has(excluder);
   const excluderBelow = below === undefined ? nextAboveExcluder(stack, excluder, going) : below;
@@ -72,8 +75,8 @@ export function SplitForm({ data, colonyId, at, onSave, busy }: ChangeFormProps)
         </Card>
       )}
       <Card title={t("other")}>
-        <p className="text-sm text-muted-foreground">{t("otherHint")}</p>
-        <PartsEditor data={data} typeId={parent.typeId} colonyId={colonyId} value={extra} onChange={setExtra} />
+        <p className="text-sm text-muted-foreground">{t(builtIn ? "otherHintBuiltIn" : "otherHint")}</p>
+        <PartsEditor data={data} typeId={parent.typeId} colonyId={colonyId} value={extra} onChange={(next) => setChosen([...chosen.filter(isAside), ...next])} />
       </Card>
       {hasQueen && (
         <Card>

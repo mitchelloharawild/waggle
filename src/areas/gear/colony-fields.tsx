@@ -8,7 +8,7 @@ import { action, Card } from "@/components/hive/screen";
 import type { EventData } from "@/lib/hive/events";
 import type { AssetRow, Snapshot } from "@/lib/hive/types";
 import { SelectField, TextField } from "./fields";
-import { BOX_KINDS, drawnPart, pickedInfo, startingParts, startingSize, type Picked, type Size } from "./parts";
+import { BOX_KINDS, drawnPart, hasBuiltInEnds, pickedInfo, startingParts, startingSize, type Picked, type Size } from "./parts";
 import { isComplete, PartsEditor, SizeFields } from "./part-picker";
 import { TypePicker, type TypeChoice } from "./type-picker";
 
@@ -101,6 +101,7 @@ export function ColonyFields({ data, value, onChange }: { data: Snapshot; value:
           </Card>
           <Card title={t("parts")}>
             <p className="text-sm text-muted-foreground">{t("partsHint")}</p>
+            {hasBuiltInEnds(type.drawing) && <p className="text-sm text-muted-foreground">{t("builtInHint")}</p>}
             <PartsEditor data={data} typeId={type.id} colonyId={value.id} value={value.parts} onChange={(parts) => onChange({ ...value, parts })} />
           </Card>
         </>

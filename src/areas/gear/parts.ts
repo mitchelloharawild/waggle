@@ -45,13 +45,21 @@ export function newPart(assets: Pick<AssetRow, "code">[], waiting: Picked[], kin
   return { assetId: id, asset: { id, code, kind, typeId, ...sizeOf(kind, size) } };
 }
 
-/** A base, box and lid of a type, keeping parts already chosen and making the rest new. */
+/** Whether hives of this type usually have their base and lid built in. Separate ones can still be added. */
+export const hasBuiltInEnds = (drawing: HiveDrawing) => drawing === "nuc";
+
+function startingKinds(drawing: HiveDrawing): AssetKind[] {
+  if (hasBuiltInEnds(drawing)) return ["box"];
+  return drawing === "flow" ? ["base", "box", "flowSuper", "lid"] : ["base", "box", "lid"];
+}
+
+/** The parts a hive of a type starts with, keeping parts already chosen and making the rest new. */
 export function startingParts(
   assets: AssetRow[],
   type: HiveTypeRow,
   size: Size,
   chosen: Picked[] = [],
-  kinds: AssetKind[] = type.drawing === "flow" ? ["base", "box", "flowSuper", "lid"] : ["base", "box", "lid"],
+  kinds: AssetKind[] = startingKinds(type.drawing),
 ): Picked[] {
   const covered = new Set(chosen.map((p) => pickedInfo(assets, p).kind));
   return inStackOrder(

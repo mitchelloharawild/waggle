@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_HIVE_TYPES } from "@/lib/hive/defaults";
 import { mixedFrames } from "@/lib/hive/resolve";
-import { HiveDrawing, hivePieces, type DrawnPart } from "./hive-drawing";
+import { HiveDrawing, hivePieces, partPiece, type DrawnPart } from "./hive-drawing";
 
 const part = (id: string, drawing: DrawnPart["drawing"], kind: DrawnPart["asset"]["kind"], frames: number | null = null, depth: "deep" | "ideal" | null = null, role: "brood" | "honey" | null = null): DrawnPart => ({
   id,
@@ -24,9 +24,23 @@ describe("hive drawings", () => {
     }
   });
 
+  it("draws a hive without a separate base or lid closed, in as many pieces as it has parts", () => {
+    const box = part("box", "nuc", "box", 5, "deep", "brood");
+    const lid = part("lid", "nuc", "lid");
+    const height = (parts: DrawnPart[]) => hivePieces(parts).find((p) => p.id === "box")!.height;
+    expect(hivePieces([box]).map((p) => p.id)).toEqual(["box"]);
+    expect(widths(draw([box]))).toEqual([69, 69, 69]);
+    expect(widths(draw([box, lid]))).toEqual([75, 69, 69]);
+    expect(height([box])).toBeGreaterThan(height([box, lid]));
+    expect(height([part("base", "nuc", "base"), box, lid])).toBe(partPiece(box)!.height);
+    // With a box on top, the floor is in the bottom one and the top in the other.
+    expect(widths(draw([box, part("second", "nuc", "box", 5, "deep", "honey")]))).toEqual([69, 69, 69, 69]);
+  });
+
   it("draws a Flow super flush with the box under it, without a warning", () => {
     const parts = [part("box", "flow", "box", 8, "deep"), part("super", "flow", "flowSuper", 6)];
-    const [top, , bottom] = widths(draw(parts));
+    const [top] = widths(renderToStaticMarkup(<svg>{partPiece(parts[1])!.node}</svg>));
+    const [bottom] = widths(renderToStaticMarkup(<svg>{partPiece(parts[0])!.node}</svg>));
     expect(top).toBe(bottom);
     expect(mixedFrames(parts.map((p) => p.asset))).toEqual([]);
     expect(mixedFrames([{ kind: "box", frames: 10 }, { kind: "flowSuper", frames: 6 }])).toEqual([8, 10]);

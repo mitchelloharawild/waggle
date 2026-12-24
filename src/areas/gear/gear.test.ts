@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_HIVE_TYPES } from "@/lib/hive/defaults";
 import { EMPTY_HIVE, hiveEventSchema } from "@/lib/hive/events";
 import { currentQueen } from "@/lib/hive/lineage";
-import { SNAPSHOT_VERSION, type HiveTypeRow, type Snapshot } from "@/lib/hive/types";
+import { SNAPSHOT_VERSION, type AssetKind, type HiveTypeRow, type Snapshot } from "@/lib/hive/types";
 import { excluderAsset, nextAboveExcluder, previewEvents, stackParts, stillApplying, toEvents, type Change } from "./changes";
 import { drawnHive, inStackOrder, newPart, placeInStack, spareParts, startingParts, startingSize, type Picked } from "./parts";
 import { draftToQueen, emptyQueen, queenToDraft } from "./queens";
@@ -37,13 +37,13 @@ function apply(data: Snapshot, at: string, ...changes: Change[]): Snapshot {
   return result.data;
 }
 
-function start(data: Snapshot, id: string, key: string, at = T0): Snapshot {
-  const parts = startingParts(data.hive.assets, type(key), startingSize(type(key).drawing));
+function start(data: Snapshot, id: string, key: string, kinds?: AssetKind[], at = T0): Snapshot {
+  const parts = startingParts(data.hive.assets, type(key), startingSize(type(key).drawing), [], kinds);
   const queen = draftToQueen(data.hive, { ...emptyQueen(`${id}-queen`, "bought"), line: `${id} line` }, { colony: { id, name: id }, at, timezone: "UTC" });
   return apply(data, at, { type: "colony.started", colonyId: id, data: { colony: { id, name: id, typeId: key }, parts, queen } });
 }
 const codes = (data: Snapshot, colonyId: string) => stackParts(data.hive, colonyId).map((p) => p.asset.code);
-const two = start(start(empty, "a", "nuc"), "b", "langstroth");
+const two = start(start(empty, "a", "nuc", ["base", "box", "lid"]), "b", "langstroth");
 
 describe("starting a hive", () => {
   it("numbers its parts in order and stacks them", () => {
@@ -57,7 +57,7 @@ describe("starting a hive", () => {
     const data = start(empty, "x", key);
     const { parts } = drawnHive(data, "x");
     expect(parts.every((p) => p.drawing === key)).toBe(true);
-    expect(parts.length).toBe(key === "flow" ? 4 : 3);
+    expect(parts.length).toBe(key === "flow" ? 4 : key === "nuc" ? 1 : 3);
   });
 
   it("keeps a chosen part instead of making one", () => {
@@ -103,7 +103,7 @@ describe("moving gear", () => {
   });
 
   it("sorts a base first and a lid last", () => {
-    const parts = startingParts([], type("nuc"), startingSize("nuc"));
+    const parts = startingParts([], type("langstroth"), startingSize("langstroth"));
     expect(inStackOrder([], [parts[2], parts[1], parts[0]])).toEqual(parts);
   });
 });

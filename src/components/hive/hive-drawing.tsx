@@ -181,11 +181,55 @@ function base(part: DrawnPart, above: number): Piece {
   };
 }
 
-/** The pieces of a hive from the top down. `parts` count up from the bottom; the excluder sits under one of them. */
+/** Boxes that already show where the bees go in. */
+const OWN_ENTRANCE: ReadonlySet<DrawingName> = new Set(["topbar", "sugarbag"]);
+
+/** A box with its own closed top, floor or both, for a hive without a separate lid or base. */
+function enclosed(part: DrawnPart, piece: Piece, top: boolean, floor: boolean): Piece {
+  const above = top ? 6 : 0;
+  const below = floor && !OWN_ENTRANCE.has(part.drawing) ? 8 : 0;
+  if (!above && !below) return piece;
+  // A top bar hive is drawn narrower than its lid.
+  const width = part.drawing === "topbar" ? 112 : widthOf(part);
+  const x = 70 - width / 2;
+  const bottom = above + piece.height;
+  const entrance = width * 0.236;
+  return {
+    id: piece.id,
+    height: bottom + below,
+    node: (
+      <>
+        <g transform={`translate(0 ${above})`}>{piece.node}</g>
+        {above > 0 && <rect x={x} y={0} width={width} height={above} rx={1} fill="var(--drawing-lid)" {...line} />}
+        {below > 0 && (
+          <>
+            <rect x={x} y={bottom} width={width} height={below} rx={1} fill="var(--drawing-box)" {...line} />
+            <line x1={70 - entrance} x2={70 + entrance} y1={bottom + 4} y2={bottom + 4} stroke="var(--drawing-line)" strokeWidth={4} />
+          </>
+        )}
+      </>
+    ),
+  };
+}
+
+/** One part by itself, or null for a part that is not drawn. */
+export function partPiece(part: DrawnPart): Piece | null {
+  if (part.asset.kind === "other") return null;
+  if (part.asset.kind === "lid") return lid(part, 102);
+  return part.asset.kind === "base" ? base(part, 102) : box(part, 1);
+}
+
+/**
+ * The pieces of a hive from the top down. `parts` count up from the bottom; the
+ * excluder sits under one of them. A hive with no base or lid recorded has them
+ * built in, so its bottom or top box is drawn with them.
+ */
 export function hivePieces(parts: DrawnPart[], excluderBelow: string | null = null, scale = 1): Piece[] {
   const boxes = parts.filter((p) => p.asset.kind !== "base" && p.asset.kind !== "lid" && p.asset.kind !== "other");
   const widest = boxes.length ? widthOf(boxes[0]) : 102;
   const top = boxes.length ? widthOf(boxes[boxes.length - 1]) : 102;
+  const hasBase = parts.some((p) => p.asset.kind === "base");
+  const hasLid = parts.some((p) => p.asset.kind === "lid");
   const out: Piece[] = [];
   for (const part of parts) {
     if (part.id === excluderBelow) {
@@ -194,7 +238,7 @@ export function hivePieces(parts: DrawnPart[], excluderBelow: string | null = nu
     }
     if (part.asset.kind === "lid") out.push(lid(part, top));
     else if (part.asset.kind === "base") out.push(base(part, widest));
-    else if (part.asset.kind !== "other") out.push(box(part, scale));
+    else if (part.asset.kind !== "other") out.push(enclosed(part, box(part, scale), !hasLid && part === boxes.at(-1), !hasBase && part === boxes[0]));
   }
   return out.reverse();
 }
