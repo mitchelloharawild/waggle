@@ -1,6 +1,7 @@
 /** Area C: colony list, sites, timing, questions and settings. */
 import type { AppRoute } from "@/components/app/routes";
 import {
+  AccessSettingsScreen,
   ActivityScreen,
   CreateGroupScreen,
   DataSettingsScreen,
@@ -38,6 +39,7 @@ export const manageRoutes: AppRoute[] = [
   { path: "members", screen: MembersScreen },
   { path: "settings", screen: SettingsScreen },
   { path: "settings/group", screen: GroupSettingsScreen },
+  { path: "settings/access", screen: AccessSettingsScreen },
   { path: "settings/share", screen: ShareSettingsScreen },
   { path: "settings/notifications", screen: NotificationSettingsScreen },
   { path: "settings/data", screen: DataSettingsScreen },

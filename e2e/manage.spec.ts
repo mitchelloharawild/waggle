@@ -121,11 +121,33 @@ test("reaches queens from their colony, and tags and hive types from the equipme
 test("opens every page of the settings", async ({ page }) => {
   await join(page, await seedGroup());
   await page.getByRole("link", { name: "Settings" }).click();
-  for (const name of ["Members", "Share group", "Activity", "Questions", "Notifications", "Name and access", "Integrations", "Export or delete", "Move or back up"]) {
+  for (const name of ["Members", "Share group", "Activity", "Questions", "Notifications", "Name and labels", "Access", "Integrations", "Export or delete", "Move or back up"]) {
     await page.getByRole("link", { name: new RegExp(`^${name}`) }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
     await page.getByRole("link", { name: "Settings", exact: true }).click();
   }
+});
+
+test("joining by tag is saved on its own page and keeps the label details", async ({ page }) => {
+  const seeded = await seedGroup();
+  await join(page, seeded);
+  await page.goto(`/groups/${seeded.groupId}/settings/group`);
+  await page.getByLabel("Phone number").fill("0400 000 000");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Settings saved")).toBeVisible();
+  await expect(page.getByRole("switch")).toHaveCount(0);
+  await page.goto(`/groups/${seeded.groupId}/settings/access`);
+  const joinByTag = page.getByRole("switch", { name: "Join by scanning a tag" });
+  const before = await joinByTag.isChecked();
+  await joinByTag.click();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Settings saved")).toBeVisible();
+  await page.reload();
+  await expect(joinByTag).toBeChecked({ checked: !before });
+  await expect(page.getByRole("heading", { name: "Settings PIN" })).toBeVisible();
+  await page.screenshot({ path: "test-results/screens/access-settings.png", fullPage: true });
+  await page.goto(`/groups/${seeded.groupId}/settings/group`);
+  await expect(page.getByLabel("Phone number")).toHaveValue("0400 000 000");
 });
 
 test("an archived site can still be opened from the settings", async ({ page }) => {

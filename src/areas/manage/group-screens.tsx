@@ -8,7 +8,7 @@ import { CreateGroupForm } from "@/components/group/create-group-form";
 import { useGroupId } from "@/components/group/group-context";
 import { HomeView } from "@/components/group/home-view";
 import { MembersView } from "@/components/group/members-view";
-import { DataSettings, DeviceSettings, GroupSettings, NotificationSettings, SettingsView, ShareSettings } from "@/components/group/settings-view";
+import { AccessSettings, DataSettings, DeviceSettings, GroupSettings, NotificationSettings, SettingsView, ShareSettings } from "@/components/group/settings-view";
 import { Screen } from "@/components/hive/screen";
 import { hiveStore } from "@/lib/client/hive-store";
 import { useLocalGroups } from "@/lib/client/local-groups";
@@ -99,6 +99,15 @@ export function GroupSettingsScreen() {
   return (
     <GroupPage title={t("details")}>
       <GroupSettings />
+    </GroupPage>
+  );
+}
+
+export function AccessSettingsScreen() {
+  const t = useTranslations("group.settings");
+  return (
+    <GroupPage title={t("access")}>
+      <AccessSettings />
     </GroupPage>
   );
 }

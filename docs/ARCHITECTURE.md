@@ -134,7 +134,7 @@ Each area owns a folder, a router and a message file:
 | `timing`, `timing/:siteId` | manage | When to inspect, and its settings |
 | `sites/new`, `sites/:siteId`, `questions`, `questions/new`, `questions/:questionId`, `types` | manage | Sites, questions and hive types |
 | `members`, `settings`, `integrations`, `activity` | manage | The group |
-| `settings/group`, `settings/share`, `settings/notifications`, `settings/data`, `settings/device` | manage | One group of settings each |
+| `settings/group`, `settings/access`, `settings/share`, `settings/notifications`, `settings/data`, `settings/device` | manage | One group of settings each |
 | `start` | gear | First run: a site, a colony, its first inspection |
 | `colonies/new` | gear | New colony (`?asset=` starts it in a box, `?site=` chooses the site) |
 | `colonies/:colonyId` | inspect | Colony (`?scanned=` names the scanned asset) |

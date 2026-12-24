@@ -113,6 +113,7 @@ export function SettingsView() {
       title: t("general"),
       rows: [
         { href: `${root}/settings/group`, label: t("details"), hint: t("detailsRow") },
+        { href: `${root}/settings/access`, label: t("access"), hint: t("accessRow") },
         { href: `${root}/integrations`, label: t("integrations"), hint: t("integrationsRow") },
         { href: `${root}/settings/data`, label: t("data") },
       ],
@@ -150,13 +151,49 @@ function usePin() {
   return { pin, setPin, locked: group.hasSettingsPin && pin === null, onPinRejected: () => setPin(null) };
 }
 
+/** Save changes to the group, and say how it went. */
+function useSaveGroup(pin: string | null, onPinRejected: () => void) {
+  const t = useTranslations("group.settings");
+  const trpc = useTRPC();
+  const { store } = useHive();
+  const group = useGroup();
+  const actor = useActor();
+  const errorMessage = useErrorMessage();
+  const update = useMutation(trpc.groups.update.mutationOptions());
+  type Patch = Parameters<typeof update.mutateAsync>[0]["patch"];
+  async function save(patch: Patch) {
+    try {
+      await update.mutateAsync({ groupId: group.id, pin, actor: actor(), patch });
+      await store.refresh();
+      toast.success(t("saved"));
+    } catch (err) {
+      const reason = errorReason(err);
+      if (reason === "PIN_INVALID" || reason === "PIN_REQUIRED") onPinRejected();
+      toast.error(errorMessage(err));
+    }
+  }
+  return { save, saving: update.isPending };
+}
+
 export function GroupSettings() {
   const group = useGroup();
   const { pin, setPin, locked, onPinRejected } = usePin();
   return (
     <div className="flex flex-col gap-4">
       {locked && <UnlockCard onUnlock={setPin} />}
-      <GeneralSettings key={`${group.name}|${group.timezone}|${group.joinFromTag}|${group.contactPhone}|${group.registration}`} pin={pin} locked={locked} onPinRejected={onPinRejected} />
+      <GeneralSettings key={`${group.name}|${group.timezone}|${group.contactPhone}|${group.registration}`} pin={pin} locked={locked} onPinRejected={onPinRejected} />
+    </div>
+  );
+}
+
+/** Who can get in, and who can change the settings. */
+export function AccessSettings() {
+  const group = useGroup();
+  const { pin, setPin, locked, onPinRejected } = usePin();
+  return (
+    <div className="flex flex-col gap-4">
+      {locked && <UnlockCard onUnlock={setPin} />}
+      <TagSettings key={`${group.joinFromTag}`} pin={pin} locked={locked} onPinRejected={onPinRejected} />
       <PinSettings pin={pin} locked={locked} onPinChange={setPin} />
     </div>
   );
@@ -235,48 +272,23 @@ function GeneralSettings({
   onPinRejected: () => void;
 }) {
   const t = useTranslations("group.settings");
-  const trpc = useTRPC();
-  const { store } = useHive();
   const group = useGroup();
-  const actor = useActor();
-  const errorMessage = useErrorMessage();
+  const { save, saving } = useSaveGroup(pin, onPinRejected);
   const [f, setF] = useState({
     name: group.name,
     timezone: group.timezone,
-    joinFromTag: group.joinFromTag,
     contactPhone: group.contactPhone ?? "",
     registration: group.registration ?? "",
   });
-  const update = useMutation(trpc.groups.update.mutationOptions());
   const dirty =
     f.name.trim() !== group.name ||
     f.timezone !== group.timezone ||
-    f.joinFromTag !== group.joinFromTag ||
     f.contactPhone.trim() !== (group.contactPhone ?? "") ||
     f.registration.trim() !== (group.registration ?? "");
 
-  async function submit(e: React.FormEvent) {
+  function submit(e: React.FormEvent) {
     e.preventDefault();
-    try {
-      await update.mutateAsync({
-        groupId: group.id,
-        pin,
-        actor: actor(),
-        patch: {
-          name: f.name.trim(),
-          timezone: f.timezone,
-          joinFromTag: f.joinFromTag,
-          contactPhone: f.contactPhone,
-          registration: f.registration,
-        },
-      });
-      await store.refresh();
-      toast.success(t("saved"));
-    } catch (err) {
-      const reason = errorReason(err);
-      if (reason === "PIN_INVALID" || reason === "PIN_REQUIRED") onPinRejected();
-      toast.error(errorMessage(err));
-    }
+    void save({ name: f.name.trim(), timezone: f.timezone, contactPhone: f.contactPhone, registration: f.registration });
   }
 
   return (
@@ -329,26 +341,51 @@ function GeneralSettings({
               {t("labelsHint")}
             </p>
           </div>
-        </Section>
-        <Section title={t("tagsSection")}>
-          <label className="flex items-start justify-between gap-4">
-            <span className="flex flex-col gap-0.5">
-              <span className="text-sm font-medium">{t("joinFromTag")}</span>
-              <span className="text-xs text-muted-foreground">{t("joinFromTagHint")}</span>
-            </span>
-            <Switch
-              checked={f.joinFromTag}
-              onCheckedChange={(joinFromTag) => setF({ ...f, joinFromTag })}
-              disabled={locked}
-            />
-          </label>
-          <Button type="submit" size="lg" className="h-11" disabled={locked || !dirty || update.isPending}>
-            {update.isPending && <Loader2Icon className="animate-spin" />}
+          <Button type="submit" size="lg" className="h-11" disabled={locked || !dirty || saving}>
+            {saving && <Loader2Icon className="animate-spin" />}
             {t("save")}
           </Button>
         </Section>
       </fieldset>
     </form>
+  );
+}
+
+function TagSettings({
+  pin,
+  locked,
+  onPinRejected,
+}: {
+  pin: string | null;
+  locked: boolean;
+  onPinRejected: () => void;
+}) {
+  const t = useTranslations("group.settings");
+  const group = useGroup();
+  const { save, saving } = useSaveGroup(pin, onPinRejected);
+  const [joinFromTag, setJoinFromTag] = useState(group.joinFromTag);
+  return (
+    <Section title={t("tagsSection")}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save({ joinFromTag });
+        }}
+        className="flex flex-col gap-4"
+      >
+        <label className="flex items-start justify-between gap-4">
+          <span className="flex flex-col gap-0.5">
+            <span className="text-sm font-medium">{t("joinFromTag")}</span>
+            <span className="text-xs text-muted-foreground">{t("joinFromTagHint")}</span>
+          </span>
+          <Switch checked={joinFromTag} onCheckedChange={setJoinFromTag} disabled={locked} />
+        </label>
+        <Button type="submit" size="lg" className="h-11" disabled={locked || joinFromTag === group.joinFromTag || saving}>
+          {saving && <Loader2Icon className="animate-spin" />}
+          {t("save")}
+        </Button>
+      </form>
+    </Section>
   );
 }
 
