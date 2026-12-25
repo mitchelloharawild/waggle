@@ -7,6 +7,7 @@ import { useNow, useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { navigate } from "@/components/app/navigation";
+import { useChanged, useUnsaved } from "@/components/app/unsaved";
 import { LastTimeKey } from "@/components/hive/answer-row";
 import { action, Card, LoadingScreen, MessageScreen, Screen } from "@/components/hive/screen";
 import { Input } from "@/components/ui/input";
@@ -35,7 +36,7 @@ export function EditScreen({ params }: { params: Record<string, string> }) {
 function EditForm({ inspection }: { inspection: InspectionView }) {
   const t = useTranslations("inspect.edit");
   const form = useTranslations("inspect.form");
-  const { data, store } = useHive();
+  const { data, store: hive } = useHive();
   const trpc = useTRPC();
   const client = useQueryClient();
   const now = useNow();
@@ -57,8 +58,8 @@ function EditForm({ inspection }: { inspection: InspectionView }) {
   const at = time === before ? new Date(inspection.inspectedAt) : fromLocalInput(time, timezone);
   const timeOk = at !== null && (time === before || acceptableTime(at, now));
 
-  async function save() {
-    if (!at || !timeOk || saved.current) return;
+  async function store(): Promise<boolean> {
+    if (!at || !timeOk || saved.current) return false;
     saved.current = true;
     setSaving(true);
     const patch: InspectionPatch = {
@@ -69,17 +70,21 @@ function EditForm({ inspection }: { inspection: InspectionView }) {
       ...(note.trim() === (inspection.nextNote ?? "") ? {} : { nextNote: note.trim() || null }),
     };
     try {
-      await store.submit([{ groupId, actor: getActor(groupId), kind: "inspection.update", input: patch }]);
+      await hive.submit([{ groupId, actor: getActor(groupId), kind: "inspection.update", input: patch }]);
     } catch {
       saved.current = false;
       setSaving(false);
       toast.error(form("notStored"));
-      return;
+      return false;
     }
     client.setQueryData(trpc.inspections.get.queryKey({ groupId, inspectionId: inspection.id }), (old) => old && withPatch(old, patch, data.questions));
     toast.success(t("done"));
-    navigate(back, { replace: true });
+    return true;
   }
+  async function save() {
+    if (await store()) navigate(back, { replace: true });
+  }
+  useUnsaved(useChanged([answers.touched, note, time]) && !saving, timeOk ? store : null);
 
   return (
     <Screen title={t("title", { name: colony?.name ?? "" })} link={{ href: back, label: form("close") }}>
