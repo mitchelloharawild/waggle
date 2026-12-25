@@ -7,6 +7,15 @@
     "noCopyHint": "This group has not been opened on this phone with reception yet. Open it once online, and it works offline after that.",
     "retry": "Try again"
   },
+  "unsaved": {
+    "title": "Save your changes?",
+    "body": "You have changes here that are not saved.",
+    "blockedTitle": "Leave without saving?",
+    "blockedBody": "Your changes cannot be saved yet. Something is missing or needs correcting, or there is no reception.",
+    "save": "Save changes",
+    "discard": "Leave without saving",
+    "stay": "Keep editing"
+  },
   "answers": {
     "key": "Last time",
     "keyHint": "Tap to confirm, or pick another answer",

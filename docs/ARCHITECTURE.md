@@ -116,6 +116,10 @@ screen in the browser.
   `colonies/:colonyId`; the screen gets the parameters as props.
 - Link with `AppLink` and move with `navigate()` from
   `src/components/app/navigation.tsx`. `next/link` would ask the server.
+- A form calls `useUnsaved(dirty, save)` from `src/components/app/unsaved.tsx`.
+  Links and the back button then ask before its changes are lost. A button that
+  closes it goes through `leave()`. `navigate()` never asks, so it is for after
+  saving. A new inspection needs none of this, as its draft is always stored.
 - `useHive()` gives `data` (the snapshot with waiting changes applied), and
   `store.submit(items)`, `store.sync()`.
 

@@ -17,10 +17,20 @@ import { action, LoadingScreen, MessageScreen } from "@/components/hive/screen";
 import { HiveContext, useHiveStore, hiveStore } from "@/lib/client/hive-store";
 import { useLocation } from "./navigation";
 import { matchRoute, type AppRoute } from "./routes";
+import { LeaveDialog } from "./unsaved";
 
 const ROUTES: AppRoute[] = [...inspectRoutes, ...gearRoutes, ...manageRoutes, ...tagsRoutes];
 
 export function HiveApp() {
+  return (
+    <>
+      <CurrentScreen />
+      <LeaveDialog />
+    </>
+  );
+}
+
+function CurrentScreen() {
   const location = useLocation();
   const t = useTranslations("hive.app");
   if (!location) return <LoadingScreen />;

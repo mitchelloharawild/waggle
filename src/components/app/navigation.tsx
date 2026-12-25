@@ -6,33 +6,18 @@
  */
 import { useSyncExternalStore } from "react";
 import { isAppPath } from "@/lib/app-path";
+import { CHANGED, currentHref, leave, navigate } from "./history";
 
-export const CHANGED = "beekeep:navigate";
-
-/** Go to another screen of the app. */
-export function navigate(href: string, opts: { replace?: boolean } = {}): void {
-  if (opts.replace) window.history.replaceState(null, "", href);
-  else window.history.pushState(null, "", href);
-  window.scrollTo(0, 0);
-  window.dispatchEvent(new Event(CHANGED));
-}
+export { CHANGED, navigate };
 
 function subscribe(listener: () => void) {
   window.addEventListener(CHANGED, listener);
-  window.addEventListener("popstate", listener);
-  return () => {
-    window.removeEventListener(CHANGED, listener);
-    window.removeEventListener("popstate", listener);
-  };
+  return () => window.removeEventListener(CHANGED, listener);
 }
 
 /** The current path and query, or null before the browser takes over. */
 export function useLocation(): URL | null {
-  const href = useSyncExternalStore<string | null>(
-    subscribe,
-    () => window.location.href,
-    () => null,
-  );
+  const href = useSyncExternalStore<string | null>(subscribe, currentHref, () => null);
   return href ? new URL(href) : null;
 }
 
@@ -47,7 +32,7 @@ export function AppLink({ href, onClick, ...props }: React.ComponentProps<"a"> &
         const url = new URL(href, window.location.href);
         if (url.origin !== window.location.origin || !isAppPath(url.pathname)) return;
         e.preventDefault();
-        navigate(url.pathname + url.search + url.hash);
+        leave(() => navigate(url.pathname + url.search + url.hash));
       }}
       {...props}
     />
