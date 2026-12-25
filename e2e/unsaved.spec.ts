@@ -86,6 +86,19 @@ test("saving a hive with its own button asks nothing, and closing the page does"
   await expect(question(page)).toHaveCount(0);
 });
 
+test("asks in the settings, and saves there before moving on", async ({ page }) => {
+  await join(page, await seedGroup());
+  await page.getByRole("link", { name: "Settings" }).click();
+  const row = page.getByRole("link", { name: /^Name and labels/ });
+  await row.click();
+  await page.getByLabel("Name", { exact: true }).fill("Our bees");
+  await page.getByRole("link", { name: "Settings" }).click();
+  await answer(page, "Save changes");
+  await expect(heading(page)).toHaveText("Settings");
+  await row.click();
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Our bees");
+});
+
 test("asks before a queen being edited is closed", async ({ page }) => {
   await join(page, await seedGroup());
   await page.getByRole("listitem").getByRole("link", { name: "Banksia" }).first().click();

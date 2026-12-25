@@ -16,6 +16,7 @@ import {
   UploadIcon,
 } from "lucide-react";
 import { AppLink, navigate } from "@/components/app/navigation";
+import { useUnsaved } from "@/components/app/unsaved";
 import { useTranslations } from "next-intl";
 import { Suspense, use, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -151,7 +152,7 @@ function usePin() {
   return { pin, setPin, locked: group.hasSettingsPin && pin === null, onPinRejected: () => setPin(null) };
 }
 
-/** Save changes to the group, and say how it went. */
+/** Save changes to the group, and say how it went. Resolves to whether it worked. */
 function useSaveGroup(pin: string | null, onPinRejected: () => void) {
   const t = useTranslations("group.settings");
   const trpc = useTRPC();
@@ -161,15 +162,17 @@ function useSaveGroup(pin: string | null, onPinRejected: () => void) {
   const errorMessage = useErrorMessage();
   const update = useMutation(trpc.groups.update.mutationOptions());
   type Patch = Parameters<typeof update.mutateAsync>[0]["patch"];
-  async function save(patch: Patch) {
+  async function save(patch: Patch): Promise<boolean> {
     try {
       await update.mutateAsync({ groupId: group.id, pin, actor: actor(), patch });
       await store.refresh();
       toast.success(t("saved"));
+      return true;
     } catch (err) {
       const reason = errorReason(err);
       if (reason === "PIN_INVALID" || reason === "PIN_REQUIRED") onPinRejected();
       toast.error(errorMessage(err));
+      return false;
     }
   }
   return { save, saving: update.isPending };
@@ -286,9 +289,12 @@ function GeneralSettings({
     f.contactPhone.trim() !== (group.contactPhone ?? "") ||
     f.registration.trim() !== (group.registration ?? "");
 
+  const store = () => save({ name: f.name.trim(), timezone: f.timezone, contactPhone: f.contactPhone, registration: f.registration });
+  useUnsaved(dirty && !saving, !locked && f.name.trim() ? store : null);
+
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    void save({ name: f.name.trim(), timezone: f.timezone, contactPhone: f.contactPhone, registration: f.registration });
+    void store();
   }
 
   return (
@@ -364,12 +370,15 @@ function TagSettings({
   const group = useGroup();
   const { save, saving } = useSaveGroup(pin, onPinRejected);
   const [joinFromTag, setJoinFromTag] = useState(group.joinFromTag);
+  const dirty = joinFromTag !== group.joinFromTag;
+  const store = () => save({ joinFromTag });
+  useUnsaved(dirty && !saving, locked ? null : store);
   return (
     <Section title={t("tagsSection")}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          void save({ joinFromTag });
+          void store();
         }}
         className="flex flex-col gap-4"
       >
@@ -380,7 +389,7 @@ function TagSettings({
           </span>
           <Switch checked={joinFromTag} onCheckedChange={setJoinFromTag} disabled={locked} />
         </label>
-        <Button type="submit" size="lg" className="h-11" disabled={locked || joinFromTag === group.joinFromTag || saving}>
+        <Button type="submit" size="lg" className="h-11" disabled={locked || !dirty || saving}>
           {saving && <Loader2Icon className="animate-spin" />}
           {t("save")}
         </Button>
@@ -410,7 +419,7 @@ function PinSettings({
   const mismatch = confirm.length > 0 && next !== confirm;
   const validNew = /^\d{4,8}$/.test(next) && next === confirm;
 
-  async function save(newPin: string | null) {
+  async function save(newPin: string | null): Promise<boolean> {
     try {
       await setPinM.mutateAsync({ groupId: group.id, currentPin: pin, newPin, actor: actor() });
       await store.refresh();
@@ -418,10 +427,13 @@ function PinSettings({
       setNext("");
       setConfirm("");
       toast.success(newPin ? t("pinSaved") : t("pinCleared"));
+      return true;
     } catch (err) {
       toast.error(errorMessage(err));
+      return false;
     }
   }
+  useUnsaved(Boolean(next || confirm) && !setPinM.isPending, !locked && validNew ? () => save(next) : null);
 
   const digits = (v: string) => v.replace(/\D/g, "").slice(0, 8);
 
