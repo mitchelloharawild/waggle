@@ -82,6 +82,7 @@
   },
   "types": {
     "nuc": "{frames} frame",
+    "mating": "{frames} small frames",
     "langstroth": "{frames} frame",
     "flow": "Flow super on a deep",
     "warre": "Small square boxes",

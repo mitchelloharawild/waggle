@@ -15,7 +15,7 @@ export type PartInfo = Pick<AssetRow, "id" | "code" | "kind" | "typeId" | "frame
 export const BOX_KINDS: AssetKind[] = ["box", "flowSuper"];
 
 /** Hives whose boxes come in named depths. */
-const WITH_DEPTH: ReadonlySet<HiveDrawing> = new Set(["nuc", "langstroth", "flow", "long", "custom"]);
+const WITH_DEPTH: ReadonlySet<HiveDrawing> = new Set(["nuc", "mating", "langstroth", "flow", "long", "custom"]);
 
 export interface Size {
   frames: number | null;
@@ -24,7 +24,7 @@ export interface Size {
 
 /** Which measurements a hive type has, and what they start at. */
 export function startingSize(drawing: HiveDrawing): Size {
-  return { frames: DEFAULT_FRAMES[drawing] || null, depth: WITH_DEPTH.has(drawing) ? "deep" : null };
+  return { frames: DEFAULT_FRAMES[drawing] || null, depth: WITH_DEPTH.has(drawing) ? (drawing === "mating" ? "custom" : "deep") : null };
 }
 
 /** The frames and depth to store for a new part. */
@@ -46,7 +46,7 @@ export function newPart(assets: Pick<AssetRow, "code">[], waiting: Picked[], kin
 }
 
 /** Whether hives of this type usually have their base and lid built in. Separate ones can still be added. */
-export const hasBuiltInEnds = (drawing: HiveDrawing) => drawing === "nuc";
+export const hasBuiltInEnds = (drawing: HiveDrawing) => drawing === "nuc" || drawing === "mating";
 
 function startingKinds(drawing: HiveDrawing): AssetKind[] {
   if (hasBuiltInEnds(drawing)) return ["box"];

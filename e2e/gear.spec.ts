@@ -290,7 +290,7 @@ test("the hive picker draws every built-in type", async ({ page }, info) => {
   await join(page, seeded);
   await open(page, seeded, "colonies/new");
   const picker = page.getByRole("region", { name: "Choose a hive" });
-  for (const name of ["Nuc", "Langstroth", "Flow", "Warré", "Top bar", "Long hive", "Sugarbag", "Custom"]) {
+  for (const name of ["Nuc", "Mating nuc", "Langstroth", "Flow", "Warré", "Top bar", "Long hive", "Sugarbag", "Custom"]) {
     await expect(picker.getByRole("button", { name: new RegExp(`^${name}`) }).first().locator("svg")).toBeVisible();
   }
   await picker.screenshot({ path: info.outputPath("hive-types.png") });

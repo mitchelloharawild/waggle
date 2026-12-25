@@ -6,7 +6,7 @@ import type { PhotoRow } from "@/lib/photos";
 import type { AnswerState } from "./answers";
 import type { GoodDay, Stage, WeatherDay } from "./schedule";
 
-export const HIVE_DRAWINGS = ["nuc", "langstroth", "flow", "warre", "topbar", "long", "sugarbag", "custom"] as const;
+export const HIVE_DRAWINGS = ["nuc", "mating", "langstroth", "flow", "warre", "topbar", "long", "sugarbag", "custom"] as const;
 export type HiveDrawing = (typeof HIVE_DRAWINGS)[number];
 
 export const ASSET_KINDS = ["box", "base", "lid", "flowSuper", "other"] as const;

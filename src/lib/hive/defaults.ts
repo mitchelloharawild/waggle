@@ -3,6 +3,7 @@ import type { Flag, HiveDrawing, Prefill, QuestionKind, QuestionOption } from ".
 
 export const DEFAULT_HIVE_TYPES: { key: string; name: string; drawing: HiveDrawing; stingless?: boolean }[] = [
   { key: "nuc", name: "Nuc", drawing: "nuc" },
+  { key: "mating", name: "Mating nuc", drawing: "mating" },
   { key: "langstroth", name: "Langstroth", drawing: "langstroth" },
   { key: "flow", name: "Flow", drawing: "flow" },
   { key: "warre", name: "Warré", drawing: "warre" },

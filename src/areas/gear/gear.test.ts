@@ -57,7 +57,7 @@ describe("starting a hive", () => {
     const data = start(empty, "x", key);
     const { parts } = drawnHive(data, "x");
     expect(parts.every((p) => p.drawing === key)).toBe(true);
-    expect(parts.length).toBe(key === "flow" ? 4 : key === "nuc" ? 1 : 3);
+    expect(parts.length).toBe(key === "flow" ? 4 : key === "nuc" || key === "mating" ? 1 : 3);
   });
 
   it("keeps a chosen part instead of making one", () => {

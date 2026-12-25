@@ -23,7 +23,7 @@ export interface Piece {
 }
 
 const DEPTH: Record<Depth, number> = { deep: 58, medium: 48, ideal: 42, shallow: 36, custom: 48 };
-export const DEFAULT_FRAMES: Record<DrawingName, number> = { nuc: 5, langstroth: 8, flow: 8, warre: 0, topbar: 9, long: 10, sugarbag: 0, custom: 8 };
+export const DEFAULT_FRAMES: Record<DrawingName, number> = { nuc: 5, mating: 3, langstroth: 8, flow: 8, warre: 0, topbar: 9, long: 10, sugarbag: 0, custom: 8 };
 const line = { stroke: "var(--drawing-line)", strokeWidth: 2 } as const;
 const thin = { stroke: "var(--drawing-line)", strokeWidth: 1.5 } as const;
 
