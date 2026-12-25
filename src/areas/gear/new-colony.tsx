@@ -5,6 +5,7 @@ import { nanoid } from "nanoid";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { AppLink, navigate, useLocation } from "@/components/app/navigation";
+import { useChanged, useUnsaved } from "@/components/app/unsaved";
 import { action, Card, Screen } from "@/components/hive/screen";
 import { FIRST_COLONY_DAY } from "@/lib/hive/events";
 import type { AssetRow, Snapshot } from "@/lib/hive/types";
@@ -38,6 +39,8 @@ export function NewColonyForm({ data, save, busy, siteId, asset, onSaved }: { da
   ];
   const missing = colonyMissing(data, draft) ?? (queenDraft && !stingless ? queenMissing(queenDraft) : null) ?? (wrongDay(when) ? t("dayWrong") : null);
   const { problem } = previewEvents(data, missing ? [] : toEvents(changes, when.at));
+  const store = () => save(changes, when.atSave());
+  useUnsaved(useChanged([draft, queenDraft, when.day]) && !busy, missing || problem ? null : store);
   return (
     <>
       <ColonyFields data={data} value={draft} onChange={setDraft} />
@@ -82,7 +85,7 @@ export function NewColonyForm({ data, save, busy, siteId, asset, onSaved }: { da
         problem={problem}
         busy={busy}
         onSave={async () => {
-          if (await save(changes, when.atSave())) onSaved(draft.id);
+          if (await store()) onSaved(draft.id);
         }}
       />
     </>

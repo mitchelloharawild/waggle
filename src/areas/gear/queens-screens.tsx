@@ -6,6 +6,7 @@ import { nanoid } from "nanoid";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { AppLink, navigate } from "@/components/app/navigation";
+import { leave, useChanged, useUnsaved } from "@/components/app/unsaved";
 import { Photos } from "@/components/hive/photos";
 import { action, Card, MessageScreen, Screen } from "@/components/hive/screen";
 import { useHive } from "@/lib/client/hive-store";
@@ -89,6 +90,9 @@ export function NewQueenScreen() {
   const arriving = { colony: null, at: when.at, timezone: data.group.timezone };
   const changes: Change[] = [{ type: "queen.recorded", data: { queen: draftToQueen(data.hive, draft, arriving) } }];
   const { problem } = previewEvents(data, toEvents(changes, when.at));
+  const missing = queenMissing(draft) ?? (wrongDay(when) ? t("dayWrong") : null);
+  const store = () => save(changes, when.atSave());
+  useUnsaved(useChanged([draft, when.day]) && !busy, missing || problem ? null : store);
   return (
     <Screen title={t("newTitle")} link={{ href: `${base}/queens`, label: t("cancel") }} detail={t("newDetail")}>
       <Card>
@@ -108,11 +112,11 @@ export function NewQueenScreen() {
       </Card>
       <SaveButton
         label={t("save")}
-        missing={queenMissing(draft) ?? (wrongDay(when) ? t("dayWrong") : null)}
+        missing={missing}
         problem={problem}
         busy={busy}
         onSave={async () => {
-          if (await save(changes, when.atSave())) navigate(`${base}/queens/${draft.id}`);
+          if (await store()) navigate(`${base}/queens/${draft.id}`);
         }}
       />
     </Screen>
@@ -149,11 +153,13 @@ export function QueenScreen({ params: { queenId } }: { params: Record<string, st
     [q("matingNote"), queen.matingNote],
   ];
   const record = async (change: Change) => {
-    if (await save([change], new Date().toISOString())) {
+    const saved = await save([change], new Date().toISOString());
+    if (saved) {
       setEditing(false);
       setEnding(false);
     }
     settle();
+    return saved;
   };
   const family = [
     ...mothers.map((m, i) => ({ queen: m, depth: i })),
@@ -181,7 +187,7 @@ export function QueenScreen({ params: { queenId } }: { params: Record<string, st
         {daughters.length === 0 && <p className="text-sm text-muted-foreground">{t("noDaughters")}</p>}
       </Card>
       {editing ? (
-        <EditQueen queen={queen} busy={busy} onSave={record} onCancel={() => setEditing(false)} />
+        <EditQueen queen={queen} busy={busy} onSave={record} onCancel={() => leave(() => setEditing(false))} />
       ) : (
         <Card title={t("record")}>
           <dl className="flex flex-col gap-2">
@@ -212,7 +218,7 @@ export function QueenScreen({ params: { queenId } }: { params: Record<string, st
         (ending ? (
           <Card title={t("endTitle", { name: queen.name })}>
             <p>{t("endHint")}</p>
-            <button type="button" disabled={busy} className={action()} onClick={() => record({ type: "queen.ended", colonyId: leads ? colony!.id : null, data: { queenId: queen.id } })}>
+            <button type="button" disabled={busy} className={action()} onClick={() => leave(() => void record({ type: "queen.ended", colonyId: leads ? colony!.id : null, data: { queenId: queen.id } }))}>
               {t("endConfirm")}
             </button>
             <button type="button" className={action({ kind: "quiet" })} onClick={() => setEnding(false)}>
@@ -228,7 +234,7 @@ export function QueenScreen({ params: { queenId } }: { params: Record<string, st
   );
 }
 
-function EditQueen({ queen, busy, onSave, onCancel }: { queen: QueenRow; busy: boolean; onSave: (change: Change) => void; onCancel: () => void }) {
+function EditQueen({ queen, busy, onSave, onCancel }: { queen: QueenRow; busy: boolean; onSave: (change: Change) => Promise<boolean>; onCancel: () => void }) {
   const t = useTranslations("gear.queens");
   const requeen = useTranslations("gear.requeen");
   const { data } = useHive();
@@ -238,6 +244,9 @@ function EditQueen({ queen, busy, onSave, onCancel }: { queen: QueenRow; busy: b
   const { id, ...edited }: NewQueen = draftToQueen(data.hive, { ...draft, motherId: draft.motherId ?? null }, arriving);
   const change: Change = { type: "queen.updated", data: { queenId: id, patch: edited } };
   const { problem } = previewEvents(data, toEvents([change], queen.createdAt));
+  const missing = queenMissing(draft);
+  const store = () => onSave(change);
+  useUnsaved(useChanged(draft) && !busy, missing || problem ? null : store);
   return (
     <Card title={t("edit")}>
       <QueenFields
@@ -252,7 +261,7 @@ function EditQueen({ queen, busy, onSave, onCancel }: { queen: QueenRow; busy: b
         value={draft}
         onChange={setDraft}
       />
-      <SaveButton label={t("saveEdit")} missing={queenMissing(draft)} problem={problem} busy={busy} onSave={() => onSave(change)} />
+      <SaveButton label={t("saveEdit")} missing={missing} problem={problem} busy={busy} onSave={() => void store()} />
       <button type="button" className={action({ kind: "quiet" })} onClick={onCancel}>
         {t("cancel")}
       </button>

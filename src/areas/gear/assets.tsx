@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { AppLink, navigate, useLocation } from "@/components/app/navigation";
+import { leave, useChanged, useUnsaved } from "@/components/app/unsaved";
 import { partPiece, PieceDrawing } from "@/components/hive/hive-drawing";
 import { Photos } from "@/components/hive/photos";
 import { action, Card, CollapsedSection, LinkRow, MessageScreen, Screen } from "@/components/hive/screen";
@@ -92,15 +93,20 @@ export function NewAssetScreen() {
   const countWrong = !(Number.isInteger(copies) && copies >= 1 && copies <= 30);
   const changes: Change[] = [{ type: "asset.registered", data: { asset: { ...draft, code: draft.code.trim() }, token } }];
   const { problem } = previewEvents(data, toEvents(changes, now));
-  const submit = async () => {
+  const store = () => {
     const made: Picked[] = [{ assetId: draft.id, asset: { ...draft, code: draft.code.trim() } }];
     while (made.length < copies) {
       const next = newPart(data.hive.assets, made, draft.kind, draft.typeId, { frames: null, depth: null });
       made.push({ ...next, asset: { ...draft, id: next.assetId, code: next.asset!.code } });
     }
     const all = made.map((p): Change => ({ type: "asset.registered", data: { asset: p.asset!, token } }));
-    if (await save(all, new Date().toISOString())) navigate(copies === 1 ? `${base}/assets/${draft.id}` : `${base}/assets`);
+    return save(all, new Date().toISOString());
   };
+  const submit = async () => {
+    if (await store()) navigate(copies === 1 ? `${base}/assets/${draft.id}` : `${base}/assets`);
+  };
+  const missing = !isComplete(draft) ? t("incomplete") : countWrong ? t("countWrong") : null;
+  useUnsaved(useChanged([draft, count]) && !busy, missing || problem ? null : store);
   return (
     <Screen title={t("title")} link={{ href: `${base}/assets`, label: t("cancel") }}>
       <Card>
@@ -108,7 +114,7 @@ export function NewAssetScreen() {
         <NoteField label={t("notes")} value={draft.notes ?? ""} onChange={(notes) => setDraft({ ...draft, notes: notes || null })} />
         {!token && <TextField label={t("count")} hint={t("countHint")} type="number" inputMode="numeric" min={1} max={30} value={count} onChange={setCount} />}
       </Card>
-      <SaveButton label={t("save")} missing={!isComplete(draft) ? t("incomplete") : countWrong ? t("countWrong") : null} problem={problem} busy={busy} onSave={submit} />
+      <SaveButton label={t("save")} missing={missing} problem={problem} busy={busy} onSave={submit} />
     </Screen>
   );
 }
@@ -134,10 +140,12 @@ export function AssetScreen({ params: { assetId } }: { params: Record<string, st
   const size = text.size(asset);
   const status = colony ? t("inUse", { name: colony.name, date: dates.day(placement!.fromAt) }) : t("statusSince", { status: statuses(asset.status), date: dates.day(asset.statusSince) });
   const record = async (change: Change) => {
-    if (await save([change], new Date().toISOString())) setOpen(null);
+    const saved = await save([change], new Date().toISOString());
+    if (saved) setOpen(null);
     settle();
+    return saved;
   };
-  const toggle = (what: typeof open) => setOpen(open === what ? null : what);
+  const toggle = (what: typeof open) => leave(() => setOpen(open === what ? null : what));
   return (
     <Screen title={name} eyebrow={scanned ? t("scanned", { part: name }) : type?.name} link={{ href: `${base}/assets`, label: t("all") }} detail={size ? t("detail", { size, status }) : status}>
       {piece && (
@@ -195,16 +203,16 @@ export function AssetScreen({ params: { assetId } }: { params: Record<string, st
           {t("recordCleaning")}
         </button>
         {colony ? null : asset.status === "retired" ? (
-          <button type="button" disabled={busy} className={action({ kind: "plain" })} onClick={() => record({ type: "asset.status", data: { assetId: asset.id, status: "storage" } })}>
+          <button type="button" disabled={busy} className={action({ kind: "plain" })} onClick={() => leave(() => void record({ type: "asset.status", data: { assetId: asset.id, status: "storage" } }))}>
             {t("unretire")}
           </button>
         ) : (
-          <button type="button" disabled={busy} className={action({ kind: "plain" })} onClick={() => record({ type: "asset.status", data: { assetId: asset.id, status: "retired" } })}>
+          <button type="button" disabled={busy} className={action({ kind: "plain" })} onClick={() => leave(() => void record({ type: "asset.status", data: { assetId: asset.id, status: "retired" } }))}>
             {t("retire")}
           </button>
         )}
         {asset.status === "storage" && (
-          <button type="button" disabled={busy} className={action({ kind: "plain" })} onClick={() => record({ type: "asset.status", data: { assetId: asset.id, status: "cleaning" } })}>
+          <button type="button" disabled={busy} className={action({ kind: "plain" })} onClick={() => leave(() => void record({ type: "asset.status", data: { assetId: asset.id, status: "cleaning" } }))}>
             {t("needsCleaning")}
           </button>
         )}
@@ -223,9 +231,11 @@ export function AssetScreen({ params: { assetId } }: { params: Record<string, st
   );
 }
 
-function CleaningCard({ busy, onSave }: { busy: boolean; onSave: (method: string | null) => void }) {
+function CleaningCard({ busy, onSave }: { busy: boolean; onSave: (method: string | null) => Promise<boolean> }) {
   const t = useTranslations("gear.cleaning");
   const [method, setMethod] = useState("");
+  const store = () => onSave(method.trim() || null);
+  useUnsaved(Boolean(method.trim()) && !busy, store);
   const usual = [t("scorched"), t("scraped"), t("washed"), t("irradiated")];
   return (
     <Card title={t("title")}>
@@ -237,16 +247,19 @@ function CleaningCard({ busy, onSave }: { busy: boolean; onSave: (method: string
           </button>
         ))}
       </div>
-      <SaveButton label={t("save")} busy={busy} onSave={() => onSave(method.trim() || null)} />
+      <SaveButton label={t("save")} busy={busy} onSave={() => void store()} />
     </Card>
   );
 }
 
-function EditCard({ asset, busy, onSave }: { asset: AssetRow; busy: boolean; onSave: (change: Change) => void }) {
+function EditCard({ asset, busy, onSave }: { asset: AssetRow; busy: boolean; onSave: (change: Change) => Promise<boolean> }) {
   const t = useTranslations("gear.newAsset");
   const parts = useTranslations("gear.newPart");
   const { data } = useHive();
   const [draft, setDraft] = useState({ code: asset.code, typeId: asset.typeId, frames: asset.frames, depth: asset.depth, notes: asset.notes ?? "" });
+  const missing = draft.code.trim() && draft.frames !== 0 ? null : t("incomplete");
+  const store = () => onSave({ type: "asset.updated", data: { assetId: asset.id, patch: { ...draft, code: draft.code.trim(), notes: draft.notes.trim() || null } } });
+  useUnsaved(useChanged(draft) && !busy, missing ? null : store);
   return (
     <Card title={t("edit")}>
       <TextField label={parts("number")} value={draft.code} maxLength={12} onChange={(code) => setDraft({ ...draft, code })} />
@@ -256,8 +269,8 @@ function EditCard({ asset, busy, onSave }: { asset: AssetRow; busy: boolean; onS
       <SaveButton
         label={t("saveEdit")}
         busy={busy}
-        missing={draft.code.trim() && draft.frames !== 0 ? null : t("incomplete")}
-        onSave={() => onSave({ type: "asset.updated", data: { assetId: asset.id, patch: { ...draft, code: draft.code.trim(), notes: draft.notes.trim() || null } } })}
+        missing={missing}
+        onSave={() => void store()}
       />
     </Card>
   );

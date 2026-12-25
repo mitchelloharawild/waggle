@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useDates } from "@/areas/inspect/text";
 import { AppLink, navigate } from "@/components/app/navigation";
+import { useChanged, useUnsaved } from "@/components/app/unsaved";
 import { Card, LinkRow, MessageScreen, Screen } from "@/components/hive/screen";
 import { FIRST_COLONY_DAY } from "@/lib/hive/events";
 import { currentQueen } from "@/lib/hive/lineage";
@@ -64,6 +65,10 @@ function EditHive({ data, colony, save, busy }: { data: Snapshot; colony: Colony
   const unnumbered = hive.order.some((id) => id !== EXCLUDER && !partOf(data, hive, id).code.trim());
   const queen = currentQueen(data.hive, colonyId);
   const missing = nameless ? t("nameMissing") : startWrong ? t("startedWrong") : unnumbered ? t("numberMissing") : null;
+  const store = () => save(changes, new Date().toISOString());
+  const same = !missing && changes.length === 0;
+  const changed = useChanged([hive, name, typeId, siteId, started]);
+  useUnsaved(changed && !same && !busy, missing || problem ? null : store);
   return (
     <Screen title={t("title")} eyebrow={colony.name} link={{ href: `${base}/colonies/${colonyId}`, label: t("cancel") }}>
       <StackEditor data={data} colonyId={colonyId} value={hive} onChange={setHive} visit={false} />
@@ -85,11 +90,11 @@ function EditHive({ data, colony, save, busy }: { data: Snapshot; colony: Colony
       </Card>
       <SaveButton
         label={t("save")}
-        missing={missing ?? (changes.length === 0 ? t("same") : null)}
+        missing={missing ?? (same ? t("same") : null)}
         problem={problem}
         busy={busy}
         onSave={async () => {
-          if (await save(changes, new Date().toISOString())) navigate(`${base}/colonies/${colonyId}`);
+          if (await store()) navigate(`${base}/colonies/${colonyId}`);
         }}
       />
       <p className="text-center text-sm">

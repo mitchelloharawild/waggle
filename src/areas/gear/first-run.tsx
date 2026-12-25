@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AppLink } from "@/components/app/navigation";
+import { leave, useUnsaved } from "@/components/app/unsaved";
 import { useActor, useErrorMessage } from "@/components/group/group-context";
 import { browserTimezone } from "@/components/group/timezone-select";
 import { action, Card, Screen } from "@/components/hive/screen";
@@ -29,7 +30,7 @@ export function FirstRunScreen() {
       return (
         <Screen title={t("siteTitle")} eyebrow={t("step", { step: 1 })} detail={t("siteDetail")}>
           <SiteStep />
-          <button type="button" className={action({ kind: "quiet" })} onClick={() => setSkipped("site")}>
+          <button type="button" className={action({ kind: "quiet" })} onClick={() => leave(() => setSkipped("site"))}>
             {t("skip")}
           </button>
         </Screen>
@@ -38,7 +39,7 @@ export function FirstRunScreen() {
     return (
       <Screen key="colony" title={t("colonyTitle")} eyebrow={t("step", { step: 2 })} detail={t("colonyDetail")}>
         <NewColonyForm data={data} save={save} busy={busy} siteId={sites[0]?.id ?? null} onSaved={() => { settle(); window.scrollTo(0, 0); }} />
-        <button type="button" className={action({ kind: "quiet" })} onClick={() => setSkipped("colony")}>
+        <button type="button" className={action({ kind: "quiet" })} onClick={() => leave(() => { settle(); setSkipped("colony"); })}>
           {t("skip")}
         </button>
       </Screen>
@@ -95,6 +96,13 @@ function SiteStep() {
       onError: (e) => toast.error(errorMessage(e)),
     }),
   );
+  const busy = create.isPending || create.isSuccess;
+  const saveSite = () =>
+    create.mutateAsync({ groupId: data.group.id, actor: actor(), site: { name: name.trim(), timezone: browserTimezone(), lat: null, lon: null } }).then(
+      () => true,
+      () => false,
+    );
+  useUnsaved(Boolean(name.trim()) && !busy, saveSite);
   return (
     <>
       <Card>
@@ -104,8 +112,8 @@ function SiteStep() {
       <SaveButton
         label={t("saveSite")}
         missing={name.trim() ? null : t("siteMissing")}
-        busy={create.isPending || create.isSuccess}
-        onSave={() => create.mutate({ groupId: data.group.id, actor: actor(), site: { name: name.trim(), timezone: browserTimezone(), lat: null, lon: null } })}
+        busy={busy}
+        onSave={() => void saveSite()}
       />
     </>
   );
