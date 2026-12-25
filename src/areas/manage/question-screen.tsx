@@ -5,6 +5,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import { navigate } from "@/components/app/navigation";
+import { leave, useChanged, useUnsaved } from "@/components/app/unsaved";
 import { useActor, useGroup } from "@/components/group/group-context";
 import { action, Card, MessageScreen, Screen } from "@/components/hive/screen";
 import { useHive } from "@/lib/client/hive-store";
@@ -77,8 +78,7 @@ function QuestionForm({ question }: { question: QuestionRow | null }) {
     setFirst(first === index ? 0 : first > index ? first - 1 : first);
   }
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
+  function store() {
     const limits = { ...(high ? { min: Number(high) } : {}), ...(low ? { max: Number(low) } : {}) };
     const fields = {
       label: label.trim(),
@@ -89,7 +89,7 @@ function QuestionForm({ question }: { question: QuestionRow | null }) {
     const starts = pest ? ("default" as const) : prefill;
     const choices = options.map(({ value, label }) => ({ value, label: label.trim() }));
     const base = { groupId: group.id, actor: actor() };
-    const saved = await save(() => {
+    return save(() => {
       if (!question) {
         return create.mutateAsync({
           ...base,
@@ -104,7 +104,15 @@ function QuestionForm({ question }: { question: QuestionRow | null }) {
       };
       return update.mutateAsync({ ...base, questionId: question.id, patch });
     });
-    if (saved) navigate(list);
+  }
+  useUnsaved(
+    useChanged([label, sectionId, chosenKind, options, prefill, first, warned, low, high, warnMites, some, typeIds]) && !busy,
+    valid && online ? store : null,
+  );
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (await store()) navigate(list);
   }
 
   async function archive(archived: boolean) {
@@ -246,7 +254,7 @@ function QuestionForm({ question }: { question: QuestionRow | null }) {
       </form>
       {question && (
         <>
-          <button type="button" className={action({ kind: "plain" })} disabled={busy || !online} onClick={() => archive(!question.archivedAt)}>
+          <button type="button" className={action({ kind: "plain" })} disabled={busy || !online} onClick={() => leave(() => void archive(!question.archivedAt))}>
             {t(question.archivedAt ? "restore" : "archive")}
           </button>
           {!question.archivedAt && <p className="text-sm text-muted-foreground">{t("archiveHint")}</p>}

@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import { AppLink, navigate } from "@/components/app/navigation";
+import { leave, useChanged, useUnsaved } from "@/components/app/unsaved";
 import { useActor, useGroup } from "@/components/group/group-context";
 import { browserTimezone, TimezoneSelect } from "@/components/group/timezone-select";
 import { action, Card, MessageScreen, Screen } from "@/components/hive/screen";
@@ -132,10 +133,15 @@ export function NewSiteScreen() {
     setStages(suggestion?.stages ?? []);
     window.scrollTo(0, 0);
   }
-  async function submit() {
+  function store() {
     const site = { name: fields.name.trim(), timezone: fields.timezone, lat: location?.lat, lon: location?.lon, stages: stages ?? [] };
-    if (await save(() => create.mutateAsync({ groupId: group.id, site, actor: actor() }))) navigate(`/groups/${group.id}`);
+    return save(() => create.mutateAsync({ groupId: group.id, site, actor: actor() }));
   }
+  async function submit() {
+    if (await store()) navigate(`/groups/${group.id}`);
+  }
+  // The first step cannot be saved: the seasons are still to come.
+  useUnsaved(useChanged([fields, stages]) && !busy, stages && online && seasonsComplete(stages) ? store : null);
 
   return (
     <Screen title={stages ? t("seasons") : t("new")} eyebrow={stages && fields.name} link={{ href: `/groups/${group.id}`, label: tm("allColonies") }}>
@@ -194,12 +200,17 @@ function EditSite({ site }: { site: SiteRow }) {
   const ordered = inSiteOrder(colonies, order ?? colonies.map((c) => c.id)).map((c) => c.id);
   const home = `/groups/${group.id}`;
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
+  function store() {
     const moved = location?.lat !== (site.lat ?? undefined) || location?.lon !== (site.lon ?? undefined);
     const patch = { name: fields.name.trim(), timezone: fields.timezone, ...(moved ? { lat: location?.lat ?? null, lon: location?.lon ?? null } : {}), ...(order ? { colonyOrder: ordered } : {}) };
-    if (await save(() => update.mutateAsync({ groupId: group.id, siteId: site.id, patch, actor: actor() }))) navigate(home);
+    return save(() => update.mutateAsync({ groupId: group.id, siteId: site.id, patch, actor: actor() }));
   }
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (await store()) navigate(home);
+  }
+  const valid = Boolean(fields.name.trim()) && location !== undefined;
+  useUnsaved(useChanged([fields, order && ordered]) && !busy, valid && online ? store : null);
   async function archive(archived: boolean) {
     if ((await save(() => setArchived.mutateAsync({ groupId: group.id, siteId: site.id, archived, actor: actor() }))) && archived) navigate(home);
   }
@@ -213,11 +224,11 @@ function EditSite({ site }: { site: SiteRow }) {
       <form onSubmit={submit} className="flex flex-col gap-3.5">
         <SiteFields fields={fields} onChange={setFields} />
         {colonies.length > 1 && <ColonyOrder colonies={colonies} order={ordered} onChange={setOrder} />}
-        <button type="submit" className={action()} disabled={busy || !online || !fields.name.trim() || location === undefined}>
+        <button type="submit" className={action()} disabled={busy || !online || !valid}>
           {tm("save")}
         </button>
       </form>
-      <button type="button" className={action({ kind: "plain" })} disabled={busy || !online || (inUse && !site.archivedAt)} onClick={() => archive(!site.archivedAt)}>
+      <button type="button" className={action({ kind: "plain" })} disabled={busy || !online || (inUse && !site.archivedAt)} onClick={() => leave(() => void archive(!site.archivedAt))}>
         {t(site.archivedAt ? "restore" : "archive")}
       </button>
       {!site.archivedAt && <p className="text-sm text-muted-foreground">{t(inUse ? "inUse" : "archiveHint")}</p>}

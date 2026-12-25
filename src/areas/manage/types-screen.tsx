@@ -4,6 +4,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
+import { leave, useUnsaved } from "@/components/app/unsaved";
 import { useActor, useGroup } from "@/components/group/group-context";
 import { action, Card, Screen } from "@/components/hive/screen";
 import { useHive } from "@/lib/client/hive-store";
@@ -26,10 +27,12 @@ export function HiveTypesScreen() {
   const [name, setName] = useState("");
   const [like, setLike] = useState(data.types.find((x) => x.key === "langstroth")?.id ?? data.types[0]?.id ?? "");
 
-  async function add(e: React.FormEvent) {
-    e.preventDefault();
-    if (await save(() => create.mutateAsync({ groupId: group.id, type: { name: name.trim(), likeTypeId: like }, actor: actor() }))) setName("");
+  async function add() {
+    const saved = await save(() => create.mutateAsync({ groupId: group.id, type: { name: name.trim(), likeTypeId: like }, actor: actor() }));
+    if (saved) setName("");
+    return saved;
   }
+  useUnsaved(Boolean(name.trim()) && !busy, online ? add : null);
 
   return (
     <Screen title={t("title")} detail={t("hint")} link={{ href: `/groups/${group.id}/assets`, label: ts("title") }}>
@@ -42,7 +45,12 @@ export function HiveTypesScreen() {
         </ul>
       </Card>
       <Card title={t("add")}>
-        <form onSubmit={add} className="flex flex-col gap-3">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void add();
+          }}
+          className="flex flex-col gap-3">
           <label htmlFor={`${id}-name`} className="font-bold">
             {t("name")}
           </label>
@@ -77,20 +85,26 @@ function TypeRow({ type }: { type: HiveTypeRow }) {
   const update = useMutation(trpc.questions.updateType.mutationOptions());
   const [name, setName] = useState<string | null>(null);
   const change = (patch: { name?: string; archived?: boolean }) => save(() => update.mutateAsync({ groupId: group.id, typeId: type.id, patch, actor: actor() }));
+  async function rename() {
+    const saved = await change({ name: name!.trim() });
+    if (saved) setName(null);
+    return saved;
+  }
+  useUnsaved(name !== null && name.trim() !== type.name && !busy, online && name?.trim() ? rename : null);
 
   if (name !== null) {
     return (
       <li className="py-2">
         <form
           className="flex flex-col gap-2"
-          onSubmit={async (e) => {
+          onSubmit={(e) => {
             e.preventDefault();
-            if (await change({ name: name.trim() })) setName(null);
+            void rename();
           }}
         >
           <input aria-label={t("name")} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required autoFocus className={inputClass} />
           <div className="grid grid-cols-2 gap-2">
-            <button type="button" className={action({ kind: "plain" })} onClick={() => setName(null)}>
+            <button type="button" className={action({ kind: "plain" })} onClick={() => leave(() => setName(null))}>
               {t("cancel")}
             </button>
             <button type="submit" className={action({ kind: "chosen" })} disabled={busy || !online || !name.trim()}>

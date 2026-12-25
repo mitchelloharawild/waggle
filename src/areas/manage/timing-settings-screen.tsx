@@ -4,6 +4,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
+import { useUnsaved } from "@/components/app/unsaved";
 import { useActor, useGroup } from "@/components/group/group-context";
 import { useGroupIdentity } from "@/components/group/group-shell";
 import { action, Card, MessageScreen, Screen } from "@/components/hive/screen";
@@ -48,8 +49,11 @@ function TimingSettings({ site }: { site: SiteRow }) {
   });
 
   const submit = async () => {
-    if (await save(() => update.mutateAsync({ groupId: group.id, siteId: site.id, patch: draft, actor: actor() }))) setDraft({});
+    const saved = await save(() => update.mutateAsync({ groupId: group.id, siteId: site.id, patch: draft, actor: actor() }));
+    if (saved) setDraft({});
+    return saved;
   };
+  useUnsaved(dirty && !busy, online && seasonsComplete(stages) ? submit : null);
 
   return (
     <Screen title={t("title")} eyebrow={site.name} link={{ href: `/groups/${group.id}/timing`, label: tt("title") }}>
@@ -111,7 +115,7 @@ function TimingSettings({ site }: { site: SiteRow }) {
       {dirty && (
         <div className="sticky bottom-0 -mx-4 flex flex-col gap-1 border-t bg-background px-4 pt-2 pb-[max(12px,env(safe-area-inset-bottom))]">
           <p className="text-center text-sm">{t("unsaved")}</p>
-          <button type="button" className={action()} disabled={busy || !online || !seasonsComplete(stages)} onClick={submit}>
+          <button type="button" className={action()} disabled={busy || !online || !seasonsComplete(stages)} onClick={() => void submit()}>
             {t("save")}
           </button>
         </div>
